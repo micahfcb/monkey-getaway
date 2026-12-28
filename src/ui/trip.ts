@@ -28,6 +28,11 @@ export function isStopOpen(p: Progress, stop: Stop, levels: readonly Level[]): b
   if (!level) return false
   return stop.boss ? level.boss === stop.boss && (level.id in p.levels || stop.boss in p.stages) : isOpen(p, stop.level, levels as Level[])
 }
+/** The first stop that is still closed. It is a secret: the map shows a covered hoop there, and nothing behind it. */
+export function secretStop(p: Progress, levels: readonly Level[]): number {
+  for (let i = STOPS.length - 1; i >= 0; i--) if (isStopOpen(p, STOPS[i], levels)) return Math.min(STOPS.length - 1, i + 1)
+  return 0
+}
 export const isStopDone = (p: Progress, stop: Stop, levels: readonly Level[]): boolean => isStopOpen(p, stop, levels) && levels[stop.level].id in p.levels
 export const goalsOf = (p: Progress, stop: Stop, levels: readonly Level[]): Goals | null => (stop.boss ? null : (p.levels[levels[stop.level]?.id ?? '']?.goals ?? null))
 /** The place of a level on the map, or of its boss. */

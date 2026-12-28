@@ -5,7 +5,7 @@ import type { Level } from '../../sim/types.ts'
 import { Badge, Garland, GOALS, Hang, Label, Page, Press, s } from '../parts.tsx'
 import { Pic } from '../pic.tsx'
 import { droop } from '../size.ts'
-import { goalsOf, isStopDone, isStopOpen, STOPS } from '../trip.ts'
+import { goalsOf, isStopDone, isStopOpen, secretStop, STOPS } from '../trip.ts'
 import { nameOf, WORDS } from '../words.ts'
 
 /** Page units between two hoops. The vine moves with them, and one picture of it is four hoops long. */
@@ -16,7 +16,7 @@ export type TripProps = { progress: Progress; levels: readonly Level[]; at: numb
 
 export function Trip({ progress, levels, at, onAt, onPlay, onBack, onPick, onSettings }: TripProps) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; x: number; moved: boolean } | null>(null), [no, setNo] = useState(0)
-  const stop = STOPS[at], open = isStopOpen(progress, stop, levels), goals = goalsOf(progress, stop, levels), last = STOPS.length - 1
+  const stop = STOPS[at], open = isStopOpen(progress, stop, levels), goals = goalsOf(progress, stop, levels), last = secretStop(progress, levels)
   const go = (i: number) => { const n = Math.max(0, Math.min(last, i)); if (n !== at) onAt(n) }
   const start = () => { if (open) onPlay(at); else setNo((n) => n + 1) }
   useEffect(() => {
@@ -39,22 +39,22 @@ export function Trip({ progress, levels, at, onAt, onPlay, onBack, onPick, onSet
   }
   const end = () => { drag.current = null; track.current!.classList.remove('held'); shift(0) }
   return (
-    <Page name="trip" data-place={stop.place}>
+    <Page name="trip" data-place={STOPS[open ? at : Math.max(0, at - 1)].place}>
       <div className="hoops" {...hold}>
         <div ref={track} className="track" style={{ width: s(STEP), '--at': at } as CSSProperties}>
           <div className="ropes" style={{ zIndex: 2 }}>{[-1, 0, 1, 2, 3, 4].map((i) => <Pic key={i} name="vine" style={{ left: s(i * STEP * 4 - STEP * 2), width: s(STEP * 4) }} />)}</div>
           {STOPS.map((x, i) => {
             const far = Math.abs(i - at), lit = isStopOpen(progress, x, levels)
-            return far > 2 ? null : (
+            return far > 2 || i > last ? null : (
               <div key={i} data-stop={i} className={`stop ${far === 0 ? 'now' : far > 1 ? 'far' : ''} ${far === 0 && no ? `no${no % 2}` : ''}`} style={{ left: s(i * STEP), top: s(ropeAt(i)), '--drop': s((far === 0 ? 13 : 12) - ropeAt(i)) } as CSSProperties}>
-                <div className="falls"><div className="sway" style={{ '--i': i } as CSSProperties}><Pic name="cord" className="cord" /><Pic name={lit ? x.pic : x.picOff} className="hoop" />{isStopDone(progress, x, levels) && far > 0 && <Pic name="goal-friends" className="done" />}</div></div>
+                <div className="falls"><div className="sway" style={{ '--i': i } as CSSProperties}><Pic name="cord" className="cord" />{lit ? <Pic name={x.pic} className="hoop" /> : <span className="hoop secret" aria-hidden="true"><b>?</b></span>}{isStopDone(progress, x, levels) && far > 0 && <Pic name="goal-friends" className="done" />}</div></div>
               </div>
             )
           })}
         </div>
       </div>
-      <Label long className="name">{nameOf(stop)}</Label>
-      <div className="goals">{!stop.boss && GOALS.map((k) => <Badge key={k} kind={k} got={!!goals && (k === 'friends' ? goals.friends : k === 'bananas' ? goals.bananas : goals.hiddenWay)} />)}</div>
+      <Label long className="name">{open ? nameOf(stop) : WORDS.secret}</Label>
+      <div className="goals">{open && !stop.boss && GOALS.map((k) => <Badge key={k} kind={k} got={!!goals && (k === 'friends' ? goals.friends : k === 'bananas' ? goals.bananas : goals.hiddenWay)} />)}</div>
       <Hang x={13} side="left" drop={15} size={15}><Press pic="b-back" label={WORDS.back} sound="back" onTap={onBack} /></Hang>
       <Hang x={13} side="right" drop={15} size={15} late={0.08}><Press pic="b-gear" label={WORDS.settings} sound="open" onTap={onSettings} /></Hang>
       <Press pic={`face-${progress.monkey}`} label={WORDS.monkeys} sound="open" className="who" onTap={onPick} />

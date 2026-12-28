@@ -11,7 +11,7 @@ export const nameOf = (stop: Stop): string => (stop.boss ? BOSS_NAMES[stop.boss]
 export const WORDS = {
   play: 'Play', next: 'Next', again: 'Again', back: 'Back', map: 'Map', pause: 'Pause', settings: 'Settings', goOn: 'Go on',
   music: 'Music', sound: 'Sound', calm: 'Calm', startOver: 'Start over', reallyStartOver: 'Lose all badges?', keep: 'Keep',
-  monkeys: 'Monkeys', previous: 'Before', following: 'After', newFriend: 'New friend!', notYet: 'Not yet', broken: 'Oh no! Again?', turn: 'Turn me sideways',
+  monkeys: 'Monkeys', previous: 'Before', following: 'After', newFriend: 'New friend!', notYet: 'Not yet', secret: 'A secret!', broken: 'Oh no! Again?', turn: 'Turn me sideways',
   pull: 'Hold, then let go!', swing: 'Swing', left: 'Pick left', right: 'Pick right', peel: 'Throw the peel!', slippery: 'Peels are slippery!', throwPeel: 'Throw a peel', bananas: 'Bananas',
   sees: 'The queen sees you', hides: 'The queen cannot see', loading: 'Loading',
 } as const

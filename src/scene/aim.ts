@@ -41,7 +41,7 @@ export function createAim(soft: number): Aim {
   return {
     root, goal: () => (ring.visible ? ring.position : null),
     frame(dt, time, state, camera, calm) {
-      const { aim, phase, level } = state, flight = aim.targetVine === null && aim.landing ? -1 : null, target = aim.targetVine ?? flight ?? (phase === "hang" || phase === "ready" || phase === "pull" ? aim.picked ?? state.hint : null), vine = target === null ? undefined : level.vines.find((x) => x.id === target), mark = aim.throws ? aim.mark : null, some = !!mark || target === -1 || !!vine, key = mark ? `${mark.x} ${mark.z}` : target;
+      const { aim, phase, level } = state, flight = aim.targetVine === null && aim.landing ? -1 : null, target = aim.targetVine ?? flight ?? (phase === "hang" || phase === "ready" || (phase === "pull" && !aim.ready) ? aim.picked ?? state.hint : null), vine = target === null ? undefined : level.vines.find((x) => x.id === target), mark = aim.throws ? aim.mark : null, some = !!mark || target === -1 || !!vine, key = mark ? `${mark.x} ${mark.z}` : target;
       if (some) {
         // The last flight ends beside the friends: there the ring stands over the grass.
         // A vine that drifts has its ring where it will be when he gets there.

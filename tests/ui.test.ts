@@ -7,11 +7,11 @@ import { createGame, LEVELS } from '../src/sim/index.ts'
 import { gesture } from '../src/sim/gesture.ts'
 import { DEG, wrap, yawTo } from '../src/sim/math.ts'
 import type { BossId, Level } from '../src/sim/types.ts'
-import { createCoach, FIRST, PEEL_TIME, STUCK } from '../src/ui/coach.ts'
+import { createCoach, FAILED, FIRST, PEEL_TIME, STUCK } from '../src/ui/coach.ts'
 import { createPace, firstStep, LADDER } from '../src/ui/device.ts'
 import { CUTS, SHEETS } from '../src/ui/sheet.ts'
 import { unitsFor, VINE, vineAt } from '../src/ui/size.ts'
-import { firstStop, FRIEND_OF, isStopDone, isStopOpen, STOPS, stopOf, withFriend } from '../src/ui/trip.ts'
+import { firstStop, FRIEND_OF, isStopDone, isStopOpen, secretStop, STOPS, stopOf, withFriend } from '../src/ui/trip.ts'
 import { BOSS_NAMES, MONKEY_NAMES, nameOf, WORDS } from '../src/ui/words.ts'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -58,6 +58,10 @@ test('levels that are not built yet stay closed', () => { for (const s of STOPS)
 test('the map opens at the boss who was met, or else at the next level', () => {
   assert.equal(firstStop(after(0), all), 0); assert.equal(firstStop(after(3), all), 4); assert.equal(firstStop(after(2, { stages: { beaver: 1 } }), all), 3)
 })
+test('the map shows one secret after the last open stop, and nothing behind it', () => {
+  assert.equal(secretStop(after(0), all), 1); assert.equal(STOPS[secretStop(after(2), all)].boss, 'beaver'); assert.equal(secretStop(after(3), all), 5)
+  assert.equal(secretStop(after(12), all), STOPS.length - 1)
+})
 test('each boss brings one friend, once', () => {
   let p = fresh()
   for (const boss of ['beaver', 'loop', 'soccer', 'poop'] as BossId[]) { const n = withFriend(p, boss); assert.ok(n.monkeys.includes(FRIEND_OF[boss])); assert.equal(withFriend(n, boss), n); p = n }
@@ -79,6 +83,12 @@ test('the hand shows the peel where a press throws one, and goes away by itself'
   assert.equal(c.frame(s, 0.1, 1), 'peel')
   for (let t = 0; t < PEEL_TIME; t += 0.1) c.frame(s, 0.1, 1)
   assert.equal(c.frame(s, 0.1, 1), null)
+})
+test('the beaver keeps his secret until three rounds in a row have failed, and after each hit again', () => {
+  const s = createGame(LEVELS[2], 'yaya', 0, 1), c = createCoach({ pull: false, peel: false }); s.phase = 'hang'; s.peels = 2; s.stats.hops = 3
+  const round = () => { s.boss!.mode = 'laugh'; c.frame(s, 0.1, 2); s.boss!.mode = 'proud'; return c.frame(s, 0.1, 2) }
+  for (let i = 0; i <= FAILED - 1; i++) assert.equal(round(), null)
+  assert.equal(round(), 'slippery'); c.event({ type: 'bossHit', stage: 2 } as never); assert.equal(round(), null)
 })
 test('a line has at most four words', () => {
   const lines = [...Object.values(WORDS), ...Object.values(MONKEY_NAMES), ...Object.values(BOSS_NAMES), ...STOPS.map(nameOf)]

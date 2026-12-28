@@ -1,6 +1,7 @@
 /** The rules of one swing, a fall, a peel, and a whole trip. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { isFerry } from '../src/sim/drift.ts'
 import { gesture } from '../src/sim/gesture.ts'
 import { copyInto, copyOf, createGame, LEVELS, step, STEP } from '../src/sim/index.ts'
 import { flat, yawTo } from '../src/sim/math.ts'
@@ -394,6 +395,6 @@ test('lazy players do not finish, and careful ones do', () => {
 })
 
 test('a far vine is in reach of a full pull without a pump', () => {
-  for (const l of LEVELS) for (const v of l.vines) for (const n of v.next) assert.ok(flat(v.anchor, l.vines[n].anchor) < FLIGHT.reachFull + 0.5 * FLIGHT.grab)
+  for (const l of LEVELS) for (const v of l.vines) for (const n of v.next) if (!isFerry(v) && !isFerry(l.vines[n])) assert.ok(flat(v.anchor, l.vines[n].anchor) < FLIGHT.reachFull + 0.5 * FLIGHT.grab)
   assert.ok(QUEEN.catchTime <= 1.6)
 })

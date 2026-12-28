@@ -34,8 +34,8 @@ const FROM = { x: 0.34, y: 0.5 }
 
 export const Hud = memo(function Hud({ hidden, onPause, onLearned, calm, ref }: Props & { ref: Ref<HudHandle> }) {
   const root = useRef<HTMLDivElement>(null), count = useRef<HTMLSpanElement>(null), bananas = useRef<HTMLDivElement>(null), crown = useRef<HTMLDivElement>(null), peel = useRef<HTMLButtonElement>(null)
-  const pips = useRef<HTMLSpanElement>(null), picks = useRef<HTMLDivElement>(null), says = useRef<HTMLSpanElement>(null), point = useRef<HTMLDivElement>(null), flyers = useRef<HTMLDivElement>(null)
-  const now = useRef({ bananas: -1, peels: -1, sees: null as boolean | null, throws: false, choice: false, help: null as Help, coach: createCoach({ pull: false, peel: false }), wake: new Map<HTMLElement, number>(), next: 0 }).current
+  const pips = useRef<HTMLSpanElement>(null), picks = useRef<HTMLDivElement>(null), foe = useRef<HTMLDivElement>(null), says = useRef<HTMLSpanElement>(null), point = useRef<HTMLDivElement>(null), flyers = useRef<HTMLDivElement>(null)
+  const now = useRef({ bananas: -1, peels: -1, sees: null as boolean | null, throws: false, choice: false, foe: '', hits: -1, help: null as Help, coach: createCoach({ pull: false, peel: false }), wake: new Map<HTMLElement, number>(), next: 0 }).current
 
   const wake = (el: HTMLElement | null, pop = 'pop') => {
     if (!el) return
@@ -46,6 +46,15 @@ export const Hud = memo(function Hud({ hidden, onPause, onLearned, calm, ref }: 
     el.animate(frames, { duration: pop === 'shake' ? 320 : 380, easing: 'ease-out', id: 'pop' })
   }
   const setBananas = (n: number) => { if (n === now.bananas) return; now.bananas = n; count.current!.textContent = String(n) }
+  /** One heart for each good hit that the boss still takes. It pops where everybody looks, and it never comes back. */
+  const setHits = (n: number, pop: boolean) => {
+    if (n <= now.hits) return
+    now.hits = n
+    const hearts = [...foe.current!.querySelectorAll('.heart')]
+    hearts.forEach((h, i) => h.classList.toggle('gone', i >= hearts.length - n))
+    foe.current!.setAttribute('aria-label', `${hearts.length - n}`)
+    if (pop) wake(foe.current, 'pop')
+  }
   const setPeels = (n: number) => {
     if (n === now.peels) return
     now.peels = n
@@ -84,6 +93,7 @@ export const Hud = memo(function Hud({ hidden, onPause, onLearned, calm, ref }: 
     },
     event(e, state) {
       const learned = now.coach.event(e); if (learned) onLearned(learned)
+      if (e.type === 'bossHit') setHits(e.stage, true)
       if (e.type === 'eat') { const n = e.bananas, p = e.peels; fly(0, bananas.current!, 0, () => { setBananas(n); wake(bananas.current) }); fly(1, peel.current!, 0.25, () => { setPeels(p); wake(peel.current) }) }
       else if (e.type === 'throw') { setPeels(state.peels); wake(peel.current) }
       else if (e.type === 'noPeel') wake(peel.current, 'shake')
@@ -96,6 +106,9 @@ export const Hud = memo(function Hud({ hidden, onPause, onLearned, calm, ref }: 
       if (state.bananas < now.bananas) setBananas(state.bananas)
       if (state.peels < now.peels) setPeels(state.peels)
       for (const [el, left] of now.wake) if (left <= dt) { now.wake.delete(el); el.classList.remove('awake') } else now.wake.set(el, left - dt)
+      const who = state.boss?.id ?? ''
+      if (who !== now.foe) { now.foe = who; now.hits = -1; foe.current!.classList.toggle('show', !!who); foe.current!.dataset.who = who }
+      if (state.boss && now.hits < state.boss.stage - 1) setHits(state.boss.stage - 1, false)
       const throws = !!state.aim.throws, choice = (state.aim.choices ?? 0) > 1
       if (throws !== now.throws) { now.throws = throws; peel.current!.classList.toggle('throws', throws); wake(peel.current) }
       if (choice !== now.choice) { now.choice = choice; picks.current!.classList.toggle('show', choice) }
@@ -108,6 +121,10 @@ export const Hud = memo(function Hud({ hidden, onPause, onLearned, calm, ref }: 
       <div className="corner">
         <div ref={bananas} className="count" role="status" aria-label={WORDS.bananas}><Pic name="tag" /><Pic name="banana" className="thing" /><span ref={count} className="number">0</span></div>
         <div ref={crown} className="crown"><Pic name="crown-open" className="open" /><Pic name="crown-shut" className="closed" /></div>
+      </div>
+      <div ref={foe} className="foe" role="status">
+        <Pic name="hoop-beaver" className="face of-beaver" /><Pic name="hoop-loop" className="face of-loop" />
+        {[0, 1, 2].map((i) => <svg key={i} className="heart" viewBox="0 0 40 38" aria-hidden="true"><path className="felt" d="M20 35C8 26 3 20 3 12.500C3 7 7 3 12 3c3.500 0 6.500 2 8 5 1.500-3 4.500-5 8-5 5 0 9 4 9 9.500C37 20 32 26 20 35Z" /><path className="seam" d="M20 30.500C10.500 23.500 6.800 18.500 6.800 12.700 6.800 9.200 9.200 6.800 12.300 6.800c3 0 5.700 2 7.700 6 2-4 4.700-6 7.700-6 3.100 0 5.500 2.400 5.500 5.900 0 5.800-3.700 10.800-13.200 17.800Z" /></svg>)}
       </div>
       <Press pic="b-pause" label={WORDS.pause} onTap={onPause} className="halt" />
       <div ref={picks} className="picks">

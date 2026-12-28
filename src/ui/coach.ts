@@ -14,20 +14,25 @@ export type Coach = {
   frame(state: GameState, dt: number, peels: number): Help
 }
 
-/** The beaver walks on a log, and nobody has slipped him up yet: a small hint. It says what peels are like, and never where one belongs. */
-const MAYBE = (s: GameState): boolean => s.boss?.id === 'beaver' && s.boss.stage === 1 && s.stats.hops > 0 && s.flying.length === 0 && (s.boss.mode === 'proud' || s.boss.mode === 'run') && s.monkey.vine !== null
+/** So many rounds must fail in a row before a word helps. Whoever finds the secret alone is proud of it. */
+export const FAILED = 3
+/** The beaver walks on a log: the moment for a small hint. It says what peels are like, and never where one belongs. */
+const MAYBE = (s: GameState): boolean => s.boss?.id === 'beaver' && s.stats.hops > 0 && s.flying.length === 0 && (s.boss.mode === 'proud' || s.boss.mode === 'run') && s.monkey.vine !== null
 
 /** `teach`: what this player has never done. */
 export function createCoach(teach: { pull: boolean; peel: boolean }): Coach {
-  let needsPull = teach.pull, needsPeel = teach.peel, idle = 0, peelFor = 0
+  let needsPull = teach.pull, needsPeel = teach.peel, idle = 0, peelFor = 0, failed = 0, mode = ''
   return {
     event(e) {
+      if (e.type === 'bossHit') failed = 0
       if (e.type === 'takeoff') { idle = 0; if (needsPull) { needsPull = false; return 'pull' } }
       if (e.type === 'throw' && needsPeel) { needsPeel = false; peelFor = 0; return 'peel' }
       return null
     },
     frame(s, dt, peels) {
-      if (MAYBE(s) && peels > 0 && s.phase !== 'pull') return 'slippery'
+      // His first laugh ends the round in which he shows it himself.
+      if (s.boss && s.boss.mode !== mode) { mode = s.boss.mode; if (mode === 'laugh') failed++ }
+      if (failed > FAILED && MAYBE(s) && peels > 0 && s.phase !== 'pull') return 'slippery'
       const waits = s.phase === 'ready' || s.phase === 'hang'
       idle = waits ? idle + dt : s.phase === 'pull' ? idle : 0
       if (needsPeel && peels > 0 && s.peels > 0 && peelFor === 0 && waits && !!s.aim.throws) peelFor = PEEL_TIME

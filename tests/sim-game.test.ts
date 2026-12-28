@@ -88,7 +88,7 @@ test('the loop: fixed steps, blending, no jump on a slow device, and a hit stop 
 
 test('a win opens the next level, keeps the best, and a broken save loses only the broken part', () => {
   let p = fresh()
-  assert.deepEqual(LEVELS.map((_, i) => isOpen(p, i)), [true, false, false])
+  assert.deepEqual(LEVELS.map((_, i) => isOpen(p, i)), LEVELS.map((_, i) => i === 0))
   const s = createGame(LEVELS[0]); s.bananas = 19; s.goals = { friends: true, bananas: true, hiddenWay: false }; s.stats.hops = 14
   p = afterWin(p, s)
   assert.ok(isOpen(p, 1)); assert.equal(nextLevel(p), 1); assert.ok(p.skill > 0 && p.skill < 0.5)

@@ -39,8 +39,8 @@ import { act, dropVine, growBack, placeOf, ringId, stageWon, walkTo, type BossRu
  * A quick player gets a quick fight, and a slow one has the full time. `left`: whoever has left the vine sees it drop so soon after that. `sure`: with a
  * peel on the log he stands there only so long. */
 const TIME = { show: 0.6, warn: 0.9, gnaw: 4.6, snap: 0.2, chew: 4.6, crack: 0.7, proud: 2.6, look: 1, run: [3, 3, 3.4], wobble: 1, laugh: 0.8, lesson: 0.8, slip: 0.9, dizzy: 1.6, left: 0.35, sure: 0.6, first: 1.8, again: 0.5 }
-/** Whoever fails gets more time to see it. After a failed round a ghost of a peel shows the place. */
-const HELP = { time: 1, most: 3, hint: 1 }
+/** Whoever fails gets more time to see it. After `hint` failed rounds in a row a ghost of a peel shows the place: finding it alone is the best moment of this fight. */
+const HELP = { time: 1, most: 3, hint: 4 }
 const SPEED = 10
 /** Seconds without a pull. From then on the player looks, and does not fiddle. */
 const CALM = 0.5

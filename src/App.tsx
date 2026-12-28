@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createInput, type Input } from './game/input.ts'
 import { createLoop, type Loop } from './game/loop.ts'
 import { afterStage, afterWin, erased, loadProgress, nextLevel, saveProgress, type Goals, type Progress } from './game/progress.ts'
-import { createGame, LEVELS as ALL } from './sim/index.ts'
+import { createGame, LEVELS } from './sim/index.ts'
 import type { AudioApi, BossId, GameEvent, GameState, MonkeyId, Quality, SceneApi, Settings } from './sim/types.ts'
 import { createBack } from './ui/back.ts'
 import { createPace, fillScreen, firstStep, LADDER, stayAwake, thisDevice } from './ui/device.ts'
@@ -18,9 +18,6 @@ import { Trip } from './ui/screens/Trip.tsx'
 import { isUpright, measure } from './ui/size.ts'
 import { firstStop, FRIEND_OF, isStopOpen, STOPS, stopOf, withFriend } from './ui/trip.ts'
 import { allowVoice, hush } from './ui/voice.ts'
-
-// Only finished levels are open in this version.
-const LEVELS = ALL.slice(0, 3)
 
 export type AppProps = { makeScene(canvas: HTMLCanvasElement, quality: Quality): Promise<SceneApi>; makeAudio(): Promise<AudioApi> }
 type View = { at: 'loading' | 'title' | 'trip' | 'pick' | 'play' | 'pause' | 'broken' } | { at: 'result'; goals: Goals; bananas: number; visit: boolean } | { at: 'friend'; who: MonkeyId }
