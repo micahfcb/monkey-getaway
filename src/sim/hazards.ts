@@ -93,6 +93,9 @@ function gift(s: Sim, id: number, count: number, events: GameEvent[]): void {
   events.push({ type: 'eat', bananas: s.bananas, peels: s.peels })
 }
 
+/** Where he waits: at his vine, however far he is pulled back now. */
+const waitsAt = ({ level, monkey }: Sim): Vec3 => (monkey.vine === null ? monkey.pos : level.vines[monkey.vine].anchor)
+
 /** All of them go home and rest. */
 export function restHazards(s: Sim): void {
   for (const h of s.hazards) { h.phase = 'away'; h.phaseTime = 0; put(h.pos, s.level.hazards[h.id].from); h.vel.x = h.vel.y = h.vel.z = 0 }
@@ -110,7 +113,7 @@ export function moveHazards(s: Sim, dt: number, events: GameEvent[]): void {
     if (h.dizzy) h.dizzy = Math.max(0, h.dizzy - dt / GUEST.dizzy)
     if (spec.parks !== undefined && h.phase === 'away') {
       // The nap begins when somebody waits before it, so everybody has the same choice. And nobody parks behind his back, where he swings back for the next hop.
-      if (s.own.turned[h.id] ? s.own.woken.has(h.id) || (s.monkey.vine === null ? s.monkey.pos : s.level.vines[s.monkey.vine].anchor).z > spec.from.z : flat(s.monkey.pos, spec.from) > PEELS.close) h.phaseTime = 0
+      if (s.own.turned[h.id] ? s.own.woken.has(h.id) || waitsAt(s).z > spec.from.z : flat(waitsAt(s), spec.from) > PEELS.close) h.phaseTime = 0
     }
     if (h.phaseTime >= lasts(s, h)) {
       h.phaseTime -= lasts(s, h)
