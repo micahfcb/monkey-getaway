@@ -5,7 +5,7 @@ import { queenAt } from './sight.ts'
 import { MONKEYS, SWING, type MonkeyStats } from './tuning.ts'
 
 /** What a fall behind the queen's back returns to: the state of play when the flag was reached. */
-export type Checkpoint = { vine: number; bananas: number; peels: number; taken: boolean[] }
+export type Checkpoint = { vine: number; bananas: number; peels: number; taken: boolean[]; eaten: Set<number> }
 
 export type Own = {
   stats: MonkeyStats
@@ -31,7 +31,10 @@ export type Own = {
   /** The hop that runs now. */
   hop: { back: number; off: number; speed: number; yaw: number }
   from: number
-  missesHere: number
+  /** Per vine: misses since he last got away from it. */
+  misses: number[]
+  /** Has he flown a wide turn yet? */
+  diagonal: boolean
   sinceProgress: number
   farthest: Set<number>
   /** Vines whose bunch has been counted. */
@@ -67,8 +70,8 @@ export function newState(level: Level, id: MonkeyId, skill: number): Sim {
     own: {
       stats: MONKEYS[id], skill, lean: { x: 0, z: 0 }, leanSpeed: { x: 0, z: 0 }, length: first.length, lengthSpeed: 0,
       finger: { down: false, pull: 0, yaw: 0 }, settled: 0, trail: [], commit: null, early: null, lastPull: -9, meant: true, wasBack: false, wasFront: false,
-      hop: { back: 0, off: 0, speed: 0, yaw: 0 }, from: 0, missesHere: 0, sinceProgress: 0, farthest: new Set([0]), eaten: new Set(),
-      checkpoint: { vine: 0, bananas: 0, peels: 0, taken: [...taken] },
+      hop: { back: 0, off: 0, speed: 0, yaw: 0 }, from: 0, misses: level.vines.map(() => 0), diagonal: false, sinceProgress: 0, farthest: new Set([0]), eaten: new Set(),
+      checkpoint: { vine: 0, bananas: 0, peels: 0, taken: [...taken], eaten: new Set() },
       hiddenRun: 0, fallFrom: vec(), fallSpeed: vec(), queenFrom: vec(), fell: false, sank: false, peelId: 0, boss: null, shaky: null, grow: [], won: false, turned: level.hazards.map(() => false),
     },
   }

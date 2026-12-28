@@ -180,6 +180,58 @@ test('after six seconds without progress, or two misses, the next vine is shown'
   assert.equal(s.hint, 2)
 })
 
+/** Pull straight down as the hand shows, hold, let go. */
+const plain = (s: GameState, pull = 1) => { for (let i = 0; i < 70; i++) step(s, []); return hop(s, pull, 0) }
+
+test('pond 1 begins with plain pulls, and then one vine teaches the diagonal one', () => {
+  for (const pull of [0.8, 1]) {
+    const s = createGame(pond1)
+    for (let i = 1; i <= 3; i++) { plain(s, pull); assert.equal(s.monkey.vine, i); assert.equal(s.hint, null) }
+    assert.equal(s.queen.sees, true)
+    const events: GameEvent[] = []
+    for (let i = 0; i < 60; i++) events.push(...step(s, []))
+    assert.ok(has(events, 'hint'), 'the hint comes at once'); assert.equal(s.hint, 4)
+    hop(s, 1, toNext(s).yaw); assert.equal(s.monkey.vine, 4)
+    // Learned: the next wide turn has no early hint.
+    for (let i = 0; i < 60; i++) step(s, [])
+    assert.equal(s.hint, null)
+  }
+})
+
+test('after two misses the aim begins turned toward the hint, the line shows it, and a grab ends it', () => {
+  const s = calm(0)
+  hangOn(s as Sim, 3)
+  const { yaw } = toNext(s)
+  plain(s); assert.equal(s.aim.base, 0)
+  plain(s); step(s, [])
+  assert.ok(s.aim.base! > 0.4 * yaw && s.aim.base! < 0.6 * yaw)
+  for (let i = 0; i < 70; i++) step(s, [])
+  for (let i = 0; i < 40; i++) step(s, [{ type: 'aim', pull: 1, yaw: 0 }])
+  const end = s.aim.path[s.aim.path.length - 1], shown = yawTo(s.level.vines[3].anchor, end)
+  assert.ok(Math.abs(shown - s.aim.yaw) < 0.01 && s.aim.yaw >= s.aim.base! - 1e-9)
+  // The rest of the turn is still up to the player.
+  for (let i = 0; i < 30; i++) step(s, [{ type: 'aim', pull: 1, yaw: yaw - s.aim.base! }])
+  step(s, [{ type: 'release' }])
+  for (let i = 0; i < 200 && s.phase !== 'hang'; i++) step(s, [])
+  assert.equal(s.monkey.vine, 4); assert.equal(s.aim.base, 0)
+})
+
+test('bananas that grow back after a hidden fall count again', () => {
+  const s = calm(1), { vines, bananaGoal } = s.level
+  const go = (id: number) => { hop(s, 1, yawTo(vines[s.monkey.vine!].anchor, vines[id].anchor)); assert.equal(s.monkey.vine, id) }
+  for (let i = 1; i <= 11; i++) go(i)
+  const at = s.bananas
+  go(20); go(21)
+  const rich = s.bananas
+  assert.equal(rich, at + 8)
+  hop(s, 1, 1.2, ['splash']); for (let i = 0; i < 120; i++) step(s, [])
+  assert.equal(s.monkey.vine, 11); assert.equal(s.bananas, at)
+  go(20); go(21); assert.equal(s.bananas, rich)
+  go(22); for (let i = 16; i <= 19; i++) go(i)
+  hop(s, 1, toNext(s).yaw)
+  assert.ok(s.bananas >= bananaGoal && s.goals.bananas, `${s.bananas} of ${bananaGoal}`)
+})
+
 test('the same seed gives the same run', () => {
   const tell = (seed: number) => { const events: string[] = []; playRound(pond2, 'weak', seed, 0, (s, e) => { for (const x of e) events.push(`${s.time.toFixed(3)} ${JSON.stringify(x)}`) }); return events.join('\n') }
   assert.equal(tell(5), tell(5)); assert.notEqual(tell(5), tell(6))
@@ -228,11 +280,12 @@ test('the finger: down pulls, right turns right, and the arc of a thumb does not
 /** Few rounds here. The table for 300 rounds: node src/sim/players/table.ts */
 const wins = (level: number, name: PlayerName, rounds: number, skill = 0) => Array.from({ length: rounds }, (_, i) => playRound(LEVELS[level], name, i + 1000, skill)).filter((r) => r.won).length / rounds
 test('lazy players do not finish, and careful ones do', () => {
-  for (const name of ['none', 'masher', 'wild', 'releaser'] as const) assert.ok(wins(0, name, 150) < 0.05, name)
+  for (const name of ['none', 'masher', 'wild', 'releaser'] as const) assert.ok(wins(0, name, 400) < 0.05, name)
   LEVELS.forEach((l, i) => {
     assert.ok(wins(i, 'strong', 20) >= 0.95, `strong in ${l.id}`)
     assert.ok(wins(i, 'strong', 20, 1) >= 0.95, `strong without help in ${l.id}`)
     assert.ok(wins(i, 'average', 20) >= 0.85, `average in ${l.id}`)
+    if (i < 2) assert.ok(wins(i, 'straight', 40) >= 0.85, `straight, then learning, in ${l.id}`)
     assert.ok(wins(i, 'weak', 20) >= 0.65, `weak in ${l.id}`)
   })
 })

@@ -59,7 +59,7 @@ export function takeoffAt(s: Sim, vine: number, pull: number, launch: Launch, at
 export function updateAim(s: Sim, pull: number, rawYaw: number): Launch {
   const { aim, own } = s
   aim.pull = pull
-  aim.ready = pull >= SWING.leastPull
+  aim.ready = pull >= SWING.leastPull && (own.meant || own.commit !== null || s.phaseTime >= SWING.hold)
   if (!aim.ready) {
     // The turn is shown early, so a child sees the answer to left and right before the full pull.
     aim.yaw = rawYaw; clearLanding(s)

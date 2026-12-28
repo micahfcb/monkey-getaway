@@ -8,7 +8,7 @@ import { createRnd, DEG, flat, wrap, yawTo, type Rnd } from '../math.ts'
 import { beaverPlan } from './beaver.ts'
 
 export type Player = (s: GameState) => Command[]
-export type PlayerName = 'none' | 'masher' | 'wild' | 'releaser' | 'beginner' | 'weak' | 'average' | 'strong' | 'openWay'
+export type PlayerName = 'none' | 'masher' | 'wild' | 'releaser' | 'beginner' | 'weak' | 'average' | 'strong' | 'openWay' | 'straight' | 'stubborn'
 
 const hanging = (s: GameState) => s.phase === 'ready' || s.phase === 'hang' || s.phase === 'pull'
 
@@ -60,10 +60,13 @@ const SKILLS: Record<'beginner' | 'weak' | 'average' | 'strong' | 'openWay', Ski
   openWay: { think: 0.4, notice: 0.22, aim: 3, pull: 0.05, watch: 1, peel: 0.9, correct: 1, brave: 0, flee: 1, curious: 0.7, sharp: 0.9 },
 }
 
-function reader(k: Skill, rnd: Rnd): Player {
+/** `learns`: he pulls straight down like the first hand shows, until a hint shows him the diagonal. False: he never learns it. */
+function reader(k: Skill, rnd: Rnd, learns?: boolean): Player {
   let vine: number | null = -1, wait = 0, time = 0, goal: number | null = null, yaw = 0, pull = 0, held = 0, tries = 0, watching = false, noticed = 0
+  let plain = learns !== undefined
   const spot = (s: GameState): Vec3 => (goal === null ? s.level.goal : s.level.vines[goal].anchor)
   const plan = (s: GameState) => {
+    if (learns && s.hint !== null) plain = false
     const from = s.level.vines[s.monkey.vine!]
     if (from.id !== vine) {
       tries = 0; vine = from.id
@@ -98,7 +101,7 @@ function reader(k: Skill, rnd: Rnd): Player {
     // He knows the next vine already, and the beaver is at the tree.
     if (time < (s.boss ? wait * 0.6 : wait)) return []
     const t = Math.min(1, (time - wait) / 0.4)
-    const out: Command[] = [{ type: 'aim', pull: pull * t, yaw: wrap(yaw - (s.aim.base ?? 0)) }]
+    const out: Command[] = [{ type: 'aim', pull: pull * t, yaw: plain ? 0 : wrap(yaw - (s.aim.base ?? 0)) }]
     if (t < 1) return out
     held += 1 / 60
     if (held < k.notice) return out
@@ -128,5 +131,6 @@ export function createPlayer(name: PlayerName, seed: number): Player {
   if (name === 'masher') return masher(rnd, Math.PI, 5, 16)
   if (name === 'wild') return masher(rnd, Math.PI * 0.42, 20, 40)
   if (name === 'releaser') return releaser(rnd)
+  if (name === 'straight' || name === 'stubborn') return reader(SKILLS.beginner, rnd, name === 'straight')
   return reader(SKILLS[name], rnd)
 }

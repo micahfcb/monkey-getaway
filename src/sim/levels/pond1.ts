@@ -7,11 +7,11 @@ import { at, block, build, holeIn, island } from './build.ts'
 export const pond1 = build({
   id: 'pond-1', number: 1, place: 'pond', seed: 11,
   spots: [
-    // Calm water. Straight ahead first, then a gentle turn, then a real one.
-    { at: [0, 0], next: [1], flag: true },
-    { at: [0.3, 5.4], next: [2], bunch: 1 },
-    { at: [2.1, 10.5], next: [3], bunch: 1 },
-    // The fork. The first truck jumps right before it.
+    // Calm water, all straight ahead: pull down and let go, and nothing else.
+    { at: [4, -1], next: [1], flag: true },
+    { at: [4.1, 4.4], next: [2], bunch: 1 },
+    { at: [4.4, 9.8], next: [3], bunch: 1 },
+    // The fork. Here a straight pull is not enough: the first diagonal one. The first truck comes after it.
     { at: [5, 15.2], next: [4, 14], flag: true, bunch: 2 },
     { at: [8.6, 19.2], next: [5], bunch: 1 },
     { at: [11.2, 24.1], next: [6] },
@@ -33,9 +33,9 @@ export const pond1 = build({
     { at: [14, 29.8], next: [7], small: true, bunch: 4 },
   ],
   hazards: [
-    { kind: 'truck', over: [2, 3], offset: 0, turned: true, sign: 1.7, active: 1.6, away: 1.9 },
-    { kind: 'truck', over: [10, 11], offset: 0, turned: true },
-    { kind: 'truck', over: [11, 12], offset: 2.2 },
+    { kind: 'truck', over: [4, 5], offset: 0, turned: true, sign: 1.7, active: 1.6, away: 1.9, tilt: -0.8 },
+    { kind: 'truck', over: [10, 11], offset: 0, turned: true, tilt: 0.1 },
+    { kind: 'truck', over: [11, 12], offset: 2.2, tilt: -0.1 },
   ],
   blockers: [
     block('farmhouse', 4.6, 24.6, [4.6, 6.2, 5.6]),
@@ -45,10 +45,10 @@ export const pond1 = build({
   ],
   islands: [island(4.4, 30.2, 7.6, 21.5), island(13.2, 28.1, 2.6, 1.6, 0.46)],
   banks: [
-    [-3, -5, 5], [4, -5, 5.6], [10, -4.4, 8], [15, -4.6, 13.4], [20, -6, 15.8], [30, -7.4, 17], [38, -6.6, 15.4],
+    [-4, -1, 9], [3, -1.2, 9.4], [10, -2.6, 10.6], [15, -4.6, 13.4], [20, -6, 15.8], [30, -7.4, 17], [38, -6.6, 15.4],
     [44, -5.8, 9.4], [50, -7.6, 5], [56, -8.6, 3.6], [62, -6.6, 4.6], [66, -4.6, 5.2],
   ],
-  queenPath: [at(8, 5.4, 4), at(12, 5.6, 16), at(16.4, 5.8, 26), at(16.6, 5.8, 38), at(9.6, 5.6, 50), at(6, 5.4, 60), at(6, 5.4, 72)],
+  queenPath: [at(11.5, 5.4, 4), at(13.5, 5.6, 16), at(18.6, 5.8, 26), at(18.6, 5.8, 36), at(9.6, 5.6, 50), at(6, 5.4, 60), at(6, 5.4, 72)],
   goal: at(1.6, 0.4, 69.4),
   bananaGoal: 17,
 })

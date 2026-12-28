@@ -27,6 +27,8 @@ export const SWING = {
   flick: 0.6,
   /** Seconds since the last pull that make a pull a meant one. */
   rest: 1,
+  /** A pull right after another one must last this long before it can fly. Until then there is no aim line, so nobody is fooled. */
+  hold: 0.5,
   /** The vine springs back: he has this speed in the first frame after letting go. */
   kick: 3, gravity: 21,
   /** Free swinging on the vine after a grab. */
@@ -82,8 +84,12 @@ export const QUEEN = {
 /** Around a boss: seconds of his entrance and of his farewell, and until an eaten bunch has grown back. Each boss file has the times of its own tricks. */
 export const BOSS = { intro: 3.4, bye: 4.6, grow: 6, start: 2 }
 export const TIMES = { splash: 1.35, arrive: 1.8, safe: 1.5, hint: 6 }
-/** After this many misses in a row from one vine, the hint comes at once. */
+/** After this many misses in a row from one vine, the hint comes at once, and the aim begins partly turned. */
 export const MISSES_BEFORE_HINT = 2
+/** The first time that a straight pull is not enough: in level 1, a turn over `turn` shows the hint after `after` seconds, until he has flown one. */
+export const TEACH = { turn: 23 * DEG, after: 0.8 }
+/** After those misses the aim begins this share of the way toward the hint vine. A blind rhythm must still fall at the wide turns. */
+export const NUDGE = 0.5
 
 export type MonkeyStats = { pace: number; reach: number; grab: number; small?: true }
 /** `pace` speeds up swing and flight, `reach` stretches the distance, `small` fits through holes. */

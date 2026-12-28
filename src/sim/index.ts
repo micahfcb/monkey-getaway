@@ -6,11 +6,11 @@ import type { Command, GameEvent, GameState, Level, MonkeyId } from './types.ts'
 import { clampYaw, clearLanding } from './aim.ts'
 import { meetBoss, moveBoss } from './bosses/index.ts'
 import { moveHazards, movePeels, startHazards, throwPeel, touches } from './hazards.ts'
-import { clamp, vec } from './math.ts'
+import { clamp, vec, yawTo } from './math.ts'
 import { arrive, bodyOf, caught, enter, fly, hang, hangOn, letGo, onVine, pull, restart, swing } from './monkey.ts'
 import { queenAt } from './sight.ts'
 import { newState, type Sim } from './state.ts'
-import { BANANA, BOSS, MISSES_BEFORE_HINT, QUEEN, STEP, SWING, TIMES } from './tuning.ts'
+import { BANANA, BOSS, MISSES_BEFORE_HINT, NUDGE, QUEEN, STEP, SWING, TEACH, TIMES } from './tuning.ts'
 
 export { LEVELS } from './levels/index.ts'
 export { copyInto, copyOf } from './state.ts'
@@ -85,7 +85,7 @@ function obey(s: Sim, c: Command, events: GameEvent[]): void {
       const flick = s.phase === 'pull' && s.phaseTime < SWING.windUp && best.pull >= SWING.flick && s.own.meant
       s.own.lastPull = s.time
       if (flick) s.own.settled = 1
-      if (s.phase === 'pull' && !s.own.commit) letGo(s, best.pull, best.yaw, flick ? SWING.windUp : SWING.commit)
+      if (s.phase === 'pull' && !s.own.commit) letGo(s, s.own.meant || s.phaseTime >= SWING.hold ? best.pull : 0, best.yaw, flick ? SWING.windUp : SWING.commit)
       else if (s.phase === 'ready' || s.phase === 'hang') letGo(s, best.pull, best.yaw)
       else if (s.phase === 'fly') s.own.early = { ...best, time: s.time }
       break
@@ -128,10 +128,14 @@ function glide(s: Sim, dt: number): void {
 function hint(s: Sim, dt: number, events: GameEvent[]): void {
   if (!onVine(s)) return
   s.own.sinceProgress += dt
-  const { next } = s.level.vines[s.monkey.vine!]
+  const from = s.level.vines[s.monkey.vine!], { next } = from, failed = s.own.misses[from.id] >= MISSES_BEFORE_HINT
+  const turn = next.length ? yawTo(from.anchor, s.level.vines[next[0]].anchor) : 0
+  // The view and the finger begin turned. It changes only while no finger pulls.
+  if (s.phase !== 'pull' && from.base === undefined) s.aim.base = failed ? NUDGE * turn : 0
+  const lesson = s.level.number === 1 && !s.own.diagonal && Math.abs(turn) > TEACH.turn && s.own.sinceProgress >= TEACH.after
   // Around a boss only a vine that is about to drop sends him on.
   if (s.boss) s.hint = s.hint !== null && s.own.shaky !== s.monkey.vine ? null : s.hint
-  const stuck = s.boss ? s.own.shaky === s.monkey.vine : s.own.sinceProgress >= TIMES.hint || s.own.missesHere >= MISSES_BEFORE_HINT
+  const stuck = s.boss ? s.own.shaky === s.monkey.vine : s.own.sinceProgress >= TIMES.hint || failed || lesson
   if (!stuck || !next.length || s.hint === next[0]) return
   s.hint = next[0]
   events.push({ type: 'hint', vine: next[0] })

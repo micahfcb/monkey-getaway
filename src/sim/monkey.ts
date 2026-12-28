@@ -1,11 +1,11 @@
 /** The monkey: hang, pull, swing, fly, grab. Each phase has one function, called once per step. */
 import type { GameEvent, Phase } from './types.ts'
-import { clamp, isWater, mix, smooth, vec, wrap } from './math.ts'
+import { clamp, isWater, mix, smooth, vec, wrap, yawTo } from './math.ts'
 import { clearLanding, takeoffAt, updateAim } from './aim.ts'
 import { flyStep, GOAL, grabAt, hitsWall } from './flight.ts'
 import { restLength, type Sim } from './state.ts'
 import { offAngle, pullAngle, swingSpeed } from './swing.ts'
-import { AIM, BANANA, FLIGHT, HAND, PEELS, QUEEN, SWING } from './tuning.ts'
+import { AIM, BANANA, FLIGHT, HAND, PEELS, QUEEN, SWING, TEACH } from './tuning.ts'
 
 export function enter(s: Sim, phase: Phase): void { s.phase = phase; s.phaseTime = 0 }
 export const onVine = (s: Sim) => s.phase === 'ready' || s.phase === 'hang' || s.phase === 'pull'
@@ -59,6 +59,8 @@ export function hang(s: Sim, dt: number, events: GameEvent[]): void {
   if (finger.down && finger.pull > 0.04) {
     enter(s, 'pull'); events.push({ type: 'pullStart' })
     s.own.trail.length = 0; s.own.settled = 0; s.own.meant = s.time - s.own.lastPull > SWING.rest; s.own.wasBack = s.own.wasFront = false
+    // Stroke after stroke gets no turned aim.
+    if (!s.own.meant) s.aim.base = s.level.vines[s.monkey.vine!].base ?? 0
   }
 }
 
@@ -134,7 +136,7 @@ export function fly(s: Sim, dt: number, events: GameEvent[]): void {
   } else if (got !== null) grab(s, got, events)
   else if (monkey.vel.y < 0 && monkey.pos.y < QUEEN.height && (s.queen.sees || !own.sank)) {
     own.sank = true
-    s.stats.misses++; own.missesHere++
+    s.stats.misses++; own.misses[own.from]++
     clearLanding(s)
     events.push({ type: 'fall', seen: s.queen.sees })
     if (s.queen.sees) {
@@ -162,7 +164,8 @@ function grab(s: Sim, id: number, events: GameEvent[]): void {
   monkey.pos.y += HAND
   monkey.vine = id
   const clean = aside < FLIGHT.cleanGrab, was = s.level.vines[own.from]
-  own.missesHere = 0
+  own.misses[own.from] = 0
+  if (Math.abs(yawTo(was.anchor, vine.anchor)) > TEACH.turn) own.diagonal = true
   if (!own.farthest.has(id)) { own.farthest.add(id); progress(s) }
   enter(s, 'hang'); events.push({ type: 'grab', vine: id, clean })
   clearLanding(s); fresh(s)
@@ -181,7 +184,7 @@ function grab(s: Sim, id: number, events: GameEvent[]): void {
   }
   if (vine.flag && id !== s.lastFlag) {
     s.lastFlag = id
-    own.checkpoint = { vine: id, bananas: s.bananas, peels: s.peels, taken: [...s.taken] }
+    own.checkpoint = { vine: id, bananas: s.bananas, peels: s.peels, taken: [...s.taken], eaten: new Set(own.eaten) }
     events.push({ type: 'flag', vine: id })
   }
   const { early } = own
@@ -242,6 +245,8 @@ export function restart(s: Sim, events: GameEvent[]): void {
   const { checkpoint } = s.own
   s.bananas = checkpoint.bananas; s.peels = checkpoint.peels
   checkpoint.taken.forEach((t, i) => { s.taken[i] = t })
+  // They hang there again, so they count again.
+  s.own.eaten = new Set(checkpoint.eaten)
   s.own.hiddenRun = 0; s.stats.resets++
   hangOn(s, checkpoint.vine)
   events.push({ type: 'restart', vine: checkpoint.vine })
