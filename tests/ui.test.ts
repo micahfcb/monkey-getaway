@@ -120,7 +120,7 @@ test('three test games wait behind the cards, and each has a picture for ready a
   assert.deepEqual(TESTS.map((x) => addressOf(x.id)), ['./try/a/index.html', './try/b/index.html', './try/c/index.html'])
   for (const x of TESTS) { assert.ok(x.pic in CUTS); assert.ok(x.off in CUTS); assert.equal(typeof x.ready, 'boolean') }
   assert.equal(asksForTests('?test=1'), true); assert.equal(asksForTests('?sound=1&test=1'), true); assert.equal(asksForTests(''), false)
-  assert.ok(statSync(new URL('../public/ui/test.webp', import.meta.url)).size < 260_000)
+  assert.ok(statSync(new URL('../public/ui/test.webp', import.meta.url)).size < 290_000)
 })
 test('a slow device gets a lighter picture, a sleeping tab does not', () => {
   let steps = 0; const pace = createPace(() => steps++)

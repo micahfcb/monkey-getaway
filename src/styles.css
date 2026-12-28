@@ -134,10 +134,6 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .stop .sway { animation-delay: calc(var(--i) * -1.3s); }
 .stop .cord { bottom: 95%; height: calc(var(--drop) + var(--s) * 4); width: calc(var(--s) * 2.4) !important; margin-left: calc(var(--s) * -1.2); }
 .stop .done { position: absolute; right: -4%; bottom: -6%; width: 46%; }
-/* A closed stop: a cloth over the hoop. It gives nothing away. */
-.secret { position: relative; display: grid; place-items: center; width: 82%; margin: 4% auto 0; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #9c86d6, #6d55ad 58%, #4c3a86); box-shadow: 0 0 0 calc(var(--s) * 1.4) #b97a45, 0 0 0 calc(var(--s) * 1.9) #7a4a26, 0 calc(var(--s) * 2) calc(var(--s) * 4) rgb(40 26 18 / .4); }
-.secret::before { content: ""; position: absolute; inset: 7%; border-radius: 50%; border: calc(var(--s) * .5) dashed rgb(255 243 208 / .75); }
-.secret b { font-size: calc(var(--s) * 24); line-height: 1; color: #fff3d0; }
 .stop.no0 .hoop, .stop.no1 .hoop { animation: refuse0 360ms; }
 .stop.no1 .hoop { animation-name: refuse1; }
 @keyframes refuse0 { 20%, 60% { transform: rotate(-4deg); } 40%, 80% { transform: rotate(4deg); } }

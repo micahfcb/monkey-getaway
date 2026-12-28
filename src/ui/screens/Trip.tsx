@@ -48,7 +48,7 @@ export function Trip({ progress, levels, at, onAt, onPlay, onBack, onPick, onSet
             const far = Math.abs(i - at), lit = isStopOpen(progress, x, levels)
             return far > 2 || i > last ? null : (
               <div key={i} data-stop={i} className={`stop ${far === 0 ? 'now' : far > 1 ? 'far' : ''} ${far === 0 && no ? `no${no % 2}` : ''}`} style={{ left: s(i * STEP), top: s(ropeAt(i)), '--drop': s((far === 0 ? 13 : 12) - ropeAt(i)) } as CSSProperties}>
-                <div className="falls"><div className="sway" style={{ '--i': i } as CSSProperties}><Pic name="cord" className="cord" />{lit ? <Pic name={x.pic} className="hoop" /> : <span className="hoop secret" aria-hidden="true"><b>?</b></span>}{isStopDone(progress, x, levels) && far > 0 && <Pic name="goal-friends" className="done" />}</div></div>
+                <div className="falls"><div className="sway" style={{ '--i': i } as CSSProperties}><Pic name="cord" className="cord" /><Pic name={lit ? x.pic : 'cover'} className="hoop" />{isStopDone(progress, x, levels) && far > 0 && <Pic name="goal-friends" className="done" />}</div></div>
               </div>
             )
           })}

@@ -12,7 +12,7 @@ SHEETS = {
                   "tablet": 380, "needle": 200, "stitch": 56, "face-yaya": 420, **{f"b-{n}": 200 for n in SIGNS}}),
     "menu": (80, {"go-next": 380, "go-again": 380, "board": 1000, "ribbon": 860, "tag-long": 640, "knob": 170, "slot-on": 320, "slot-off": 320, **{f"goal-{g}{e}": 300 for g in ("friends", "bananas", "hidden") for e in ("", "-off")}, **{f"face-{n}": 420 for n in FRIENDS}, "face-queen": 220, **{f"face-{n}-off": 300 for n in FRIENDS}}),
     "trip": (78, {**{f"hoop-{n}": 380 for n in [*range(1, 13), *BOSSES]}, **{f"hoop-{n}-off": 240 for n in [*range(1, 13), *BOSSES]}}),
-    "test": (80, {"go-testing": 220, **{f"card-{n}{e}": 420 for n in (1, 2, 3) for e in ("", "-off")}}),
+    "test": (80, {"cover": 380, "go-testing": 220, **{f"card-{n}{e}": 420 for n in (1, 2, 3) for e in ("", "-off")}}),
 }
 BARE = ("title-", "vine", "cord", "stitch", "pip")  # no contact shade: they hang free, or are small
 

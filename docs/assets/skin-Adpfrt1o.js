@@ -1,4 +1,4 @@
-import{K as e,dt as t}from"./scene-BcUHRRiI.js";var n=1.35,r=30;function i(e,t,n){e.vertexShader=e.vertexShader.replace(`void main() {`,`varying vec3 vStem;
+import{K as e,dt as t}from"./scene-BfOpeKs5.js";var n=1.35,r=30;function i(e,t,n){e.vertexShader=e.vertexShader.replace(`void main() {`,`varying vec3 vStem;
 void main() {`).replace(`#include <project_vertex>`,`#include <project_vertex>
 ${t}`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying vec3 vStem;
 void main() {`).replace(`shadeWindow(vW);`,`${n} { shadeWindow(vW); shadeWindow(vStem); }`)}function a(r,a,o=!1){let s=r.quality===`low`?``:`vec3 faces = abs((vec4(plain, 0.) * viewMatrix).xyz); vec4 wool = texture2D(uFibre, (faces.y > max(faces.x, faces.z) ? vW.xz : faces.x > faces.z ? vW.zy : vW.xy) * 1.05);
