@@ -1,0 +1,18 @@
+{
+  "name": "Monkey Getaway",
+  "short_name": "Monkey",
+  "description": "Swing a plushie monkey from vine to vine, throw slippery banana peels at monster trucks, and catch up with your friends.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#9ed2ec",
+  "theme_color": "#9ed2ec",
+  "icons": [
+    { "src": "icons/icon-192.png?v=38523cda", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png?v=38523cda", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png?v=38523cda", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

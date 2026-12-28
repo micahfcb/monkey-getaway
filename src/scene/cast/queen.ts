@@ -1,0 +1,52 @@
+/** The queen on her flower swing. She floats beside the way, looks after him, and takes him aboard when he falls. */
+import { Vector3 } from "three";
+import type { GameEvent } from "../../sim/types.ts";
+import { toView, type Kit } from "../kit.ts";
+import type { Frame } from "../parts.ts";
+import * as act from "./acts.ts";
+import { Alive } from "./alive.ts";
+import type { Figure } from "./figure.ts";
+import { Follower, newPose, rest } from "./pose.ts";
+import { Spring, Spring3 } from "./spring.ts";
+
+const v = new Vector3(), w = new Vector3();
+export class Queen {
+  readonly figure: Figure; private kit: Kit; private goal = newPose(); private follow = new Follower(); private alive = new Alive(0.8); private place = new Spring3(); private started = false; private yaw = new Spring(); private tilt = new Spring(); private roll = new Spring(); private carry = 0; private greet = 0; private last = new Vector3(); private speed = new Vector3(); private cape = Array.from({ length: 4 }, () => new Spring());
+  constructor(figure: Figure, kit: Kit) { this.figure = figure; this.kit = kit; this.figure.bones.get("food")?.scale.setScalar(0.001); }
+
+  event(e: GameEvent): void { if (e.type === "grab" || e.type === "flag") this.greet = 1.6; else if (e.type === "catch") this.follow.kick("long", -3); }
+  /** Where he sits while she carries him: beside her on the flower. */
+  seat(out: Vector3): Vector3 { return this.figure.bones.has("guest") ? this.figure.at("guest", out) : out.copy(this.figure.root.position); }
+
+  frame({ state: s, dt, time, camera }: Frame): void {
+    const f = this.figure, p = rest(this.goal), { catching } = s.queen, calm = this.kit.reducedMotion ? 0.4 : 1;
+    this.carry += ((catching ? 1 : 0) - this.carry) * Math.min(1, dt * 9); this.greet = Math.max(0, this.greet - dt);
+    toView(s.queen.pos, v); v.y += Math.sin(time * 1.5) * 0.10 * (1 - this.carry); v.y += 0.25 * this.carry;
+    if (!this.started || v.distanceToSquared(this.place.x) > 60) { this.place.set(v); this.last.copy(v); this.speed.set(0, 0, 0); this.started = true; this.alive.cut(); }
+    this.place.to(v, 9 + 26 * this.carry, 0.8, dt); f.root.position.copy(this.place.x); f.distance(camera.position.distanceTo(this.place.x) > 14); if (dt > 0) { w.copy(this.place.x).sub(this.last).divideScalar(dt); this.speed.lerp(w, Math.min(1, dt * 7)); this.last.copy(this.place.x); }
+
+    // The swing hangs from its blossom, so it trails behind her way. She turns half to him and half to the player.
+    toView(s.monkey.pos, w); v.copy(camera.position); const him = Math.atan2(w.x - f.root.position.x, w.z - f.root.position.z), you = Math.atan2(v.x - f.root.position.x, v.z - f.root.position.z), gap = Math.atan2(Math.sin(him - you), Math.cos(him - you));
+    const want = you + Math.max(-0.6, Math.min(0.6, gap * 0.5)); let turn = want - this.yaw.x; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); this.yaw.to(this.yaw.x + turn, 5, 0.9, dt);
+    const c = Math.cos(this.yaw.x), n = Math.sin(this.yaw.x), ahead = this.speed.x * n + this.speed.z * c, side = this.speed.x * c - this.speed.z * n;
+    f.root.rotation.set(this.tilt.to(Math.max(-0.35, Math.min(0.35, ahead * 0.045)) * calm + Math.sin(time * 1.1) * 0.035, 5, 0.35, dt), this.yaw.x, this.roll.to(Math.max(-0.35, Math.min(0.35, -side * 0.045)) * calm + Math.sin(time * 0.83) * 0.03, 5, 0.35, dt), "YXZ");
+
+    this.sit(p, time, s.queen.sees); this.alive.face(p, dt, time); this.follow.to(p, dt, 0.8); w.y += catching ? 0.2 : -0.3; this.alive.look(w); this.alive.frame(f, dt); this.robe(time, ahead, side, dt); f.apply(this.follow.now);
+  }
+
+  /** One hand on the rope, legs crossed over the edge. The other hand greets him like a queen. */
+  private sit(p: typeof this.goal, time: number, sees: boolean): void {
+    const slow = Math.sin(time * 1.3), hail = act.smooth(0, 0.4, this.greet) * act.smooth(0, 0.3, 1.6 - this.greet); p.hipsX = -0.06; p.chestX = 0.03; p.headZ = slow * 0.05;
+    p.footLx = 0.10; p.footLy = -0.27; p.footLz = 0.27 + slow * 0.03; p.footRx = -0.08; p.footRy = -0.25; p.footRz = 0.30 - slow * 0.03; p.toeL = 0.5; p.toeR = 0.35;
+    p.handLx = act.mix(0.36, 0.30, this.carry); p.handLy = act.mix(0.20, 0.30, this.carry); p.handLz = act.mix(0.02, 0.14, this.carry); p.curlL = 0.9;
+    const w1 = Math.sin(time * 5.2) * 0.05; p.handRx = act.mix(-0.24, -0.30, hail) + w1 * hail; p.handRy = act.mix(-0.08, 0.40, hail); p.handRz = act.mix(0.20, 0.16, hail); p.curlR = act.mix(0.5, 0.05, hail); p.wristRz = hail * Math.sin(time * 5.2 - 0.6) * 0.4; p.shrugR = hail * 0.4;
+    if (this.carry > 0.4) { p.handRx = -0.42; p.handRy = 0.06; p.handRz = 0.14; }
+    p.brow = sees ? 0.45 : -0.1; p.frown = sees ? 0 : -0.7; p.mouth = this.greet > 0.2 || this.carry > 0.4 ? 0.45 : 0; p.lid = sees ? 0.08 : 0.2; p.tailDown = 0.12; p.tailAside = 0.9; p.tailRoll = 0.10;
+  }
+
+  /** The cape flows: each hem follows the one above it. */
+  private robe(time: number, ahead: number, side: number, dt: number): void {
+    let back = Math.max(-0.15, Math.min(0.9, ahead * 0.10)); const aside = Math.max(-0.5, Math.min(0.5, side * 0.08));
+    for (let i = 0; i < 4; i++) { back = this.cape[i].to(back, 9 - i * 1.3, 0.5, dt); for (const [j, t] of (["R", "", "L"] as const).entries()) { const b = this.figure.bones.get(`cape${t}${i}`); if (!b) continue; const wind = Math.sin(time * 2.4 - i * 0.95 + (j - 1) * 0.8) * (0.05 + i * 0.045); b.rotation.set(back * 0.5 + wind + 0.06, 0, -aside * 0.5 + (j - 1) * 0.05 + wind * 0.3 * (j - 1)); } }
+  }
+}

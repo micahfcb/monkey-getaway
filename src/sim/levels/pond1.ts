@@ -1,0 +1,54 @@
+/**
+ * Pond 1. Here you learn: pull, let go, fly. An S-shaped pond with one farm island.
+ * Vines 0 to 13 are the open way (vine 1 of the design is number 0), 14 to 17 the hidden way behind the farm, 18 is only for Tiny.
+ */
+import { at, block, build, holeIn, island } from './build.ts'
+
+export const pond1 = build({
+  id: 'pond-1', number: 1, place: 'pond', seed: 11,
+  spots: [
+    // Calm water. Straight ahead first, then a gentle turn, then a real one.
+    { at: [0, 0], next: [1], flag: true },
+    { at: [0.3, 5.4], next: [2], bunch: 1 },
+    { at: [2.1, 10.5], next: [3], bunch: 1 },
+    // The fork. The first truck jumps right before it.
+    { at: [5, 15.2], next: [4, 14], flag: true, bunch: 2 },
+    { at: [8.6, 19.2], next: [5], bunch: 1 },
+    { at: [11.2, 24.1], next: [6] },
+    { at: [10.4, 29.6], next: [7], bunch: 1 },
+    { at: [9, 34.7], next: [8] },
+    { at: [7.1, 39.5], next: [9], bunch: 1 },
+    // Both ways meet at the flag tree. Then two trucks take turns.
+    { at: [3.4, 43.4], next: [10], flag: true, bunch: 2 },
+    { at: [0.3, 47.8], next: [11], bunch: 2 },
+    { at: [-2.4, 52.5], next: [12], bunch: 1 },
+    { at: [-2.7, 58], next: [13], bunch: 2 },
+    { at: [-0.6, 63.1], next: [] },
+    // Behind the farm: longer hops, no queen, ten bananas.
+    { at: [1.2, 20], next: [15], hidden: true, bunch: 2 },
+    { at: [-1.2, 25.7], next: [16], hidden: true, bunch: 3 },
+    { at: [-1.6, 31.7], next: [17], hidden: true, bunch: 2 },
+    { at: [-0.2, 37.6], next: [9], hidden: true, bunch: 3 },
+    // Beside the way, behind crates with a small hole.
+    { at: [14, 29.8], next: [7], small: true, bunch: 4 },
+  ],
+  hazards: [
+    { kind: 'truck', over: [2, 3], offset: 0, turned: true, sign: 1.7, active: 1.6, away: 1.9 },
+    { kind: 'truck', over: [10, 11], offset: 0, turned: true },
+    { kind: 'truck', over: [11, 12], offset: 2.2 },
+  ],
+  blockers: [
+    block('farmhouse', 4.6, 24.6, [4.6, 6.2, 5.6]),
+    block('barn', 4.4, 31.6, [4.8, 6, 7]),
+    block('bigTree', 3.9, 37.2, [3.6, 7, 3.6]),
+    holeIn([11.2, 24.1], [14, 29.8]),
+  ],
+  islands: [island(4.4, 30.2, 7.6, 21.5), island(13.2, 28.1, 2.6, 1.6, 0.46)],
+  banks: [
+    [-3, -5, 5], [4, -5, 5.6], [10, -4.4, 8], [15, -4.6, 13.4], [20, -6, 15.8], [30, -7.4, 17], [38, -6.6, 15.4],
+    [44, -5.8, 9.4], [50, -7.6, 5], [56, -8.6, 3.6], [62, -6.6, 4.6], [66, -4.6, 5.2],
+  ],
+  queenPath: [at(8, 5.4, 4), at(12, 5.6, 16), at(16.4, 5.8, 26), at(16.6, 5.8, 38), at(9.6, 5.6, 50), at(6, 5.4, 60), at(6, 5.4, 72)],
+  goal: at(1.6, 0.4, 69.4),
+  bananaGoal: 17,
+})
