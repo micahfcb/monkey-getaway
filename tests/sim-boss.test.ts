@@ -152,3 +152,13 @@ test('lazy players never beat him, and beginners do within three attempts', () =
   for (const name of ['masher', 'wild', 'releaser'] as const) assert.ok(wins(name, 20) < 0.05, name)
   assert.ok(wins('beginner', 40) >= 0.85); assert.equal(wins('strong', 10), 1)
 })
+
+test('a finger that stays down when he loses does not hold up the win', () => {
+  const s = meet(3) as Sim, events: GameEvent[] = []
+  until(s, (s) => s.phase === 'hang')
+  step(s, [{ type: 'aim', pull: 0.5, yaw: 0 }])
+  s.own.won = true; s.boss!.dizzy = 0
+  for (let i = 0; i < 900 && s.phase !== 'won'; i++) events.push(...step(s, [{ type: 'aim', pull: 0.5, yaw: 0 }]))
+  assert.equal(events.filter((e) => e.type === 'bossWon').length, 1)
+  assert.equal(s.phase, 'won')
+})

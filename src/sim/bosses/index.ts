@@ -34,6 +34,8 @@ export function moveBoss(s: Sim, dt: number, events: GameEvent[]): void {
   tend(s, dt)
   if (s.own.won && s.phase !== 'bossWon' && onVine(s) && boss.dizzy === 0) {
     s.goals.friends = true; s.goals.bananas = s.bananas >= s.level.bananaGoal
+    // A finger that is still down would start a pull, and the win would begin again in every step.
+    s.own.finger.down = false
     enter(s, 'bossWon'); events.push({ type: 'bossWon' })
   }
 }
