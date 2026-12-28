@@ -27,7 +27,8 @@ export class Show {
     front.copy(camera.position).sub(hand).setY(0).normalize(); left.crossVectors(UP, front);
     // He slides down the vine onto his place, and bounces there.
     hand.y += this.drop.to(0, 9 * this.manner.pace, 0.4 * this.manner.firm, dt);
-    f.holdL.power = 1; f.holdL.at.copy(hand); f.holdL.up.copy(UP); f.under(hand, DOWN, left, this.follow.now.long, f.root.position); f.root.position.addScaledVector(front, 0.2);      // before the lowest leaf of the vine f.root.quaternion.setFromRotationMatrix(m.makeBasis(left, UP, front));
+    f.holdL.power = 1; f.holdL.at.copy(hand); f.holdL.up.copy(UP); f.under(hand, DOWN, left, this.follow.now.long, f.root.position); f.root.position.addScaledVector(front, 0.2);  // before the lowest leaf of the vine
+    f.root.quaternion.setFromRotationMatrix(m.makeBasis(left, UP, front));
     this.alive.look(camera.position); this.alive.frame(f, dt); f.apply(this.follow.now);
   }
   /** Lets go, so that he can be a hero or a friend again. */
