@@ -4,12 +4,13 @@ import type { Goals } from '../../game/progress.ts'
 import type { BossId, MonkeyId } from '../../sim/types.ts'
 import { Badge, Garland, GOALS, Hang, Label, Page, Press, Sounds } from '../parts.tsx'
 import { Pic, type PicName } from '../pic.tsx'
-import { BOSS_NAMES, MONKEY_NAMES, WORDS } from '../words.ts'
+import { Told, useTold } from '../Told.tsx'
+import { BOSS_NAMES, goalLine, MONKEY_NAMES, WORDS } from '../words.ts'
 
 /** Seconds until the first badge is sewn on, and between two of them. */
 const FIRST = 0.75, NEXT = 0.55
-export function Result({ goals, bananas, goal, visit, onNext, onAgain, onMap }: { goals: Goals; bananas: number; goal: number; /** Only the boss was visited: there was no way with bananas to win badges on. */ visit?: boolean; onNext(): void; onAgain(): void; onMap(): void }) {
-  const play = useContext(Sounds), kinds = visit ? GOALS.slice(0, 1) : GOALS, got = kinds.map((k) => (k === 'friends' ? goals.friends : k === 'bananas' ? goals.bananas : goals.hiddenWay)), [quick, setQuick] = useState(false)
+export function Result({ goals, bananas, best, goal, visit, onNext, onAgain, onMap }: { goals: Goals; bananas: number; best: number; goal: number; /** Only the boss was visited: there was no way with bananas to win badges on. */ visit?: boolean; onNext(): void; onAgain(): void; onMap(): void }) {
+  const play = useContext(Sounds), kinds = visit ? GOALS.slice(0, 1) : GOALS, got = kinds.map((k) => (k === 'friends' ? goals.friends : k === 'bananas' ? goals.bananas : goals.hiddenWay)), [quick, setQuick] = useState(false), { told, tell, hop } = useTold()
   useEffect(() => {
     if (quick) return
     const clocks = got.flatMap((g, i) => (g ? [setTimeout(() => play('star'), (FIRST + i * NEXT) * 1000 + 160)] : []))
@@ -18,7 +19,8 @@ export function Result({ goals, bananas, goal, visit, onNext, onAgain, onMap }: 
   return (
     <Page name="result" onPointerDown={() => setQuick(true)}>
       <Garland />
-      {kinds.map((k, i) => <Hang key={k} x={visit ? 0 : (i - 1) * 33} drop={i === 1 || visit ? 16 : 13} size={30} late={i * 0.08}><Badge kind={k} got={got[i]} late={quick ? 0 : FIRST + i * NEXT} />{k === 'bananas' && <Label className="tally">{bananas} / {goal}</Label>}</Hang>)}
+      {kinds.map((k, i) => { const line = goalLine(k, got[i], goal, best); return <Hang key={k} x={visit ? 0 : (i - 1) * 33} drop={i === 1 || visit ? 16 : 13} size={30} late={i * 0.08}><Badge kind={k} got={got[i]} late={quick ? 0 : FIRST + i * NEXT} line={line} hop={hop(k)} onTap={() => tell(k, line)} />{k === 'bananas' && <Label className="tally">{bananas} / {goal}</Label>}</Hang> })}
+      <Told told={told} />
       <Press pic="go-next" label={WORDS.next} main className="big start" onTap={onNext} />
       <Press pic="b-map" label={WORDS.map} sound="back" className="low one" onTap={onMap} /><Press pic="b-again" label={WORDS.again} className="low two" onTap={onAgain} />
     </Page>

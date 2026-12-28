@@ -1,10 +1,10 @@
 """Lays the renders on sheets for the game: public/ui/*.webp, src/ui/sheet.ts, and the app icons.
-    python3 art/ui/pack.py <work folder>          needs Pillow and `cwebp`
+    python3 art/ui/pack.py <work folder> [sheet ...]     needs Pillow and `cwebp`. With names, the other sheets and the icons stay as they are.
 Each piece gets its soft contact shade here. The light comes from the upper right, so the shade falls to the lower left."""
-import os, subprocess, sys
+import os, re, subprocess, sys
 from PIL import Image, ImageChops, ImageFilter
 
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); SRC = sys.argv[1]
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); SRC, ONLY = sys.argv[1], sys.argv[2:]
 SIGNS = ["pause", "gear", "back", "map", "sound", "sound-off", "music", "swing", "left", "right", "again"]; BOSSES = ["beaver", "loop", "soccer", "poop"]; FRIENDS = ["tiny", "long", "heavy", "bouncy"]
 # Sheet: its quality, and the width of each picture in pixels. `play` is all that a first play needs.
 SHEETS = {
@@ -12,6 +12,7 @@ SHEETS = {
                   "tablet": 380, "needle": 200, "stitch": 56, "face-yaya": 420, **{f"b-{n}": 200 for n in SIGNS}}),
     "menu": (80, {"go-next": 380, "go-again": 380, "board": 1000, "ribbon": 860, "tag-long": 640, "knob": 170, "slot-on": 320, "slot-off": 320, **{f"goal-{g}{e}": 300 for g in ("friends", "bananas", "hidden") for e in ("", "-off")}, **{f"face-{n}": 420 for n in FRIENDS}, "face-queen": 220, **{f"face-{n}-off": 300 for n in FRIENDS}}),
     "trip": (78, {**{f"hoop-{n}": 380 for n in [*range(1, 13), *BOSSES]}, **{f"hoop-{n}-off": 240 for n in [*range(1, 13), *BOSSES]}}),
+    "test": (80, {"go-testing": 220, **{f"card-{n}{e}": 420 for n in (1, 2, 3) for e in ("", "-off")}}),
 }
 BARE = ("title-", "vine", "cord", "stitch", "pip")  # no contact shade: they hang free, or are small
 
@@ -29,8 +30,10 @@ def webp(im, path, q):
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True); rows = []; sizes = {}
+    os.makedirs(OUT, exist_ok=True); rows = []; sizes = {}; table = os.path.join(ROOT, "src", "ui", "sheet.ts"); old = open(table).read() if ONLY else ""
     for sheet, (q, want) in SHEETS.items():
+        if ONLY and sheet not in ONLY:
+            sizes[sheet] = tuple(map(int, re.search(rf"\b{sheet}: \[(\d+), (\d+)\]", old).groups())); rows += [(n, sheet, *map(int, r.split(", "))) for n, r in re.findall(rf"^  '([^']+)': \['{sheet}', ([^\]]+)\],$", old, re.M)]; continue
         cuts = []
         for name, width in want.items():
             im = Image.open(os.path.join(SRC, name + ".png")).convert("RGBA"); im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS); full = im.size; pad = round(width * .08)
@@ -43,9 +46,10 @@ def main():
         H = (y + tall + 3) // 4 * 4; page = Image.new("RGBA", (W, H)); sizes[sheet] = (W, H)
         for name, im, box, full, x, y in places: page.paste(im, (x, y)); rows.append((name, sheet, x, y, im.width, im.height, box[0], box[1], *full))
         path = os.path.join(OUT, sheet + ".webp"); webp(page, path, q); print(sheet, W, H, os.path.getsize(path) // 1024, "kB")
-    with open(os.path.join(ROOT, "src", "ui", "sheet.ts"), "w") as f:
+    with open(table, "w") as f:
         f.write("// Written by art/ui/pack.py. Do not edit by hand.\n\nexport type Sheet = " + " | ".join(f"'{s}'" for s in SHEETS) + "\n/** Width and height of each sheet. */\nexport const SHEETS: Record<Sheet, readonly [number, number]> = " + "{ " + ", ".join(f"{s}: [{w}, {h}]" for s, (w, h) in sizes.items()) + " }\n")
         f.write("/** Sheet, its place there (x, y, width, height), where that lies in the full picture (x, y), and the size of the full picture. */\nexport type Cut = readonly [Sheet, number, number, number, number, number, number, number, number]\nexport const CUTS = {\n" + "".join(f"  '{n}': ['{s}', {', '.join(map(str, r))}],\n" for n, s, *r in sorted(rows)) + "} as const satisfies Record<string, Cut>\nexport type PicName = keyof typeof CUTS\n")
+    if ONLY: return
     icon = Image.open(os.path.join(SRC, "icon.png")).convert("RGB")
     for name, size in (("icon-512", 512), ("icon-192", 192), ("apple-touch-icon", 180), ("icon-64", 64)): icon.resize((size, size), Image.LANCZOS).quantize(256 if size > 64 else 128, dither=Image.Dither.FLOYDSTEINBERG).save(os.path.join(ROOT, "public", "icons", name + ".png"), optimize=True)
 

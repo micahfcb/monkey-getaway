@@ -1,8 +1,8 @@
 // Written by art/ui/pack.py. Do not edit by hand.
 
-export type Sheet = 'play' | 'menu' | 'trip'
+export type Sheet = 'play' | 'menu' | 'trip' | 'test'
 /** Width and height of each sheet. */
-export const SHEETS: Record<Sheet, readonly [number, number]> = { play: [1536, 1744], menu: [2048, 1540], trip: [2048, 2064] }
+export const SHEETS: Record<Sheet, readonly [number, number]> = { play: [1536, 1744], menu: [2048, 1540], trip: [2048, 2064], test: [2048, 972] }
 /** Sheet, its place there (x, y, width, height), where that lies in the full picture (x, y), and the size of the full picture. */
 export type Cut = readonly [Sheet, number, number, number, number, number, number, number, number]
 export const CUTS = {
@@ -19,6 +19,12 @@ export const CUTS = {
   'b-swing': ['play', 1194, 990, 196, 196, -3, 7, 200, 200],
   'banana': ['play', 703, 1571, 130, 119, 14, 20, 170, 170],
   'board': ['menu', 0, 0, 882, 703, -43, 12, 840, 672],
+  'card-1': ['test', 0, 0, 444, 492, -23, -2, 420, 466],
+  'card-1-off': ['test', 1341, 0, 430, 476, -16, 6, 420, 466],
+  'card-2': ['test', 447, 0, 444, 492, -23, -2, 420, 466],
+  'card-2-off': ['test', 0, 495, 430, 476, -16, 6, 420, 466],
+  'card-3': ['test', 894, 0, 444, 492, -23, -2, 420, 466],
+  'card-3-off': ['test', 433, 495, 430, 476, -16, 6, 420, 466],
   'cord': ['play', 1234, 0, 16, 350, 6, 0, 28, 350],
   'crown-open': ['play', 1243, 1388, 212, 171, -6, 6, 210, 184],
   'crown-shut': ['play', 0, 1571, 212, 171, -6, 6, 210, 184],
@@ -33,6 +39,7 @@ export const CUTS = {
   'face-yaya': ['play', 0, 0, 410, 410, -6, 16, 420, 420],
   'go-next': ['menu', 385, 706, 332, 332, -5, 13, 340, 340],
   'go-play': ['play', 413, 0, 372, 372, -6, 14, 380, 380],
+  'go-testing': ['test', 866, 495, 216, 216, -4, 8, 220, 220],
   'goal-bananas': ['menu', 1258, 706, 266, 266, -5, 9, 270, 270],
   'goal-bananas-off': ['menu', 1527, 706, 266, 266, -5, 9, 270, 270],
   'goal-friends': ['menu', 720, 706, 266, 266, -5, 9, 270, 270],

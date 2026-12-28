@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script>(() => {
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) || new URLSearchParams(location.search).has("sound")) return;
+  window.__quiet = true;
+  const connect = AudioNode.prototype.connect, ends = new WeakMap();
+  AudioNode.prototype.connect = function (to, ...rest) {
+    if (!(to instanceof AudioDestinationNode) || this.context instanceof OfflineAudioContext) return connect.call(this, to, ...rest);
+    let end = ends.get(this.context);
+    if (!end) { end = this.context.createGain(); end.gain.value = 0; connect.call(end, to); ends.set(this.context, end); }
+    connect.call(this, end, ...rest);
+    return to;
+  };
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
+  if ("speechSynthesis" in window) SpeechSynthesis.prototype.speak = (say) => {
+    setTimeout(() => say.dispatchEvent(new Event("start")), 0);
+    setTimeout(() => say.dispatchEvent(new Event("end")), 300);
+  };
+})()</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#9ed2ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Monkey">
+<meta name="description" content="Swing a plushie monkey from vine to vine, throw slippery banana peels at monster trucks, and catch up with your friends.">
+<title>Monkey Getaway</title>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=f72ed055">
+<link rel="icon" href="icons/icon-64.png?v=f72ed055" sizes="64x64" type="image/png">
+<!-- Vite writes the build id here (vite.config.ts). The publish script waits for it on the live page. -->
+<meta name="build" content="e6e96e41">
+<!-- Before the first script: the morning sky of the game, never a white flash. -->
+<style>html,body{background:#9ed2ec;height:100%;margin:0}</style>
+  <script type="module" crossorigin src="./assets/index-BxArNRY0.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BbNjkaW6.css">
+</head>
+<body>
+<div id="root"></div>
+</body>
+</html>

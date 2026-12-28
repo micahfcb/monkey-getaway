@@ -58,6 +58,8 @@ export function Page({ name, children, ...rest }: { name: string; children: Reac
 const onResize = (f: () => void) => { addEventListener('resize', f); return () => removeEventListener('resize', f) }
 /** Width of the page in page units. */
 export const usePageWidth = (): number => useSyncExternalStore(onResize, () => Math.round((innerWidth / measure().page) * 10) / 10)
+/** And its height. */
+export const usePageHeight = (): number => useSyncExternalStore(onResize, () => Math.round((innerHeight / measure().page) * 10) / 10)
 
 /** The vine along the upper edge. Every page hangs from it: that is the one idea of the interface. */
 export const Garland = ({ children }: { children?: ReactNode }) => <div className="garland"><Pic name="vine" className="rope" />{children}</div>
@@ -80,7 +82,7 @@ export const Label = ({ children, long, className = '' }: { children: ReactNode;
 
 export type GoalKind = 'friends' | 'bananas' | 'hidden'
 export const GOALS: GoalKind[] = ['friends', 'bananas', 'hidden']
-/** A badge for a picture goal. Not earned yet: only the drawing of the tailor. `late`: seconds until it is sewn on. */
-export const Badge = ({ kind, got, late }: { kind: GoalKind; got: boolean; late?: number }) => (
-  <span className="badge"><Pic name={`goal-${kind}-off`} />{got && <Pic name={`goal-${kind}`} className={late === undefined ? 'on' : 'on lands'} style={late === undefined ? undefined : { animationDelay: `${late}s` }} />}</span>
+/** A badge for a picture goal, and a tap tells what it is for. Not earned yet: only the drawing of the tailor. `late`: seconds until it is sewn on. */
+export const Badge = ({ kind, got, late, line, hop, onTap }: { kind: GoalKind; got: boolean; late?: number; line: string; hop: string; onTap(): void }) => (
+  <Press pic={`goal-${kind}-off`} label={line} className={`badge ${hop}`} onTap={onTap}>{got && <Pic name={`goal-${kind}`} className={late === undefined ? 'on' : 'on lands'} style={late === undefined ? undefined : { animationDelay: `${late}s` }} />}</Press>
 )

@@ -4,9 +4,12 @@ import type { Settings } from '../../sim/types.ts'
 import { buildId } from '../../shell.js'
 import { Garland, Hang, Page, Press } from '../parts.tsx'
 import { Pic } from '../pic.tsx'
-import { WORDS } from '../words.ts'
+import { Told, useTold } from '../Told.tsx'
+import { countLine, queenLine, WORDS } from '../words.ts'
 
-export function Pause({ onGoOn, onAgain, onMap, onSettings }: { onGoOn(): void; onAgain(): void; onMap(): void; onSettings(): void }) {
+/** The counter and the crown of the game hang here too, and now there is time to ask what they mean. */
+export function Pause({ bananas, goal, sees, onGoOn, onAgain, onMap, onSettings }: { bananas: number; /** None on a visit to a boss. */ goal?: number; sees: boolean; onGoOn(): void; onAgain(): void; onMap(): void; onSettings(): void }) {
+  const { told, tell, hop } = useTold(), count = countLine(bananas, goal), queen = queenLine(sees)
   return (
     <Page name="pause">
       <div className="veil" /><Garland />
@@ -14,6 +17,9 @@ export function Pause({ onGoOn, onAgain, onMap, onSettings }: { onGoOn(): void; 
       <Hang x={-38} drop={33} size={21} late={0.05}><Press pic="b-map" label={WORDS.map} sound="back" onTap={onMap} /></Hang>
       <Hang x={38} drop={33} size={21} late={0.08}><Press pic="b-again" label={WORDS.again} onTap={onAgain} /></Hang>
       <Hang x={13} side="right" drop={15} size={15} late={0.1}><Press pic="b-gear" label={WORDS.settings} sound="open" onTap={onSettings} /></Hang>
+      <Hang x={17} side="left" drop={15.5} size={25} late={0.1}><Press pic="tag" label={count} className={`asks ${hop('count')}`} onTap={() => tell('count', count)}><Pic name="banana" className="thing" /><span className="many">{bananas}</span></Press></Hang>
+      <Hang x={42} side="left" drop={14.5} size={17} late={0.05}><Press pic={sees ? 'crown-open' : 'crown-shut'} label={queen} className={`asks ${hop('queen')}`} onTap={() => tell('queen', queen)} /></Hang>
+      <Told told={told} />
     </Page>
   )
 }

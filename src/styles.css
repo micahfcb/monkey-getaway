@@ -63,7 +63,23 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .ribbon { position: relative; width: calc(var(--s) * 84); }
 .ribbon > span:last-child { position: absolute; inset: 0 0 6%; display: grid; place-items: center; white-space: nowrap; font-size: calc(var(--s) * 7.4); color: #6d2243; }
 .badge { position: relative; display: block; }
+.badge.press::before { inset: 0; } /* they lie side by side */
 .badge .on { position: absolute; inset: 0; }
+/* The answer to a tap. It lies over the page, so nothing moves for it. */
+.told { position: absolute; z-index: 2; left: 50%; top: calc(var(--s) * 51); display: flex; align-items: flex-end; width: calc(var(--s) * 86); height: calc(var(--s) * 19); margin-left: calc(var(--s) * -43); pointer-events: none; }
+.told p { position: relative; flex: 1; display: grid; place-items: center; min-height: 100%; padding: calc(var(--s) * 4) calc(var(--s) * 6) calc(var(--s) * 5); text-align: center; text-wrap: balance; font-size: calc(var(--s) * 4.2); line-height: 1.12; animation: comes 300ms var(--spring); }
+.told .pic { position: absolute; inset: 0; height: 100%; aspect-ratio: auto !important; }
+.told p > span:last-child { position: relative; }
+@keyframes comes { from { transform: translateY(calc(var(--s) * 3)) scale(.8); opacity: 0; } }
+.pause .told { top: calc(var(--s) * 66); }
+.result .told { top: calc(var(--s) * 50); }
+.hop0 { animation: hop0 460ms var(--out); }
+.hop1 { animation: hop1 460ms var(--out); }
+@keyframes hop0 { 25% { transform: translateY(-14%) scale(.96, 1.08); } 55% { transform: scale(1.08, .92); } 78% { transform: scale(.98, 1.03); } }
+@keyframes hop1 { 25% { transform: translateY(-14%) scale(.96, 1.08); } 55% { transform: scale(1.08, .92); } 78% { transform: scale(.98, 1.03); } }
+.asks, .asks::before, .asks::after { border-radius: calc(var(--s) * 5); }
+.asks .thing { position: absolute; left: -3%; top: 50%; width: 48%; translate: 0 -50%; }
+.asks .many { position: absolute; inset: 0 8% 5% 41%; display: grid; place-items: center; font-size: calc(var(--s) * 7); }
 .lands { animation: land 460ms cubic-bezier(.3, .7, .3, 1) backwards; }
 @keyframes land { 0% { transform: scale(1.9) rotate(-16deg); opacity: 0; } 45% { transform: scale(.90) rotate(3deg); opacity: 1; } 70% { transform: scale(1.06) rotate(-1deg); } 100% { transform: none; } }
 
@@ -85,6 +101,24 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .leaving .logo, .leaving .hang, .leaving .garland { transform: translateY(calc(var(--s) * -70)); transition: transform 280ms cubic-bezier(.6, 0, .9, .5); }
 .leaving .garland { transform: translate(-50%, calc(var(--s) * -40)); }
 .leaving .start { transform: scale(1.25); opacity: 0; transition: transform 240ms, opacity 240ms; animation: none; }
+
+/* The small door to the test games, under the other thumb. */
+.tries { left: calc(var(--s) * 7 + var(--safe-l)); bottom: calc(var(--s) * 6 + var(--safe-b)); width: calc(var(--s) * 21); animation: come 420ms var(--spring) 340ms backwards; }
+.tries .title { position: absolute; left: 50%; bottom: calc(var(--s) * -3.5); width: calc(var(--s) * 25); margin-left: calc(var(--s) * -12.5); }
+.tries .title > span:last-child { font-size: calc(var(--s) * 4.8); }
+.leaving .tries { transform: scale(1.2); opacity: 0; transition: transform 240ms, opacity 240ms; animation: none; }
+
+/* ---------- The cards of the test games ---------- */
+.card, .card::before, .card::after { border-radius: calc(var(--s) * 6); }
+.card.down { transform: scale(.96, .94); }
+.card .title { position: absolute; left: 50%; bottom: calc(var(--s) * 1.4); width: calc(var(--s) * 42); height: calc(var(--s) * 13); margin-left: calc(var(--s) * -21); }
+.card .title > span:last-child { font-size: calc(var(--s) * 5.2); }
+.card .title > .pic { height: 100%; aspect-ratio: auto !important; }
+.card.no0 { animation: refuse0 360ms; }
+.card.no1 { animation: refuse1 360ms; }
+/* The needle goes in and out along the open side of the seam. */
+.sews { position: absolute; left: 3%; top: 47%; width: 34%; rotate: 64deg; animation: sews 1.5s ease-in-out infinite; }
+@keyframes sews { 0%, 100% { transform: none; } 50% { transform: translate(calc(var(--s) * 3), calc(var(--s) * -1.6)) rotate(-9deg); } }
 
 /* ---------- The map ---------- */
 .hoops { position: absolute; inset: 0; cursor: grab; }

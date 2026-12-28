@@ -6,7 +6,8 @@ import { Badge, Garland, GOALS, Hang, Label, Page, Press, s } from '../parts.tsx
 import { Pic } from '../pic.tsx'
 import { droop } from '../size.ts'
 import { goalsOf, isStopDone, isStopOpen, secretStop, STOPS } from '../trip.ts'
-import { nameOf, WORDS } from '../words.ts'
+import { Told, useTold } from '../Told.tsx'
+import { goalLine, nameOf, WORDS } from '../words.ts'
 
 /** Page units between two hoops. The vine moves with them, and one picture of it is four hoops long. */
 const STEP = 45
@@ -16,7 +17,7 @@ export type TripProps = { progress: Progress; levels: readonly Level[]; at: numb
 
 export function Trip({ progress, levels, at, onAt, onPlay, onBack, onPick, onSettings }: TripProps) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; x: number; moved: boolean } | null>(null), [no, setNo] = useState(0)
-  const stop = STOPS[at], open = isStopOpen(progress, stop, levels), goals = goalsOf(progress, stop, levels), last = secretStop(progress, levels)
+  const stop = STOPS[at], open = isStopOpen(progress, stop, levels), goals = goalsOf(progress, stop, levels), last = secretStop(progress, levels), { told, tell, hop } = useTold(at)
   const go = (i: number) => { const n = Math.max(0, Math.min(last, i)); if (n !== at) onAt(n) }
   const start = () => { if (open) onPlay(at); else setNo((n) => n + 1) }
   useEffect(() => {
@@ -54,7 +55,11 @@ export function Trip({ progress, levels, at, onAt, onPlay, onBack, onPick, onSet
         </div>
       </div>
       <Label long className="name">{open ? nameOf(stop) : WORDS.secret}</Label>
-      <div className="goals">{open && !stop.boss && GOALS.map((k) => <Badge key={k} kind={k} got={!!goals && (k === 'friends' ? goals.friends : k === 'bananas' ? goals.bananas : goals.hiddenWay)} />)}</div>
+      <div className="goals">{open && !stop.boss && GOALS.map((k) => {
+        const got = !!goals && (k === 'friends' ? goals.friends : k === 'bananas' ? goals.bananas : goals.hiddenWay), level = levels[stop.level], line = goalLine(k, got, level.bananaGoal, progress.levels[level.id]?.bananas)
+        return <Badge key={k} kind={k} got={got} line={line} hop={hop(k)} onTap={() => tell(k, line)} />
+      })}</div>
+      <Told told={told} />
       <Hang x={13} side="left" drop={15} size={15}><Press pic="b-back" label={WORDS.back} sound="back" onTap={onBack} /></Hang>
       <Hang x={13} side="right" drop={15} size={15} late={0.08}><Press pic="b-gear" label={WORDS.settings} sound="open" onTap={onSettings} /></Hang>
       <Press pic={`face-${progress.monkey}`} label={WORDS.monkeys} sound="open" className="who" onTap={onPick} />

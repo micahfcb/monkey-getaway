@@ -11,8 +11,9 @@ import { createCoach, FAILED, FIRST, PEEL_TIME, STUCK } from '../src/ui/coach.ts
 import { createPace, firstStep, LADDER } from '../src/ui/device.ts'
 import { CUTS, SHEETS } from '../src/ui/sheet.ts'
 import { unitsFor, VINE, vineAt } from '../src/ui/size.ts'
+import { addressOf, asksForTests, TESTS } from '../src/ui/tests.ts'
 import { firstStop, FRIEND_OF, isStopDone, isStopOpen, secretStop, STOPS, stopOf, withFriend } from '../src/ui/trip.ts'
-import { BOSS_NAMES, MONKEY_NAMES, nameOf, WORDS } from '../src/ui/words.ts'
+import { BOSS_NAMES, countLine, goalLine, MONKEY_NAMES, nameOf, queenLine, WORDS } from '../src/ui/words.ts'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const styles = read('src/styles.css'), sources = readdirSync(new URL('../src/ui', import.meta.url), { recursive: true }).map(String).filter((f) => f.endsWith('.tsx')).map((f) => read(`src/ui/${f}`)).join('\n') + read('src/App.tsx')
@@ -91,12 +92,23 @@ test('the beaver keeps his secret until three rounds in a row have failed, and a
   assert.equal(round(), 'slippery'); c.event({ type: 'bossHit', stage: 2 } as never); assert.equal(round(), null)
 })
 test('a line has at most four words', () => {
-  const lines = [...Object.values(WORDS), ...Object.values(MONKEY_NAMES), ...Object.values(BOSS_NAMES), ...STOPS.map(nameOf)]
+  const lines = [...Object.values(WORDS), ...Object.values(MONKEY_NAMES), ...Object.values(BOSS_NAMES), ...STOPS.map(nameOf), ...TESTS.map((x) => x.name)]
   for (const line of lines) assert.ok(line.split(' ').length <= 4, line)
+})
+test('a badge says what it is for, with the numbers of its level', () => {
+  assert.equal(goalLine('friends', false, 17), 'Catch up with your friends!'); assert.equal(goalLine('friends', true, 17), 'You did it! Catch up with your friends!')
+  assert.equal(goalLine('bananas', false, 17), 'Eat 17 bananas!'); assert.equal(goalLine('bananas', false, 17, 12), 'Eat 17 bananas! Best: 12'); assert.equal(goalLine('bananas', true, 17, 19), 'You did it! Eat 17 bananas! Best: 19')
+  assert.match(goalLine('hidden', false, 17), /secret way.*queen can't see you/)
+  // The line is true in every level: the queen sees no vine of a secret way, and each way is long enough to count.
+  for (const l of LEVELS) { const way = l.vines.filter((v) => v.way === 'hidden'); assert.ok(way.length >= 3, l.id); assert.ok(way.every((v) => !v.seen), l.id) }
+})
+test('the pause tells what the crown and the counter mean', () => {
+  assert.equal(queenLine(true), 'The queen sees you. She will catch you!'); assert.equal(queenLine(false), "The queen can't see you. Don't fall!")
+  assert.equal(countLine(1, 17), 'You have 1 banana. Eat 17!'); assert.equal(countLine(17, 17), 'You have 17 bananas. That is enough!'); assert.equal(countLine(0), 'You have 0 bananas.')
 })
 test('every picture that a page asks for lies inside its sheet', () => {
   const asked = [...sources.matchAll(/(?:pic|picOff|name)="([a-z][\w-]*)"/g)].map((m) => m[1])
-  for (const n of [...asked, ...STOPS.flatMap((s) => [s.pic, s.picOff]), ...['tiny', 'long', 'heavy', 'bouncy'].flatMap((m) => [`face-${m}`, `face-${m}-off`]), ...['friends', 'bananas', 'hidden'].flatMap((g) => [`goal-${g}`, `goal-${g}-off`])]) if (!['name', 'result', 'broken', 'reveal', 'options', 'pause', 'pick', 'trip', 'friend-page'].includes(n)) assert.ok(n in CUTS, n)
+  for (const n of [...asked, ...STOPS.flatMap((s) => [s.pic, s.picOff]), ...['tiny', 'long', 'heavy', 'bouncy'].flatMap((m) => [`face-${m}`, `face-${m}-off`]), ...['friends', 'bananas', 'hidden'].flatMap((g) => [`goal-${g}`, `goal-${g}-off`])]) if (!['name', 'testing', 'result', 'broken', 'reveal', 'options', 'pause', 'pick', 'trip', 'friend-page'].includes(n)) assert.ok(n in CUTS, n)
   for (const [n, [sheet, x, y, w, h]] of Object.entries(CUTS)) assert.ok(x >= 0 && y >= 0 && x + w <= SHEETS[sheet][0] && y + h <= SHEETS[sheet][1], n)
 })
 test('the first page needs little to download', () => {
@@ -104,6 +116,12 @@ test('the first page needs little to download', () => {
   assert.ok(kB('play.webp') + kB('andika-700.woff2') < 480); assert.ok(kB('menu.webp') + kB('trip.webp') < 760, 'the pages after the title')
 })
 
+test('three test games wait behind the cards, and each has a picture for ready and for not ready', () => {
+  assert.deepEqual(TESTS.map((x) => addressOf(x.id)), ['./try/a/index.html', './try/b/index.html', './try/c/index.html'])
+  for (const x of TESTS) { assert.ok(x.pic in CUTS); assert.ok(x.off in CUTS); assert.equal(typeof x.ready, 'boolean') }
+  assert.equal(asksForTests('?test=1'), true); assert.equal(asksForTests('?sound=1&test=1'), true); assert.equal(asksForTests(''), false)
+  assert.ok(statSync(new URL('../public/ui/test.webp', import.meta.url)).size < 260_000)
+})
 test('a slow device gets a lighter picture, a sleeping tab does not', () => {
   let steps = 0; const pace = createPace(() => steps++)
   for (let i = 0; i < 600; i++) pace(1 / 60); assert.equal(steps, 0)

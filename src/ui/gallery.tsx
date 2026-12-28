@@ -8,6 +8,7 @@ import { loadSheet } from './pic.tsx'
 import { Broken, Friend, Loading, Result, Reveal, Turn } from './screens/Moments.tsx'
 import { Pick } from './screens/Pick.tsx'
 import { Options, Pause } from './screens/Rest.tsx'
+import { Testing } from './screens/Testing.tsx'
 import { Title } from './screens/Title.tsx'
 import { Trip } from './screens/Trip.tsx'
 import { measure } from './size.ts'
@@ -21,7 +22,7 @@ export function Gallery() {
   const [ready, setReady] = useState(false), [at, setAt] = useState(+value('at', '1')), [settings, setSettings] = useState({ music: true, sound: false, reducedMotion: false }), hud = useRef<HudHandle>(null)
   useEffect(() => {
     const fit = () => { const u = measure(); document.documentElement.style.setProperty('--u', `${u.hand}px`); document.documentElement.style.setProperty('--s', `${u.page}px`) }
-    fit(); addEventListener('resize', fit); void Promise.all([loadSheet('play'), loadSheet('menu'), loadSheet('trip')]).then(() => setReady(true)); return () => removeEventListener('resize', fit)
+    fit(); addEventListener('resize', fit); void Promise.all([loadSheet('play'), loadSheet('menu'), loadSheet('trip'), loadSheet('test')]).then(() => setReady(true)); return () => removeEventListener('resize', fit)
   }, [])
   useEffect(() => {
     if (!ready || page !== 'hud') return
@@ -33,13 +34,14 @@ export function Gallery() {
   if (!ready) return null
   return (
     <div className="stage" style={{ background: 'linear-gradient(#7cc0ea, #cfe9f2 48%, #86b85e 50%, #6fa24a 68%, #4f93c4 70%)' }}>
-      {page === 'title' && <Title sound onPlay={no} onSettings={no} onSound={no} />}
+      {page === 'title' && <Title sound onPlay={no} onTesting={no} onSettings={no} onSound={no} />}
+      {page === 'testing' && <Testing onOpen={no} onBack={no} />}
       {page === 'trip' && <Trip progress={some} levels={levels} at={at} onAt={setAt} onPlay={no} onBack={no} onPick={no} onSettings={no} />}
       {page === 'pick' && <Pick saved={some.monkeys} monkey={value('who', 'yaya') as MonkeyId} onLook={no} onPlay={no} onBack={no} />}
       {(page === 'hud' || page === 'pause') && <Hud ref={hud} hidden={page !== 'hud'} onPause={no} onLearned={no} calm={() => false} />}
-      {page === 'pause' && <Pause onGoOn={no} onAgain={no} onMap={no} onSettings={no} />}
+      {page === 'pause' && <Pause bananas={+value('bananas', '7')} goal={17} sees={value('sees', '1') === '1'} onGoOn={no} onAgain={no} onMap={no} onSettings={no} />}
       {page === 'options' && <Options settings={settings} onChange={setSettings} onErase={no} onBack={no} />}
-      {page === 'result' && <Result goals={{ friends: true, bananas: true, hiddenWay: false }} bananas={17} goal={16} onNext={no} onAgain={no} onMap={no} />}
+      {page === 'result' && <Result goals={{ friends: true, bananas: true, hiddenWay: false }} bananas={17} best={19} goal={16} onNext={no} onAgain={no} onMap={no} />}
       {page === 'friend' && <Friend who={value('who', 'tiny') as MonkeyId} onPlay={no} onNext={no} />}
       {page === 'reveal' && <Reveal boss={value('boss', 'beaver') as BossId} onSkip={no} />}
       {page === 'loading' && <Loading done={+value('done', '.6')} />}
