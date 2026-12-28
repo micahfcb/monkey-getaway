@@ -1,5 +1,6 @@
 /** The state with the private memory of the rules, and how to copy it for the picture. */
 import type { BossState, GameState, Level, MonkeyId, Vec3 } from './types.ts'
+import { anchorAt } from './drift.ts'
 import { put, vec } from './math.ts'
 import { queenAt } from './sight.ts'
 import { MONKEYS, SWING, type MonkeyStats } from './tuning.ts'
@@ -50,11 +51,16 @@ export type Own = {
   boss: object | null; shaky: number | null; grow: number[]; won: boolean
   /** Per hazard: does it wait on the far bank now? */
   turned: boolean[]
+  /** Per hazard with a hole: on which side of him the player is while he rolls by, how far over his bridge he was when a peel met him, and who has given his bananas after which flag. `restarts`: the restarts that the gifts know about. */
+  guestSide: number[]; reelFrom: number[]; gifts: Map<number, Checkpoint>; restarts: number
+  /** Hazards that a bump woke from their nap. They do not come back. */
+  woken: Set<number>
 }
 export type Sim = GameState & { own: Own }
 
 export function newState(level: Level, id: MonkeyId, skill: number): Sim {
-  const first = level.vines[0], hand = { x: first.anchor.x, y: first.anchor.y - first.length, z: first.anchor.z }
+  const first = level.vines[0], hand = anchorAt(first, 0)
+  hand.y -= first.length
   const taken = level.vines.map(() => false)
   return {
     level, time: 0, phase: 'ready', phaseTime: 0,
@@ -72,7 +78,7 @@ export function newState(level: Level, id: MonkeyId, skill: number): Sim {
       finger: { down: false, pull: 0, yaw: 0 }, settled: 0, trail: [], commit: null, early: null, lastPull: -9, meant: true, wasBack: false, wasFront: false,
       hop: { back: 0, off: 0, speed: 0, yaw: 0 }, from: 0, misses: level.vines.map(() => 0), diagonal: false, sinceProgress: 0, farthest: new Set([0]), eaten: new Set(),
       checkpoint: { vine: 0, bananas: 0, peels: 0, taken: [...taken], eaten: new Set() },
-      hiddenRun: 0, fallFrom: vec(), fallSpeed: vec(), queenFrom: vec(), fell: false, sank: false, peelId: 0, boss: null, shaky: null, grow: [], won: false, turned: level.hazards.map(() => false),
+      hiddenRun: 0, fallFrom: vec(), fallSpeed: vec(), queenFrom: vec(), fell: false, sank: false, peelId: 0, boss: null, shaky: null, grow: [], won: false, turned: level.hazards.map(() => false), guestSide: [], reelFrom: [], gifts: new Map(), restarts: 0, woken: new Set(),
     },
   }
 }
@@ -97,6 +103,8 @@ export function copyInto(to: GameState, from: GameState): GameState {
   from.hazards.forEach((h, i) => {
     const mine = to.hazards[i]
     mine.phase = h.phase; mine.phaseTime = h.phaseTime; put(mine.pos, h.pos); put(mine.vel, h.vel)
+    if (h.afloat !== undefined) mine.afloat = h.afloat
+    if (h.dizzy !== undefined) mine.dizzy = h.dizzy
   })
   to.flying.length = Math.min(to.flying.length, from.flying.length)
   from.flying.forEach((p, i) => {

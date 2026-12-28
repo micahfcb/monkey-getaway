@@ -1,8 +1,10 @@
 /** The monkey: hang, pull, swing, fly, grab. Each phase has one function, called once per step. */
 import type { GameEvent, Phase } from './types.ts'
-import { clamp, isWater, mix, smooth, vec, wrap, yawTo } from './math.ts'
+import { clamp, flat, isWater, mix, smooth, vec, wrap, yawTo } from './math.ts'
+import { bossBlocks, bossSnap } from './bosses/index.ts'
+import { anchorAt } from './drift.ts'
 import { clearLanding, takeoffAt, updateAim } from './aim.ts'
-import { flyStep, GOAL, grabAt, hitsWall } from './flight.ts'
+import { bridgeUnder, flyStep, GOAL, grabAt, hitsWall } from './flight.ts'
 import { restLength, type Sim } from './state.ts'
 import { offAngle, pullAngle, swingSpeed } from './swing.ts'
 import { AIM, BANANA, FLIGHT, HAND, PEELS, QUEEN, SWING, TEACH } from './tuning.ts'
@@ -11,7 +13,7 @@ export function enter(s: Sim, phase: Phase): void { s.phase = phase; s.phaseTime
 export const onVine = (s: Sim) => s.phase === 'ready' || s.phase === 'hang' || s.phase === 'pull'
 /** Middle of the body, whatever `monkey.pos` means now. */
 export function bodyOf(s: Sim, into = vec()): typeof into {
-  const { pos } = s.monkey, held = s.phase === 'swing' || onVine(s), angle = Math.hypot(s.own.lean.x, s.own.lean.z)
+  const { pos } = s.monkey, held = s.monkey.vine !== null, angle = Math.hypot(s.own.lean.x, s.own.lean.z)
   const k = held && angle > 1e-6 ? (Math.sin(angle) / angle) * HAND : 0
   into.x = pos.x + s.own.lean.x * k; into.z = pos.z + s.own.lean.z * k; into.y = pos.y - (held ? Math.cos(angle) * HAND : 0)
   return into
@@ -28,15 +30,16 @@ export function arrive(s: Sim, dt: number): void {
   pos.x += vel.x * dt; pos.z += vel.z * dt
 }
 
+const root = vec()
 /** Puts the hand where the vine says. */
 function place(s: Sim, dt: number): void {
-  const { own, monkey } = s, vine = s.level.vines[monkey.vine!], rest = restLength(s)
+  const { own, monkey } = s, vine = s.level.vines[monkey.vine!], rest = restLength(s), anchor = anchorAt(vine, s.time, root)
   // The vine is a spring along its length: a grab stretches it, and it settles.
   const w = SWING.stretch
   own.lengthSpeed += (w * w * (rest - own.length) - 2 * SWING.stretchDamping * w * own.lengthSpeed) * dt
   own.length = Math.max(FLIGHT.top, own.length + own.lengthSpeed * dt)
   const angle = Math.hypot(own.lean.x, own.lean.z), k = angle > 1e-6 ? (Math.sin(angle) / angle) * own.length : 0
-  const x = vine.anchor.x + own.lean.x * k, y = vine.anchor.y - Math.cos(angle) * own.length, z = vine.anchor.z + own.lean.z * k
+  const x = anchor.x + own.lean.x * k, y = anchor.y - Math.cos(angle) * own.length, z = anchor.z + own.lean.z * k
   monkey.vel.x = (x - monkey.pos.x) / dt; monkey.vel.y = (y - monkey.pos.y) / dt; monkey.vel.z = (z - monkey.pos.z) / dt
   monkey.pos.x = x; monkey.pos.y = y; monkey.pos.z = z
   monkey.swing = own.lean.x * Math.sin(monkey.heading) + own.lean.z * Math.cos(monkey.heading)
@@ -75,7 +78,7 @@ export function pull(s: Sim, dt: number, events: GameEvent[]): void {
     if (held > back * 0.95 || commit.left < 0) {
       const power = held > back * 0.95 ? commit.pull : held / SWING.pullAngle
       if (power < SWING.leastPull) { own.commit = null; rest(s); return }
-      own.hop = { back: pullAngle(power), off: offAngle(power), speed: updateAim(s, power, commit.yaw).speed, yaw: aim.yaw }
+      own.hop = { back: pullAngle(power), off: offAngle(power), speed: updateAim(s, power, commit.yaw, held > 1e-3 ? own.lean.x * Math.sin(aim.yaw) + own.lean.z * Math.cos(aim.yaw) : 0).speed, yaw: aim.yaw }
       monkey.heading = aim.yaw
       own.commit = null
       s.stats.hops++
@@ -123,13 +126,24 @@ export function swing(s: Sim, dt: number, events: GameEvent[]): void {
 export function fly(s: Sim, dt: number, events: GameEvent[]): void {
   const { monkey, own } = s
   flyStep(monkey.pos, monkey.vel, dt)
-  if (!own.fell && hitsWall(s.level, monkey.pos, own.stats)) {
+  const snapped = !own.fell && bossBlocks(s, monkey.pos, 0)
+  if (snapped || (!own.fell && hitsWall(s.level, monkey.pos, own.stats))) {
     // Boing: back from the wall, and down.
     own.fell = true
+    if (snapped) bossSnap(s, events)
     monkey.vel.x *= -0.45; monkey.vel.z *= -0.45; monkey.vel.y = 2.4
     clearLanding(s); events.push({ type: 'wall', pos: { ...monkey.pos } })
   }
-  const got = own.fell ? null : grabAt(s, own.from, monkey.pos, monkey.vel)
+  const bridge = own.fell ? null : bridgeUnder(s.level, monkey.pos)
+  if (bridge) {
+    // A bridge is as soft as everything. He rolls off its nearer edge.
+    const { from, to } = bridge, long = flat(from, to), x = (to.z - from.z) / long, z = (from.x - to.x) / long
+    const side = Math.sign((monkey.pos.x - from.x) * x + (monkey.pos.z - from.z) * z) || 1
+    own.fell = true
+    monkey.vel.x = x * side * 2.6; monkey.vel.z = z * side * 2.6; monkey.vel.y = 3
+    clearLanding(s); events.push({ type: 'wall', pos: { ...monkey.pos } })
+  }
+  const got = own.fell ? null : grabAt(s, own.from, monkey.pos, monkey.vel, s.time)
   if (got === GOAL) {
     s.goals.friends = true; s.goals.bananas = s.bananas >= s.level.bananaGoal
     clearLanding(s); enter(s, 'arrive'); events.push({ type: 'arrive' })
@@ -153,8 +167,8 @@ export function fly(s: Sim, dt: number, events: GameEvent[]): void {
 }
 
 function grab(s: Sim, id: number, events: GameEvent[]): void {
-  const { monkey, own } = s, vine = s.level.vines[id], v = monkey.vel
-  const dx = monkey.pos.x - vine.anchor.x, dz = monkey.pos.z - vine.anchor.z, dy = vine.anchor.y - monkey.pos.y - HAND, aside = Math.hypot(dx, dz)
+  const { monkey, own } = s, vine = s.level.vines[id], v = monkey.vel, anchor = anchorAt(vine, s.time, root)
+  const dx = monkey.pos.x - anchor.x, dz = monkey.pos.z - anchor.z, dy = anchor.y - monkey.pos.y - HAND, aside = Math.hypot(dx, dz)
   // The hand takes the vine where it is, and the vine bends to him. Nothing jumps.
   const angle = Math.atan2(aside, dy), k = aside > 1e-6 ? angle / aside : 0
   own.lean.x = dx * k; own.lean.z = dz * k
@@ -201,11 +215,11 @@ export function progress(s: Sim): void { s.own.sinceProgress = 0; s.hint = null 
 
 /** Back on a vine after a fall, hanging still. */
 export function hangOn(s: Sim, id: number): void {
-  const { own, monkey } = s, vine = s.level.vines[id]
+  const { own, monkey } = s, vine = s.level.vines[id], anchor = anchorAt(vine, s.time, root)
   own.lean.x = own.lean.z = own.leanSpeed.x = own.leanSpeed.z = own.lengthSpeed = 0
   own.length = vine.length; own.from = id
   monkey.vine = id; monkey.swing = 0
-  monkey.pos.x = vine.anchor.x; monkey.pos.y = vine.anchor.y - vine.length; monkey.pos.z = vine.anchor.z
+  monkey.pos.x = anchor.x; monkey.pos.y = anchor.y - vine.length; monkey.pos.z = anchor.z
   monkey.vel.x = monkey.vel.y = monkey.vel.z = 0
   rest(s)
 }
@@ -221,7 +235,7 @@ function homeOf(s: Sim, vine: number): number {
 export function caught(s: Sim, dt: number, events: GameEvent[]): void {
   const { own, monkey, queen } = s, t = s.phaseTime, { reach, catchTime } = QUEEN
   const meet = { x: own.fallFrom.x + own.fallSpeed.x * reach * 0.4, y: 0.75, z: own.fallFrom.z + own.fallSpeed.z * reach * 0.4 }
-  const { anchor, length } = s.level.vines[own.from], home = { x: anchor.x, y: anchor.y - length - HAND, z: anchor.z }
+  const { length } = s.level.vines[own.from], anchor = anchorAt(s.level.vines[own.from], s.time, root), home = { x: anchor.x, y: anchor.y - length - HAND, z: anchor.z }
   const before = { ...monkey.pos }
   if (t < reach) {
     const k = t / reach, slow = 1 - (1 - k) ** 2, dive = smooth(0, 1, k)
@@ -229,7 +243,9 @@ export function caught(s: Sim, dt: number, events: GameEvent[]): void {
     queen.pos.x = mix(own.queenFrom.x, meet.x, dive); queen.pos.y = mix(own.queenFrom.y, meet.y - 0.3, dive); queen.pos.z = mix(own.queenFrom.z, meet.z, dive)
   } else {
     if (t - dt < reach) {
-      s.stats.catches++; s.bananas = Math.max(0, s.bananas - BANANA.catchCost)
+      s.stats.catches++
+      // Around a boss a fall costs time only: the bananas of the trip are safe.
+      if (!s.boss) s.bananas = Math.max(0, s.bananas - BANANA.catchCost)
       events.push({ type: 'catch' })
     }
     const k = smooth(reach, catchTime, t)

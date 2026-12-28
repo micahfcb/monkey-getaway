@@ -30,10 +30,23 @@ const cloth = (wet: { value: number }, pile: boolean) => ({
   },
 });
 
+/** The one material of all sewn toys, so that they share one program. */
+export const sewn = (p: Pattern, rim: number, fibre: number, wet = { value: 0 }): MeshLambertMaterial => finish(new MeshLambertMaterial({ map: p.color, normalMap: p.relief, normalScale: new Vector2(1, 1) }), { kind: "vertex", rim, fibre, extra: cloth(wet, fibre > 0) });
+
+/** Where the fingers of a hand point, and where its back looks, in the space of the toy. `power` 0: the hand goes on in line with the arm. */
+export type Palm = { power: number; fingers: Vector3; back: Vector3 };
+
 export class Figure {
   readonly root = new Group(); readonly bones = new Map<string, Bone>(); readonly holdL: Hold = { power: 0, at: new Vector3(), up: new Vector3(0, 1, 0), thick: 0.06 };
   /** 1 turns the right fist upright, so that the banana in it can be seen. */
   fist = 0; readonly wet = { value: 0 };
+  /** 1 presses the left hand flat against what it holds. */
+  squeeze = 0;
+  readonly palms: Record<Side, Palm> = { L: { power: 0, fingers: new Vector3(-1, 0, 0), back: new Vector3(0, 0, 1) }, R: { power: 0, fingers: new Vector3(1, 0, 0), back: new Vector3(0, 0, 1) } };
+  /** 0: the elbows hang behind him. 1: they stand out at the sides. */
+  elbows = 0;
+  /** How far the short legs may stretch. */
+  legStretch = 1.12;
   /** Height of the middle of the body over the soles, and of the head over the middle. */
   readonly middle: number; readonly tall: number;
   /** Extra turn of head and eyes toward what he looks at. */
@@ -51,7 +64,7 @@ export class Figure {
     pattern.joints.forEach((j, i) => (j.parent < 0 ? this.inner : list[j.parent]).add(list[i]));
     const place = (n: string) => new Vector3(...pattern.joints.find((j) => j.name === n)!.pos), shoulder = place("armL"), hip = place("legL");
     this.middle = hip.y + (shoulder.y - hip.y) * 0.69; this.shoulder = shoulder.setY(shoulder.y - this.middle); this.hip = hip.setY(hip.y - this.middle); this.tall = place("head").y - this.middle; this.inner.position.y = -this.middle; this.root.add(this.inner);
-    this.material = finish(new MeshLambertMaterial({ map: pattern.color, normalMap: pattern.relief, normalScale: new Vector2(1, 1) }), { kind: "vertex", rim, fibre, extra: cloth(this.wet, fibre > 0) });
+    this.material = sewn(pattern, rim, fibre, this.wet);
     this.skeleton = new Skeleton(list, pattern.joints.map((j) => new Matrix4().makeTranslation(-j.pos[0], -j.pos[1], -j.pos[2])));
     const mesh = (g: Pattern["near"]) => { const x = new SkinnedMesh(g, this.material); x.bind(this.skeleton, new Matrix4()); x.frustumCulled = false; this.inner.add(x); return x; };
     this.near = mesh(pattern.near); this.far = mesh(pattern.far); this.far.visible = false; throwsShade(this.root, true);
@@ -74,6 +87,12 @@ export class Figure {
   /** Where the middle of the body is when he hangs from `hand`. `down`: direction of the vine, `long`: stretch of the body. */
   under(hand: Vector3, down: Vector3, left: Vector3, long: number, out: Vector3): Vector3 { return out.copy(hand).addScaledVector(down, REACH * (0.72 + 0.28 * this.armSize) * long).addScaledVector(left, -SIDE); }
 
+  /** Writes a place of this very toy into a pose: x to its left, y over its soles, z to the front. For toys that are not built like the hero. */
+  put(p: Pose, what: "hand" | "foot", t: Side, x: number, y: number, z: number): void {
+    const hand = what === "hand", s = t === "L" ? 1 : -1, from = hand ? HERO.shoulder : HERO.hip, to = hand ? this.shoulder : this.hip, size = hand ? this.armSize : this.legSize;
+    p[`${what}${t}x`] = from.x * s + (x - to.x * s) / size; p[`${what}${t}y`] = from.y + (y - this.middle - to.y) / size; p[`${what}${t}z`] = from.z + (z - to.z) / size;
+  }
+
   apply(p: Pose): void {
     const { bones } = this, get = (n: string) => bones.get(n)!, wide = 1 / Math.sqrt(p.long);
     this.root.scale.set(wide, p.long, wide); this.root.updateMatrixWorld(false);
@@ -85,13 +104,15 @@ export class Figure {
       const hold = t === "L" ? this.holdL : null; this.local(p[`hand${t}x`], p[`hand${t}y`], p[`hand${t}z`], s, HERO.shoulder, this.shoulder, this.armSize, a);
       if (t === "R" && p.bite > 0.001) { get("head").updateWorldMatrix(false, false); d.copy(this.home.get("mouth")!); d.x -= 0.050; d.y -= 0.105; d.z += 0.075; d.applyMatrix4(get("head").matrixWorld); a.lerp(d, Math.min(1, p.bite)); }
       if (hold && hold.power > 0) { this.grasp(t, hold, d, q2); a.lerp(d, hold.power); }
-      this.reach(this.arms[t], a, c.set(s, -0.45, -0.75), 1.42);
+      this.reach(this.arms[t], a, c.set(s, -0.45 + 0.65 * this.elbows, -0.75 * (1 - this.elbows)), 1.42);
       const hand = this.arms[t].end; hand.quaternion.setFromAxisAngle(X, p[`wrist${t}x`]).premultiply(q.setFromAxisAngle(Z, s * p[`wrist${t}z`]));
+      if (this.palms[t].power > 0.001) this.lay(t, hand);
       if (t === "R" && this.fist > 0) { hand.parent!.updateWorldMatrix(true, false); hand.parent!.matrixWorld.decompose(e, q, b); w.set(-0.30, 1, 0.05 - 0.55 * p.bite).transformDirection(this.inner.matrixWorld); q3.copy(q).invert(); this.turned(t, w, 0.15, q2); hand.quaternion.slerp(q3.multiply(q2), this.fist); }
       if (hold && hold.power > 0) { hand.parent!.updateWorldMatrix(true, false); hand.parent!.matrixWorld.decompose(e, q, b); hand.quaternion.slerp(q.invert().multiply(q2), hold.power); }
+      if (t === "L" && hold!.power > 0) { const k = this.squeeze * hold!.power; hand.scale.set(1 + 0.05 * k, 1 - 0.24 * k, 1 + 0.20 * k); } else hand.scale.setScalar(1);
       const curl = Math.max(p[`curl${t}`], hold ? hold.power : 0), way = this.palm[t].turn; get(`grip${t}`).quaternion.setFromAxisAngle(way, -curl * 1.25); get(`tip${t}`).quaternion.setFromAxisAngle(way, -curl * 1.45); get(`thumb${t}`).quaternion.setFromAxisAngle(X, curl * 0.95);
       get("hips").updateWorldMatrix(false, false); this.local(p[`foot${t}x`], p[`foot${t}y`], p[`foot${t}z`], s, HERO.hip, this.hip, this.legSize, a);
-      this.reach(this.legs[t], a, c.set(s * 0.35, 0.1, 1), 1.12);
+      this.reach(this.legs[t], a, c.set(s * 0.35, 0.1, 1), this.legStretch);
       // The foot keeps its own direction, whatever the shin does.
       const foot = this.legs[t].end; q.copy(this.legs[t].root.quaternion).multiply(this.legs[t].mid.quaternion).invert(); foot.quaternion.setFromAxisAngle(X, p[`toe${t}`]).premultiply(q.slerp(q2.identity(), 0.45));
     }
@@ -106,6 +127,12 @@ export class Figure {
   /** Where the wrist must be, and how the hand must turn, so that the vine lies in the palm. The thumb is up, and the back of the hand looks out and back. */
   private grasp(t: Side, hold: Hold, wrist: Vector3, turn: Quaternion): void {
     const { size } = this.palm[t], f = this.turned(t, hold.up, 0.75, turn); wrist.copy(hold.at).addScaledVector(f, -0.070 * size).addScaledVector(b, 0.030 * size + hold.thick);
+  }
+  /** Lays a hand flat on something. */
+  private lay(t: Side, hand: Bone): void {
+    const { power, fingers, back } = this.palms[t]; hand.parent!.updateWorldMatrix(true, false); hand.parent!.matrixWorld.decompose(e, q, b);
+    const f = c.copy(fingers).transformDirection(this.inner.matrixWorld); b.copy(back).transformDirection(this.inner.matrixWorld); b.addScaledVector(f, -b.dot(f)).normalize(); e.crossVectors(f, b);
+    q2.setFromRotationMatrix(m.makeBasis(f, b, e).multiply(this.palm[t].back)); hand.quaternion.slerp(q.invert().multiply(q2), power);
   }
   /** Turns a hand around something upright. Leaves the direction of the fingers in the answer and the back of the hand in `b`. `lift`: how much the fingers point up. */
   private turned(t: Side, up: Vector3, lift: number, turn: Quaternion): Vector3 {

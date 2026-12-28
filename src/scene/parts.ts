@@ -8,7 +8,8 @@
  * A part only reads the state and never keeps it: the scene reuses the same object for every frame.
  */
 import type { Object3D, PerspectiveCamera, Vector3 } from "three";
-import type { GameEvent, GameState, Level, MonkeyId, Vec3 } from "../sim/types.ts";
+import type { BossId, GameEvent, GameState, Level, MonkeyId, Vec3 } from "../sim/types.ts";
+import type { Figure } from "./cast/figure.ts";
 import type { Kit } from "./kit.ts";
 
 export type Frame = {
@@ -61,6 +62,8 @@ export type Cast = Part & {
   body(out: Vector3): Vector3;
   /** For the page where the player picks a monkey: shows this one instead of the hero, at the place of the hero, with its face to the camera. `null`: back to the hero of the level. */
   pick?(monkey: MonkeyId | null): void;
+  /** The friends who stand at the goal by now, and how many there will be. For the opening of a level, which borrows them: view/opening.ts. */
+  friends?(): { readonly here: readonly { figure: Figure }[]; readonly due: number };
 };
 export type Things = Part;
 
@@ -68,6 +71,11 @@ const cast = import.meta.glob<{ createCast?(kit: Kit): Cast }>("./cast/index.ts"
 /** `?plain=1` on the test page shows the stand-ins, `?plain=cast` or `?plain=things` one of them. */
 const plain = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("plain");
 
+/** Asks for the code of both folders early, so it comes while the picture starts. */
+export function fetchParts(): void { for (const get of [cast["./cast/index.ts"], things["./things/index.ts"]]) get?.().catch(() => {}); }
+/** The place of a boss. Only a level that ends with one asks for its code. While a file is missing, the ring stays empty. */
+const dens = import.meta.glob<Record<string, (kit: Kit) => Part>>(["./things/den.ts", "./things/loopden.ts"]), DEN: Partial<Record<BossId, [file: string, make: string]>> = { beaver: ["./things/den.ts", "createDen"], loop: ["./things/loopden.ts", "createLoopDen"] };
+export async function makeDen(kit: Kit, boss: BossId | undefined): Promise<Part | null> { const [file, make] = (boss && DEN[boss]) ?? ["", ""]; return (await dens[file]?.())?.[make]?.(kit) ?? null; }
 export async function makeCast(kit: Kit): Promise<Cast> {
   const m = plain === "1" || plain === "cast" ? null : await cast["./cast/index.ts"]?.();
   return m?.createCast?.(kit) ?? (await import("./standins.ts")).standInCast(kit);

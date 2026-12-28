@@ -12,13 +12,13 @@ side = lambda f: lambda p: f(np.abs(p) * [1, 0, 0] + p * [0, 1, 1])     # the sa
 SPEC = dict(
     fur="#83583f", dark="#664331", tan="#cfa983", pad="#cc917a", thread="#6d4731", eye="#4a2a18", cheek="#e58e7e", tongue="#e07f7c",
     head=A(0, .800, -.005), skull=A(.222, .192, .195), jowl=(A(.095, .712, .050), A(.122, .092, .112)), nape=(A(0, .735, -.075), A(.155, .115, .115)),
-    muzzle=(A(0, .702, .150), A(.112, .070, .076)), eye_at=A(.080, .797), eye_r=.060, eye_out=.021, mask=(.088, .150, .086),
-    ear=A(.243, .800, -.012), ear_r=.086, ear_turn=28,
+    muzzle=(A(0, .702, .150), A(.112, .070, .076)), eye_at=A(.080, .797), eye_r=.060, eye_out=.021, eye_aim=(.62, .35, 1), mask=(.088, .150, .086),
+    ear=A(.243, .800, -.012), ear_r=.086, ear_turn=28, ear_n=12, mouth=(.034, 1.0),
     belly=(A(0, .372, .004), A(.166, .162, .146)), chest=(A(0, .515, -.004), A(.120, .125, .104)), tummy=(A(0, .350, .062), A(.126, .122, .104)), bum=(A(0, .300, -.040), A(.152, .128, .122)),
     shoulder=A(.105, .530, -.002), elbow=A(.300, .472, -.006), wrist=A(.478, .418, .006), arm=(.062, .056, .055), hand=1.26,
     hip=A(.088, .272, .002), knee=A(.112, .182, .012), ankle=A(.128, .102, .002), leg=(.084, .074, .067), foot=1.2,
     tail=[(0, .285, -.115), (0, .245, -.225), (0, .262, -.345), (0, .355, -.425), (0, .475, -.430), (0, .570, -.365), (0, .590, -.275)], tail_r=.031,
-    faces=dict(body=760, head=380, hand=88, foot=68), seed=0, panel=.100, lump=.005, hk=1.0, tuft=1.0,
+    faces=dict(body=700, head=380, hand=88, foot=68), seed=0, panel=.100, under=.72, sleeves=-1.0, sleeve_at=.055, lump=.005, hk=1.0, tuft=1.0,
 )
 
 
@@ -106,6 +106,24 @@ def cap(center, r, angle, rings, n, frame, start=0.0):
     return Geo(np.array(v) @ np.array(frame).T + center, f, [(0, 0)])
 
 
+def eyes(t, C, n, r, eye, skin, lash, bone="head", over=1.05):
+    """Two sewn eyes: a white, a dark pupil that turns, and a lid. C: middle of the left ball, n: where it looks, r: its radius. over: the lid against the ball."""
+    for k, tag in ((np.ones(3), "L"), (FLIP, "R")):
+        c0, n0 = C * k, n * k; x0 = unit(np.cross([0, 1., 0], n0)); y0 = np.cross(n0, x0); F0 = np.stack([x0, y0, n0], 1); loc = lambda p, c0=c0, F0=F0: unit((p - c0) @ F0)
+        t.bone("pupil" + tag, c0, bone); t.bone("lid" + tag, c0, bone); ball = egg(c0, r)
+        def white(p, loc=loc): u = loc(p); a = np.arccos(np.clip(u[:, 2], -1, 1)); return mix(np.broadcast_to(rgb("#fffaf0"), p.shape), rgb("#d9b9a0"), smoothstep(.80, 1.12, a) * .8 + .25 * smoothstep(.1, .7, u[:, 1])), np.full(len(p), .7)
+        w = lambda p, b: {b: np.ones(len(p))}
+        t.add("white" + tag, ball, Print(white), lambda p: {bone: np.ones(len(p))}, geo=cap(c0, r, 66, 3, 14, F0), dens=1.4, own=False, flags=(0, 0, .15, 0))
+        def pupil(p, loc=loc):
+            u = loc(p); a = np.arccos(np.clip(u[:, 2], -1, 1)); k = mix(np.broadcast_to(rgb("#140b08"), p.shape), eye * 1.75, smoothstep(.36, .56, a) * (1 - .55 * smoothstep(-.2, .5, u[:, 1]))); k = mix(k, rgb("#1c0f0a"), smoothstep(.60, .67, a))
+            k = mix(k, rgb("#ffffff"), 1 - smoothstep(.125, .16, np.hypot(u[:, 0] + .17, u[:, 1] - .24))); return mix(k, rgb("#ffffff"), .85 * (1 - smoothstep(.055, .085, np.hypot(u[:, 0] - .22, u[:, 1] + .22)))), np.full(len(p), 1.)
+        t.add("pupil" + tag, egg(c0, r * 1.018), Print(pupil), lambda p, b="pupil" + tag: w(p, b), geo=cap(c0, r * 1.018, 40, 3, 16, F0), dens=2.6, own=False, flags=(0, 0, .32, 0))
+        # The lid is a shell that rests above the eye. The runtime turns it down around the X axis.
+        up = turn(rx=-122); L = F0 @ up
+        def lid(p, L=L, c0=c0): return mix(np.broadcast_to(skin, p.shape), lash, smoothstep(60, 63, np.degrees(np.arccos(np.clip(unit((p - c0) @ L)[:, 2], -1, 1))))), np.full(len(p), .12)
+        t.add("lid" + tag, egg(c0, r * over), Print(lid), lambda p, b="lid" + tag: w(p, b), geo=cap(c0, r * over, 74, 4, 12, L), dens=.9, own=False)
+
+
 # ------------------------------------------------------------------ the monkey
 
 class Monkey:
@@ -155,10 +173,10 @@ class Monkey:
         f0 = weld(weld(torso, arm, k=.13), leg, k=.075); f = side(lambda p: f0(p) - s.lump(p)); s.torso = f
         axis = unit(el - sh); axis2 = unit(wr - el)
         def patch(p): return (np.hypot(p[:, 0] / .114, (p[:, 1] - s.belly_y) / .114) - 1) * .115                   # the light panel on the tummy
-        s.belly_y = q["tummy"][0][1] + .018; scale = (q["tummy"][1][0] / .118); round_ = lambda p: patch((p - A(0, s.belly_y, 0)) / scale + A(0, s.belly_y, 0)) * scale + .8 * np.maximum(q["tummy"][0][2] + q["tummy"][1][2] * .72 - p[:, 2], 0)      # where the belly turns under, the panel ends
+        s.belly_y = q["tummy"][0][1] + .018; scale = (q["tummy"][1][0] / .118); round_ = lambda p: patch((p - A(0, s.belly_y, 0)) / scale + A(0, s.belly_y, 0)) * scale + .8 * np.maximum(q["tummy"][0][2] + q["tummy"][1][2] * q["under"] - p[:, 2], 0)      # where the belly turns under, the panel ends
         panel = lambda p: -smin(-round_(p), p[:, 1] - s.belly_y + q["panel"] * scale, .05)
         front = lambda p: smoothstep(.02, .05, p[:, 2])
-        out = lambda p: smoothstep(-.02, .02, (p - sh) @ axis - .055)
+        out = lambda p: smoothstep(-.02, .02, (p - sh) @ axis - q["sleeve_at"]) * smoothstep(q["sleeves"] - .02, q["sleeves"] + .02, p[:, 1])
         def back_seam(p): return p[:, 0], p[:, 1] - p[:, 2] * .3, 1 - smoothstep(-.03, .01, p[:, 2])
         def side_seam(p): z = p[:, 2] + .012; a = p[:, 1]; return z, a, (1 - out(p)) * smoothstep(.05, .08, p[:, 0]) * smoothstep(hip[1] - .02, hip[1] + .03, p[:, 1])
         def sleeve(p): r = p - sh; return r @ axis - .048 + .10 * r[:, 1] ** 2 / .05, np.arctan2(r[:, 2], r[:, 1]) * .055, .7 * smoothstep(.06, .09, p[:, 0]) * smoothstep(sh[1] - .12, sh[1] - .06, p[:, 1]) * smoothstep(-.01, .02, p[:, 2])      # only in front: the back is one round panel
@@ -213,7 +231,7 @@ class Monkey:
         def rim(p): u = (p - E) @ m; return np.hypot((u[:, 0] - R * .06) / .95, u[:, 1]) - R * .66, np.arctan2(u[:, 1], u[:, 0]) * R * .66, smoothstep(-.004, .004, u[:, 2])
         def hem(p): u = (p - E) @ m; return u[:, 2], np.arctan2(u[:, 1], u[:, 0]) * R, smoothstep(R * .7, R * .85, np.hypot(u[:, 0], u[:, 1])) * .6
         def inner(p, k): return mix(k, mix(np.broadcast_to(c["tan"], k.shape), c["cheek"], .28), (1 - smoothstep(-.0015, .0015, rim(p)[0])) * rim(p)[2])
-        s.toy.add("ear", ef, Plush(q["fur"], [rim, hem], inner, None, q["thread"]), lambda p: {"earL": smoothstep(E[0] - R * .75, E[0] - R * .2, np.abs(p[:, 0])), "head": 1 - smoothstep(E[0] - R * .75, E[0] - R * .2, np.abs(p[:, 0]))}, geo=disc(ef, E, m, R), mirror=True, flags=(.35, 0, 0, 0))
+        s.toy.add("ear", ef, Plush(q["fur"], [rim, hem], inner, None, q["thread"]), lambda p: {"earL": smoothstep(E[0] - R * .75, E[0] - R * .2, np.abs(p[:, 0])), "head": 1 - smoothstep(E[0] - R * .75, E[0] - R * .2, np.abs(p[:, 0]))}, geo=disc(ef, E, m, R, q["ear_n"]), mirror=True, flags=(.35, 0, 0, 0))
 
     def hands(s):
         q, c = s.q, s.colors; hs, W, M = q["hand"], q["wrist"], s.hand_frame; ins = lambda p: (p - W) @ M / hs; ra = q["arm"][2] / hs
@@ -228,7 +246,7 @@ class Monkey:
             u = ins(p); g, t = smoothstep(.054, .084, u[:, 0]), smoothstep(.096, .116, u[:, 0]); th = smoothstep(.040, .056, u[:, 2] - .25 * np.maximum(u[:, 0] - .05, 0)) * (1 - smoothstep(.075, .10, u[:, 0])); th = np.where(u[:, 2] - .9 * (u[:, 0] - .035) > .022, th, 0); g, t = g * (1 - th), t * (1 - th)
             n = smoothstep(-.014, .022, u[:, 0])          # the neck of the hand stays in the sleeve
             return {"cuffL": (1 - g) * (1 - th) * (1 - n), "handL": (1 - g) * (1 - th) * n, "gripL": g * (1 - t), "tipL": g * t, "thumbL": th}
-        e = .20 * hs; s.toy.add("hand", f, Plush(q["tan"], [between, cuff, pad], paint, None, q["thread"]), hold, q["faces"]["hand"], mirror=True, dens=1.05, step=.0055 * hs, label=lambda p, n: (ins(p)[:, 1] < -.004).astype(int), box=(W - e, W + e))
+        e = .20 * hs; s.toy.add("hand", f, Plush(q.get("paw", q["tan"]), [between, cuff, pad], paint, None, q["thread"]), hold, q["faces"]["hand"], mirror=True, dens=1.05, step=.0055 * hs, label=lambda p, n: (ins(p)[:, 1] < -.004).astype(int), box=(W - e, W + e))
 
     def feet(s):
         q, c = s.q, s.colors; fs, K = q["foot"], q["ankle"]; m = turn(ry=9); ins = lambda p: (p - A(K[0], 0, K[2])) @ m / fs; h = K[1] / fs
@@ -255,36 +273,23 @@ class Monkey:
         def field(p): return line(p)
         s.toy.add("tail", field, Plush(q["fur"], [seam], paint, None, q["thread"]), hold, geo=g, dens=.95)
 
-    def lock(s, points, r0, r1, name="tuft", bone="tuft", color=None, mirror=False, dens=1.0):
+    def lock(s, points, r0, r1, name="tuft", bone="tuft", color=None, mirror=False, dens=1.0, sides=6):
         """A plump lock of the tuft."""
         L = spline(points, 40); t = np.linspace(0, 1, 40); R = (r0 + (r1 - r0) * t ** 1.5); f = rope(L, R); at = np.concatenate([np.linspace(0, 35, 5), [38.4, 39]]); P = np.stack([np.interp(at, np.arange(40), L[:, i]) for i in range(3)], 1); end = unit(L[-1] - L[-4]); P[-2:] += end * r1 * A(.55, 1.0)[:, None]
-        g = sweep(P, np.interp(at, np.arange(40), R) * A(1, 1, 1, 1, 1, .72, .2), 6, up=(1, .2, 0)); near = lambda p: ((p[:, None] - L[None]) ** 2).sum(2).argmin(1)
+        g = sweep(P, np.interp(at, np.arange(40), R) * A(1, 1, 1, 1, 1, .72, .2), sides, up=(1, .2, 0)); near = lambda p: ((p[:, None] - L[None]) ** 2).sum(2).argmin(1)
         s.toy.add(name, f, Plush(color or s.q["fur"], [], lambda p, k: mix(k, s.colors["dark"], .5 * smoothstep(5, 34, near(p))), None), lambda p: {bone: np.ones(len(p))}, geo=g, dens=dens, mirror=mirror)
 
     def face(s):
         q, c, t = s.q, s.colors, s.toy; ex, ey = q["eye_at"]; r = q["eye_r"]; f = s.skull; H = q["head"]
-        top = onto(f, A(ex, ey, 0)[None], (0, 0, -1), 1.0)[0]; n = unit(slope1(f, top)); n = unit(n * [.62, .35, 1]); C = top + n * (q["eye_out"] - r); X = unit(np.cross([0, 1., 0], n)); Y = np.cross(n, X); F = np.stack([X, Y, n], 1); s.eye = (C, F)
+        top = onto(f, A(ex, ey, 0)[None], (0, 0, -1), 1.0)[0]; n = unit(slope1(f, top)); n = unit(n * q["eye_aim"]); C = top + n * (q["eye_out"] - r); X = unit(np.cross([0, 1., 0], n)); Y = np.cross(n, X); F = np.stack([X, Y, n], 1); s.eye = (C, F)
         crown = A(0, H[1] + q["skull"][1], H[2])
-        for k, tag in ((np.ones(3), "L"), (FLIP, "R")):
-            c0, n0 = C * k, n * k; x0 = unit(np.cross([0, 1., 0], n0)); y0 = np.cross(n0, x0); F0 = np.stack([x0, y0, n0], 1); loc = lambda p, c0=c0, F0=F0: unit((p - c0) @ F0)
-            t.bone("pupil" + tag, c0, "head"); t.bone("lid" + tag, c0, "head"); ball = egg(c0, r)
-            def white(p, loc=loc): u = loc(p); a = np.arccos(np.clip(u[:, 2], -1, 1)); return mix(np.broadcast_to(rgb("#fffaf0"), p.shape), rgb("#d9b9a0"), smoothstep(.80, 1.12, a) * .8 + .25 * smoothstep(.1, .7, u[:, 1])), np.full(len(p), .7)
-            w = lambda p, b: {b: np.ones(len(p))}
-            t.add("white" + tag, ball, Print(white), lambda p: {"head": np.ones(len(p))}, geo=cap(c0, r, 66, 3, 14, F0), dens=1.4, own=False, flags=(0, 0, .15, 0))
-            def pupil(p, loc=loc):
-                u = loc(p); a = np.arccos(np.clip(u[:, 2], -1, 1)); k = mix(np.broadcast_to(rgb("#140b08"), p.shape), c["eye"] * 1.75, smoothstep(.36, .56, a) * (1 - .55 * smoothstep(-.2, .5, u[:, 1]))); k = mix(k, rgb("#1c0f0a"), smoothstep(.60, .67, a))
-                k = mix(k, rgb("#ffffff"), 1 - smoothstep(.125, .16, np.hypot(u[:, 0] + .17, u[:, 1] - .24))); return mix(k, rgb("#ffffff"), .85 * (1 - smoothstep(.055, .085, np.hypot(u[:, 0] - .22, u[:, 1] + .22)))), np.full(len(p), 1.)
-            t.add("pupil" + tag, egg(c0, r * 1.018), Print(pupil), lambda p, b="pupil" + tag: w(p, b), geo=cap(c0, r * 1.018, 40, 3, 16, F0), dens=2.6, own=False, flags=(0, 0, .32, 0))
-            # The lid is a shell that rests above the eye. The runtime turns it down around the X axis.
-            up = turn(rx=-122); L = F0 @ up
-            def lid(p): return np.broadcast_to(mix(c["tan"][None], c["fur"][None], .30)[0], p.shape), np.full(len(p), .12)
-            t.add("lid" + tag, egg(c0, r * 1.05), Print(lid), lambda p, b="lid" + tag: w(p, b), geo=cap(c0, r * 1.05, 74, 4, 12, L), dens=.9, own=False)
+        skin = c.get("lid", mix(c["tan"][None], c["fur"][None], .30)[0]); eyes(t, C, n, r, c["eye"], skin, c.get("lash", skin))
         # Brows: small soft rolls, sewn on.
         b = np.array([(ex + x, ey + r + dy, 0) for x, dy in ((-.030 * q["hk"], .034 * q["hk"]), (0, .044 * q["hk"]), (.032 * q["hk"], .036 * q["hk"]))]); b = onto(f, b, (0, 0, -1), 1.0); b = b + unit(np.array([slope1(f, x) for x in b])) * .003; t.pair("brow", b[1], "head"); L = spline(b, 12); R = .0088 * np.sin(np.linspace(.55, math.pi - .55, 12)) ** .5; g = sweep(L[[0, 3, 6, 8, 11]], R[[0, 3, 6, 8, 11]] * A(.55, 1.05, 1.1, 1.05, .55), 6, up=(0, 1, 0))
         t.add("brow", rope(L, R), Plush(q["dark"], [], None, None, pile=.8), lambda p: {"browL": np.ones(len(p))}, geo=g, mirror=True, own=False)
         # The open mouth waits inside the head. The runtime pulls it out and opens it.
-        mz, mr = q["muzzle"]; m = onto(f, A(0, mz[1] - .034 * q["hk"], 0)[None], (0, 0, -1), 1.0)[0]; t.bone("mouth", m, "head"); F1 = np.stack([A(1, 0, 0), *(lambda z: (unit(np.cross(z, [1., 0, 0])), z))(unit(slope1(f, m)))], 1); F1[:, 1] = np.cross(F1[:, 2], F1[:, 0]); g = cap(np.zeros(3), .12, 17, 3, 14, np.eye(3)); g = Geo((g.v - A(0, 0, .118)) * [1.05, .82, .9] * q["hk"] @ F1.T + m, g.f, g.seams)
-        def mouth(p): u = (p - m) @ F1 / q["hk"]; k = np.broadcast_to(rgb("#5a1f1c"), p.shape); return mix(k, c["tongue"], (1 - smoothstep(.019, .022, np.hypot(u[:, 0], (u[:, 1] + .020) * 1.2)))), np.full(len(p), .35)
+        mz, mr = q["muzzle"]; m = onto(f, A(0, mz[1] - q["mouth"][0] * q["hk"], 0)[None], (0, 0, -1), 1.0)[0]; t.bone("mouth", m, "head"); F1 = np.stack([A(1, 0, 0), *(lambda z: (unit(np.cross(z, [1., 0, 0])), z))(unit(slope1(f, m)))], 1); F1[:, 1] = np.cross(F1[:, 2], F1[:, 0]); g = cap(np.zeros(3), .12, 17, 3, 14, np.eye(3)); g = Geo((g.v - A(0, 0, .118)) * [1.05, .82, .9] * q["hk"] * q["mouth"][1] @ F1.T + m, g.f, g.seams)
+        def mouth(p): u = (p - m) @ F1 / q["hk"] / q["mouth"][1]; k = np.broadcast_to(rgb("#5a1f1c"), p.shape); return mix(k, c["tongue"], (1 - smoothstep(.019, .022, np.hypot(u[:, 0], (u[:, 1] + .020) * 1.2)))), np.full(len(p), .35)
         t.add("mouth", None, Print(mouth), lambda p: {"mouth": np.ones(len(p))}, geo=g, dens=1.1, own=False)
 
     def extra(s):

@@ -5,6 +5,7 @@ import { gesture } from '../src/sim/gesture.ts'
 import { copyInto, copyOf, createGame, LEVELS, step, STEP } from '../src/sim/index.ts'
 import { flat, yawTo } from '../src/sim/math.ts'
 import { createPlayer, type PlayerName } from '../src/sim/players/hands.ts'
+import { inTheWay } from '../src/sim/hazards.ts'
 import { playRound } from '../src/sim/players/run.ts'
 import { hangOn } from '../src/sim/monkey.ts'
 import type { Sim } from '../src/sim/state.ts'
@@ -161,10 +162,97 @@ test('a peel makes a truck slip away, and nothing to hit keeps the peel', () => 
   assert.ok(has(step(calm(0), [{ type: 'throw' }]), 'noPeel'))
 })
 
+test('a truck that a peel hits in the air spins near that place for a second', () => {
+  const s = createGame(pond1)
+  s.peels = 1; hangOn(s as Sim, 4)
+  while (s.hazards[0].phase !== 'active' || s.hazards[0].phaseTime < 0.6) step(s, [])
+  step(s, [{ type: 'throw', hazard: 0 }])
+  for (let i = 0; i < 120 && (s.hazards[0].phase as string) !== 'slipped'; i++) step(s, [])
+  const at = { ...s.hazards[0].pos }
+  for (let i = 0; i < 1 / STEP; i++) { step(s, []); assert.ok(flat(s.hazards[0].pos, at) < 3.2) }
+  assert.equal(s.hazards[0].phase, 'slipped')
+})
+
+/** The truck that parks on the hop from a to b. */
+const parker = (s: GameState, a: number, b: number) => s.hazards.find((h) => s.level.hazards[h.id].parks !== undefined && inTheWay(s.level.vines[a].anchor, s.level.vines[b].anchor, s.level.hazards[h.id].from))!
+const headOf = (s: GameState, to: number) => yawTo(s.level.vines[s.monkey.vine!].anchor, s.level.vines[to].anchor)
+
+test('a parked truck is solid, the line ends at it, and one peel opens the banana way for good', () => {
+  for (const pull of [0.6, 0.8, 1]) for (const id of ['yaya', 'tiny', 'long', 'heavy', 'bouncy'] as const) {
+    const s = createGame(pond1, id), truck = parker(s, 3, 14)
+    hangOn(s as Sim, 3)
+    for (let i = 0; i < 20 / STEP; i++) step(s, [])
+    for (let i = 0; i < 40; i++) step(s, [{ type: 'aim', pull, yaw: headOf(s, 14) }])
+    assert.equal(s.aim.landing, null); assert.ok(s.aim.ready)
+    assert.ok(flat(s.aim.path[s.aim.path.length - 1], truck.pos) < 1.8, 'the line ends at the truck')
+    const events = [...step(s, [{ type: 'release' }])]
+    for (let i = 0; i < 200 && s.phase !== 'hang'; i++) events.push(...step(s, []))
+    assert.ok(has(events, 'bump')); assert.equal(s.monkey.vine, 3)
+  }
+  const s = createGame(pond1), truck = parker(s, 3, 14)
+  hangOn(s as Sim, 3); s.peels = 1
+  for (let i = 0; i < 90; i++) step(s, i ? [] : [{ type: 'throw' }])
+  assert.equal(truck.phase, 'slipped')
+  for (let i = 0; i < 30 / STEP; i++) step(s, [])
+  assert.equal(truck.phase, 'slipped')
+  hop(s, 1, headOf(s, 14)); assert.equal(s.monkey.vine, 14)
+})
+
+test('a napping truck waits for him, leaves by itself, wakes up from a bump, and never comes back behind him', () => {
+  const s = createGame(pond1), truck = parker(s, 11, 12), spec = s.level.hazards[truck.id], standing = () => flat(truck.pos, spec.from) < 0.01, jumping = () => truck.phase === 'active'
+  for (let i = 0; i < 20 / STEP; i++) step(s, [])
+  assert.ok(standing() && truck.phase === 'away', 'nobody is near, so it sleeps')
+  hangOn(s as Sim, 11)
+  step(s, [])
+  const early = copyOf(s)
+  while (early.hazards[truck.id].phase !== 'active') { assert.equal(early.hint, null, 'no hint into a truck'); step(early, []) }
+  assert.ok(early.time - s.time < 7)
+  for (let i = 0; i < 1 / STEP; i++) step(s, [])
+  const events = hop(s, 1, headOf(s, 12), ['hang'])
+  assert.ok(has(events, 'bump') && has(events, 'sign')); assert.equal(s.monkey.vine, 11)
+  for (let i = 0; i < 5 / STEP && (standing() || jumping()); i++) step(s, [])
+  assert.ok(!standing())
+  hop(s, 1, headOf(s, 12)); assert.equal(s.monkey.vine, 12)
+  for (let i = 0; i < 20 / STEP; i++) { step(s, []); assert.ok(!standing()) }
+})
+
+test('a near hop is long enough to see, with a clear high point, and lands where the line ends', () => {
+  for (const pull of [0.5, 0.7, 1]) {
+    const s = calm(0)
+    for (let i = 0; i < 40; i++) step(s, [{ type: 'aim', pull, yaw: 0 }])
+    step(s, [{ type: 'release' }])
+    const { landing } = s.aim
+    assert.ok(landing)
+    let takeoff = 0, y = 0, top = 0
+    for (let i = 0; i < 200 && s.phase !== 'hang'; i++) {
+      if (has(step(s, []), 'takeoff')) { takeoff = s.time; y = s.monkey.pos.y }
+      if (s.phase === 'fly') top = Math.max(top, s.monkey.pos.y)
+    }
+    assert.equal(s.monkey.vine, 1)
+    assert.ok(s.time - takeoff > 0.58 && s.time - takeoff < 0.82, `${(s.time - takeoff).toFixed(2)} s in the air`)
+    assert.ok(top - y > 0.6, `rises ${(top - y).toFixed(2)}`)
+  }
+})
+
+test('whoever tries again at once sees the line at once, and flies when his finger rests', () => {
+  const again = (pull: (i: number) => number, steps: number) => {
+    const s = calm(0)
+    for (let i = 0; i < 12; i++) step(s, [{ type: 'aim', pull: 0.2, yaw: 0 }])
+    step(s, [{ type: 'release' }]); for (let i = 0; i < 8; i++) step(s, [])
+    let line = false
+    for (let i = 0; i < steps; i++) { step(s, [{ type: 'aim', pull: pull(i), yaw: 0 }]); if (pull(i) >= 0.5) line ||= s.aim.path.length > 0 }
+    assert.ok(line)
+    step(s, [{ type: 'release' }]); for (let i = 0; i < 200; i++) step(s, [])
+    return s.monkey.vine
+  }
+  assert.equal(again((i) => Math.min(1, i / 8), 26), 1, 'pull, rest, let go: 0.43 s')
+  assert.equal(again((i) => i / 16, 16), 0, 'a stroke without a rest only sways')
+})
+
 test('a truck hits only in the air, once, and never on a vine', () => {
   let bumps = 0
   for (let seed = 0; seed < 12; seed++) playRound(pond2, 'wild', seed, 0, (s, events) => {
-    for (const e of events) if (e.type === 'bump') { bumps++; assert.equal(s.monkey.vine, null); assert.equal(s.hazards[e.hazard].phase, 'active') }
+    for (const e of events) if (e.type === 'bump') { bumps++; assert.equal(s.monkey.vine, null); assert.ok(s.hazards[e.hazard].phase === 'active' || s.level.hazards[e.hazard].parks !== undefined) }
   })
   assert.ok(bumps > 3)
 })
@@ -178,6 +266,15 @@ test('after six seconds without progress, or two misses, the next vine is shown'
   hop(s, 0.9, 0.05); assert.equal(s.hint, null)
   hop(s, 1, -1.1); hop(s, 1, -1.1); step(s, [])
   assert.equal(s.hint, 2)
+})
+
+test('after one miss the hint comes sooner than for somebody who thinks', () => {
+  const s = calm(0)
+  for (let i = 1; i <= 3; i++) hop(s, 0.9, toNext(s).yaw)
+  hangOn(s as Sim, 6)
+  hop(s, 1, -1.1); assert.equal(s.monkey.vine, 6)
+  for (let i = 0; i < 3.2 / STEP; i++) step(s, [])
+  assert.equal(s.hint, 7)
 })
 
 /** Pull straight down as the hand shows, hold, let go. */
@@ -196,6 +293,12 @@ test('pond 1 begins with plain pulls, and then one vine teaches the diagonal one
     for (let i = 0; i < 60; i++) step(s, [])
     assert.equal(s.hint, null)
   }
+})
+
+test('pond 2 begins with two plain pulls too, and she is near from the start', () => {
+  const s = createGame(pond2)
+  assert.ok(Math.abs(s.queen.pos.x - s.monkey.pos.x) < 6)
+  for (let i = 1; i <= 2; i++) { plain(s); assert.equal(s.monkey.vine, i) }
 })
 
 test('after two misses the aim begins turned toward the hint, the line shows it, and a grab ends it', () => {

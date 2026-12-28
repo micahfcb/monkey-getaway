@@ -3,17 +3,17 @@ import { Euler, Group, Matrix4, Mesh, Quaternion, Vector3, type MeshLambertMater
 import { throwsShade, turn, type Kit, type Model } from "../kit.ts";
 import type { Placement, Setup } from "../parts.ts";
 import { clamp, mix, random } from "../random.ts";
-import { findHosts, type Host } from "./hosts.ts";
+import { findHosts, footOf, isHouse, isMill, outside, type Host } from "./hosts.ts";
 import { sew, type Copy, type Dye } from "./sew.ts";
 
 /** Depth of a slab. */
 const SLAB = 8;
 /** Which form of the models a slab shows, up to this distance from the camera. Behind the last one it is hidden. */
-type Form = "full" | "mid" | "light";
+type Form = "full" | "mid" | "soft" | "light" | "tiny";
 const FORMS: Record<Kit["quality"], { big: [Form, number][]; plants: [Form, number][] }> = {
-  low: { big: [["mid", 7], ["light", 90]], plants: [["light", 10]] },
-  middle: { big: [["full", 2], ["mid", 13], ["light", 130]], plants: [["full", 1], ["light", 19]] },
-  high: { big: [["full", 8], ["mid", 24], ["light", 200]], plants: [["full", 3], ["light", 32]] },
+  low: { big: [["mid", 5], ["soft", 20], ["light", 28], ["tiny", 90]], plants: [["light", 10]] },
+  middle: { big: [["full", 2], ["mid", 12], ["soft", 20], ["light", 30], ["tiny", 130]], plants: [["full", 1], ["light", 16]] },
+  high: { big: [["full", 8], ["mid", 24], ["soft", 36], ["light", 60], ["tiny", 200]], plants: [["full", 3], ["light", 32]] },
 };
 export type Land = { root: Group; frame(camera: PerspectiveCamera): void; clear(): void };
 type Size = number | [number, number, number];
@@ -73,17 +73,19 @@ export function createLand(kit: Kit, model: Model, skin: MeshLambertMaterial, se
 
   function blockers(): void {
     for (const b of setup.level.blockers) {
-      const { x, z } = b.pos, y = kit.height(x, z) - 0.08, yaw = turn(b.yaw), fit = (w: number, h: number, d: number): Size => [b.size.x / w, b.size.y / h, b.size.z / d];
-      if (b.kind === "farmhouse") put(z, "farmhouse", { matrix: at(x, y, z, yaw, fit(4.6, 6.2, 5.6)), dye: () => WARM });
-      else if (b.kind === "barn") put(z, "barn", { matrix: at(x, y, z, yaw, fit(4.8, 6, 7)), dye: () => WARM });
+      const { x, z } = b.pos, { y, tall } = footOf(b, kit.height), yaw = turn(b.yaw), fit = (w: number, h: number, d: number): Size => [b.size.x / w, tall / h, b.size.z / d];
+      if (isMill(setup.level, b)) continue;
+      if (b.kind === "farmhouse" && setup.level.place !== "river") put(z, "farmhouse", { matrix: at(x, y, z, yaw, fit(4.6, 6.2, 5.6)), dye: () => WARM });
+      else if (isHouse(b)) put(z, "barn", { matrix: at(x, y, z, yaw, fit(4.8, 6, 7)), dye: () => WARM });
       else if (b.kind === "cliff") put(z, "cliff", { matrix: at(x, y, z, yaw, fit(4.9, 7.9, 7.9)), dye: (h) => times([1, 1, 1], mix(0.72, 1.06, clamp(h * 1.6))) });
+      else if (b.hole) put(z, "gate", { matrix: at(x, y, z, yaw, fit(2.4, 5.6, 0.7)) });
       else if (b.kind === "bigTree") {
         put(z, "trunk", { matrix: at(x, y, z, 1, [1.15, (b.size.y * 0.7) / 8.6, 1.15]), dye: barky(BARKS[0]) });
         const w = b.size.x / 3.6, h = b.size.y / 7, d = b.size.z / 3.6;
         for (const [px, up, pz, r] of [[0, 5.5, 0, 1.75], [1.1, 4.5, 0.5, 1.2], [-1.15, 4.4, 0.3, 1.25], [0.2, 4.2, -1.1, 1.15], [-0.2, 3.7, 1.2, 0.95], [0.5, 2.6, 0.9, 0.95], [-0.8, 2.4, 0.7, 0.9]]) put(z, "puff", { matrix: at(x + px * w, y + up * h, z - pz * d, px * 3, [r * w, r * h, r * d]), dye: leafy(LEAVES[0], 0.6), sway: () => 0.2 });
       } else {
         const n = Math.max(1, Math.round(b.size.x / 1.3)), m = Math.max(1, Math.round(b.size.z / 1.3)), up = Math.max(1, Math.round(b.size.y / 1.25)), c = Math.cos(yaw), t = Math.sin(yaw);
-        for (let j = 0; j < up; j++) for (let i = 0; i < n; i++) for (let l = 0; l < m; l++) { const u = ((i + 0.5) / n - 0.5) * b.size.x, v = ((l + 0.5) / m - 0.5) * b.size.z; put(z, "crate", { matrix: at(x + u * c + v * t, y + (j * b.size.y) / up, z + u * t - v * c, yaw + (rnd() - 0.5) * 0.16, fit(1.26 * n, 1.24 * up, 1.26 * m)) }); }
+        for (let j = 0; j < up; j++) for (let i = 0; i < n; i++) for (let l = 0; l < m; l++) { const u = ((i + 0.5) / n - 0.5) * b.size.x, v = ((l + 0.5) / m - 0.5) * b.size.z; put(z, "crate", { matrix: at(x + u * c + v * t, y + (j * tall) / up, z + u * t - v * c, yaw + (rnd() - 0.5) * 0.16, fit(1.26 * n, 1.24 * up, 1.26 * m)) }); }
       }
     }
   }
@@ -99,19 +101,19 @@ export function createLand(kit: Kit, model: Model, skin: MeshLambertMaterial, se
     else if (o.kind === "reed") {
       plant(o.z, "reed", { matrix, sway: bent(1.5), dye: (h) => times([1, 1, 1], mix(0.7, 1.12, h)) });
       // Lily pads float where the reeds end.
-      if (o.mix > 0.62) for (let i = 0; i < 2; i++) { const a = rnd() * 6.283, r = 1 + rnd() * 1.3, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r; if (kit.height(x, z) < -0.35) plant(z, "pad", { matrix: at(x, 0.05, z, rnd() * 6.283, 0.7 + rnd() * 0.6), dye: () => [tone, tone, 1] }); }
+      if (o.mix > 0.62) for (let i = 0; i < 2; i++) { const a = rnd() * 6.283, r = 1 + rnd() * 1.3, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r; if (kit.height(x, z) < -0.35) plant(z, "pad", { matrix: at(x, 0.05, z, rnd() * 6.283, 0.7 + rnd() * 0.6), dye: () => [tone * 0.42, tone * 0.6, 0.66] }); }
     }
   }
 
-  const hosts = findHosts(setup.level, kit.height), clear = (x: number, z: number) => hosts.every((h) => Math.hypot(h.x - x, h.z - z) > 3);
+  const hosts = findHosts(setup.level, kit.height), clear = (x: number, z: number) => outside(setup.level, { x, z }) && hosts.every((h) => Math.hypot(h.x - x, h.z - z) > 3);
   hosts.forEach(vineTree); blockers();
   // On weak tablets the wood is a third thinner.
-  setup.placements.forEach((o, i) => { if (!o.kind.startsWith("tree")) plants(o); else if (clear(o.x, o.z) && (kit.quality !== "low" || i % 3)) wood(o); });
+  setup.placements.forEach((o, i) => { if (!o.kind.startsWith("tree")) plants(o); else if (clear(o.x, o.z) && (kit.quality !== "low" || i % 3 !== 2)) wood(o); });
 
-  /** The model in this form, or in the next finer one that exists. */
-  const inForm = (name: string, form: Form): string => (form === "light" && model.meshes.has(`${name}.light`) ? `${name}.light` : form !== "full" && model.meshes.has(`${name}.mid`) ? `${name}.mid` : name);
+  /** The model in this form, or in the next finer one that exists. Only crowns have a soft form, because their outline shows most: all else is light by then. */
+  const inForm = (name: string, form: Form): string => { const finer = ["mid", "light", "tiny"], has = (f: string) => model.meshes.has(`${name}.${f}`); if (form === "soft" && has("soft")) return `${name}.soft`; for (let i = finer.indexOf(form === "soft" ? "light" : form); i >= 0; i--) if (has(finer[i])) return `${name}.${finer[i]}`; return name; };
   const all = [...slabs].flatMap(([k, l]) => (["big", "plants"] as const).map((kind) => ({ from: k * SLAB, forms: FORMS[kit.quality][kind].map(([form, till], i) => {
-    const m = new Mesh(sew(model, l[kind].map((c) => { const name = inForm(c.name, form); return { ...c, name, round: /(crown|puff)\.light|leaves/.test(name) }; })), skin); m.matrixAutoUpdate = false; root.add(m); if (i === 0) throwsShade(m); return { m, till };
+    const m = new Mesh(sew(model, l[kind].map((c) => { const name = inForm(c.name, form); return { ...c, name, round: /(crown|puff)\.(soft|light|tiny)|leaves/.test(name) }; })), skin); m.matrixAutoUpdate = false; root.add(m); if (i === 0) throwsShade(m); return { m, till };
   }) })));
   return {
     root,

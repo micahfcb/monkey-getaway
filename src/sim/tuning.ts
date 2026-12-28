@@ -13,8 +13,8 @@ export const SWING = {
   length: 4.3, gripHeight: 3.2,
   /** Angle at full pull, and the share of it at which he lets go on the other side. */
   pullAngle: 56 * DEG, offShare: 0.62,
-  /** He pushes off: the flight starts this much steeper than the swing. From behind, height is easier to see than distance. */
-  lift: 17 * DEG,
+  /** He pushes off: the flight starts this much steeper than the swing. From behind, height is easier to see than distance, so a near hop rises 0.8 over the takeoff. */
+  lift: 24 * DEG,
   /** Below this pull he only sways. Every pull that lets him go can reach a near vine, so a weak pull is never a trap. */
   leastPull: 0.42,
   /** How fast the body follows the finger (1/s). Full pull is there after about 0.35 s. */
@@ -27,8 +27,8 @@ export const SWING = {
   flick: 0.6,
   /** Seconds since the last pull that make a pull a meant one. */
   rest: 1,
-  /** A pull right after another one must last this long before it can fly. Until then there is no aim line, so nobody is fooled. */
-  hold: 0.5,
+  /** A pull right after another one flies when it has lasted this long, or as soon as the finger rests: `rested` is a share of the help that comes with rest. Fiddling does neither. */
+  hold: 0.5, rested: 0.4,
   /** The vine springs back: he has this speed in the first frame after letting go. */
   kick: 3, gravity: 21,
   /** Free swinging on the vine after a grab. */
@@ -38,7 +38,8 @@ export const SWING = {
 }
 
 export const FLIGHT = {
-  gravity: 14,
+  /** With the lift of the swing it gives a near hop 0.7 s in the air. The reach does not depend on it. */
+  gravity: 18,
   /** How far one swing carries, at the least and at the full pull. Each pump adds a share. */
   reachLeast: 4.3, reachFull: 7.2, pump: 0.1, mostPumps: 2,
   /** He catches a vine this far from his hand. */
@@ -72,7 +73,15 @@ export const AIM = {
 /** A throw at `boss.parts[i]` has the number BOSS_PART + i, so it never meets the number of a hazard. */
 export const BOSS_PART = 1000
 
-export const PEELS = { most: 5, speed: 15, range: 26, away: 9, spin: 1.4 }
+/** `spin`: seconds that it tumbles after a hit. `push`: speed of a standing one after the hit. `keep`: share of its speed that a jumping one keeps, so that it stays in the picture. `close`: so near somebody must wait before one that naps in the way counts its seconds. */
+export const PEELS = { most: 5, speed: 15, range: 26, away: 9, spin: 1.4, push: 3, keep: 0.35, close: 6 }
+/**
+ * A jeep in the water: how hard it is pushed off its bridge, how fast it swims, and when it dives under.
+ * From the bank it slides so far past the foot of the bridge (`in`), a little `aside`. `slide`: seconds of speed until it lies still.
+ */
+export const BOAT = { push: 4.5, in: 2.2, aside: 3.6, slide: 0.76, speed: 0.9, dive: 7.8 }
+/** A boss who rolls by on the way: half of his thickness, the bananas that he drops when one flies through him, how long he staggers, how long his rim cannot catch the flier, and how long he reels after a peel. */
+export const GUEST = { reel: 4, safe: 0.4, thick: 0.3, gift: 3, dizzy: 3 }
 export const BANANA = { eating: 3, catchCost: 2 }
 export const QUEEN = {
   /** She glides this far ahead, so that the player sees her. */
@@ -83,11 +92,12 @@ export const QUEEN = {
 }
 /** Around a boss: seconds of his entrance and of his farewell, and until an eaten bunch has grown back. Each boss file has the times of its own tricks. */
 export const BOSS = { intro: 3.4, bye: 4.6, grow: 6, start: 2 }
-export const TIMES = { splash: 1.35, arrive: 1.8, safe: 1.5, hint: 6 }
+/** `hint`: seconds without a new vine until the hand shows the way. `hintMissed`: the same for whoever just missed here, or misses more than every third hop. */
+export const TIMES = { splash: 1.35, arrive: 1.8, safe: 1.5, hint: 6, hintMissed: 3 }
 /** After this many misses in a row from one vine, the hint comes at once, and the aim begins partly turned. */
 export const MISSES_BEFORE_HINT = 2
-/** The first time that a straight pull is not enough: in level 1, a turn over `turn` shows the hint after `after` seconds, until he has flown one. */
-export const TEACH = { turn: 23 * DEG, after: 0.8 }
+/** The first time that a straight pull is not enough: in the first `levels`, a turn over `turn` shows the hint after `after` seconds, until he has flown one. */
+export const TEACH = { levels: 2, turn: 23 * DEG, after: 0.8 }
 /** After those misses the aim begins this share of the way toward the hint vine. A blind rhythm must still fall at the wide turns. */
 export const NUDGE = 0.5
 

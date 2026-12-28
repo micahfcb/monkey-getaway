@@ -1,5 +1,5 @@
 /** What is kept between visits. Pure functions, so it can be tested without a page. */
-import type { GameState, Level, MonkeyId, Settings } from '../sim/types.ts'
+import type { BossId, GameState, Level, MonkeyId, Settings } from '../sim/types.ts'
 import { LEVELS } from '../sim/index.ts'
 import { clamp } from '../sim/math.ts'
 import { createStore } from '../store.js'
@@ -16,21 +16,24 @@ export type Progress = {
   /** From 0 to 1. It only fades the aim help. */
   skill: number
   settings: Settings
+  /** A boss who was met and is not beaten yet, and the stage that was reached. Play can go on right there. */
+  stages: Partial<Record<BossId, 1 | 2 | 3>>
   /** Things that a hand has shown once. */
   shown: { pull: boolean; peel: boolean }
 }
 export const fresh = (): Progress => ({
   levels: {}, monkeys: ['yaya'], monkey: 'yaya', last: 0, skill: 0,
-  settings: { music: true, sound: true, reducedMotion: false }, shown: { pull: false, peel: false },
+  settings: { music: true, sound: true, reducedMotion: false }, stages: {}, shown: { pull: false, peel: false },
 })
 
+const BOSSES: BossId[] = ['beaver', 'loop', 'soccer', 'poop']
 const MONKEYS: MonkeyId[] = ['yaya', 'tiny', 'long', 'heavy', 'bouncy']
 const things = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {})
 const number = (x: unknown, least: number, most: number, other: number) => (Number.isFinite(x) ? clamp(x as number, least, most) : other)
 
 /** Puts every value right by itself: a save with one broken value loses only that one. */
 export function repaired(raw: unknown): Progress {
-  const s = things(raw), base = fresh(), settings = things(s.settings), shown = things(s.shown), levels: Progress['levels'] = {}
+  const s = things(raw), base = fresh(), settings = things(s.settings), shown = things(s.shown), stages = things(s.stages), levels: Progress['levels'] = {}
   for (const [id, value] of Object.entries(things(s.levels))) {
     const l = things(value), g = things(l.goals)
     levels[id] = { goals: { friends: true, bananas: g.bananas === true, hiddenWay: g.hiddenWay === true }, bananas: number(l.bananas, 0, 9999, 0) }
@@ -41,6 +44,7 @@ export function repaired(raw: unknown): Progress {
     levels, monkeys, monkey: monkeys.includes(s.monkey as MonkeyId) ? (s.monkey as MonkeyId) : 'yaya',
     last: Math.round(number(s.last, 0, LEVELS.length - 1, 0)), skill: number(s.skill, 0, 1, 0),
     settings: { music: on(settings.music, base.settings.music), sound: on(settings.sound, base.settings.sound), reducedMotion: on(settings.reducedMotion, base.settings.reducedMotion) },
+    stages: Object.fromEntries(BOSSES.filter((b) => [1, 2, 3].includes(stages[b] as number)).map((b) => [b, stages[b]])),
     shown: { pull: shown.pull === true, peel: shown.peel === true },
   }
 }
@@ -59,13 +63,19 @@ export const nextLevel = (p: Progress, levels: Level[] = LEVELS): number => {
   return i < 0 ? Math.min(p.last, levels.length - 1) : i
 }
 
+/** Call it when a boss appears and after each stage. The same object comes back when nothing is new. */
+export function afterStage(p: Progress, { boss }: GameState): Progress {
+  return !boss || (p.stages[boss.id] ?? 0) >= boss.stage ? p : { ...p, stages: { ...p.stages, [boss.id]: boss.stage } }
+}
+
 /** Share of hops that missed. Fewer misses mean more skill, and less help. */
 const LEARN = 0.35, SURE = 0.03, LOST = 0.35
 export function afterWin(p: Progress, state: GameState): Progress {
-  const { level, goals, bananas, stats } = state, best = p.levels[level.id]
+  const { level, goals, bananas, stats } = state, stages = { ...p.stages }, best = p.levels[level.id]
   const missed = stats.misses / Math.max(1, stats.hops), now = clamp((LOST - missed) / (LOST - SURE), 0, 1)
+  if (level.boss) delete stages[level.boss]
   return {
-    ...p, last: Math.max(0, LEVELS.findIndex((l) => l.id === level.id)),
+    ...p, stages, last: Math.max(0, LEVELS.findIndex((l) => l.id === level.id)),
     levels: {
       ...p.levels,
       [level.id]: {

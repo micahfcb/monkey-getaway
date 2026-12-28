@@ -4,16 +4,17 @@
  */
 import type { Command, GameEvent, GameState, Level, MonkeyId } from './types.ts'
 import { clampYaw, clearLanding } from './aim.ts'
-import { meetBoss, moveBoss } from './bosses/index.ts'
-import { moveHazards, movePeels, startHazards, throwPeel, touches } from './hazards.ts'
+import { bossNudges, meetBoss, moveBoss } from './bosses/index.ts'
+import { inTheWay, moveHazards, movePeels, passGuest, standsInWay, startHazards, throwPeel, touches, wake } from './hazards.ts'
 import { clamp, vec, yawTo } from './math.ts'
 import { arrive, bodyOf, caught, enter, fly, hang, hangOn, letGo, onVine, pull, restart, swing } from './monkey.ts'
 import { queenAt } from './sight.ts'
 import { newState, type Sim } from './state.ts'
 import { BANANA, BOSS, MISSES_BEFORE_HINT, NUDGE, QUEEN, STEP, SWING, TEACH, TIMES } from './tuning.ts'
 
-export { LEVELS } from './levels/index.ts'
+export { ALL_LEVELS, LEVELS } from './levels/index.ts'
 export { copyInto, copyOf } from './state.ts'
+export { anchorAt } from './drift.ts'
 export { BOSS_PART, HAND, STEP } from './tuning.ts'
 
 /** `skill` from 0 to 1 only fades the aim help. The rules stay the same for everybody. */
@@ -83,9 +84,10 @@ function obey(s: Sim, c: Command, events: GameEvent[]): void {
       let best = { pull: finger.pull, yaw: finger.yaw }
       if (s.phase === 'pull') for (let i = trail.length - 1; i >= 0; i--) if (trail[i].pull > best.pull + 0.03) best = trail[i]
       const flick = s.phase === 'pull' && s.phaseTime < SWING.windUp && best.pull >= SWING.flick && s.own.meant
+      const rested = s.own.settled >= SWING.rested
       s.own.lastPull = s.time
       if (flick) s.own.settled = 1
-      if (s.phase === 'pull' && !s.own.commit) letGo(s, s.own.meant || s.phaseTime >= SWING.hold ? best.pull : 0, best.yaw, flick ? SWING.windUp : SWING.commit)
+      if (s.phase === 'pull' && !s.own.commit) letGo(s, s.own.meant || s.phaseTime >= SWING.hold || rested ? best.pull : 0, best.yaw, flick ? SWING.windUp : SWING.commit)
       else if (s.phase === 'ready' || s.phase === 'hang') letGo(s, best.pull, best.yaw)
       else if (s.phase === 'fly') s.own.early = { ...best, time: s.time }
       break
@@ -96,21 +98,23 @@ function obey(s: Sim, c: Command, events: GameEvent[]): void {
 
 const body = vec()
 /**
- * Only a vehicle in its jump can hurt, and only once: he loses his flight, never more.
+ * Only a vehicle in its jump, or one that stands in the way, can hurt, and only once: he loses his flight, never more.
  * On a vine he is safe, also pulled far back: there the player looks ahead and cannot see what crosses behind him.
  */
 function bump(s: Sim, events: GameEvent[]): void {
   const forward = s.phase === 'fly' || (s.phase === 'swing' && s.monkey.swing > 0)
   if (!forward || s.own.fell || s.monkey.safe > 0) return
   bodyOf(s, body)
+  passGuest(s, body, events)
   for (const h of s.hazards) {
-    if (h.phase !== 'active' || !touches(s.level.hazards[h.id], h.pos, body)) continue
+    if ((h.phase !== 'active' && !standsInWay(s, h)) || !touches(s.level.hazards[h.id], h.pos, body)) continue
     if (s.monkey.vine !== null) { s.own.from = s.monkey.vine; s.monkey.vine = null; s.own.sank = false; Object.assign(s.monkey.pos, body); enter(s, 'fly') }
     s.own.fell = true; s.stats.bumps++; s.monkey.safe = TIMES.safe
     const { vel } = s.monkey
     vel.x = vel.x * 0.2 + h.vel.x * 0.25; vel.z = vel.z * 0.2 + h.vel.z * 0.25; vel.y = 3.2
     clearLanding(s)
     events.push({ type: 'bump', hazard: h.id })
+    wake(s, h, events)
     return
   }
 }
@@ -132,11 +136,16 @@ function hint(s: Sim, dt: number, events: GameEvent[]): void {
   const turn = next.length ? yawTo(from.anchor, s.level.vines[next[0]].anchor) : 0
   // The view and the finger begin turned. It changes only while no finger pulls.
   if (s.phase !== 'pull' && from.base === undefined) s.aim.base = failed ? NUDGE * turn : 0
-  const lesson = s.level.number === 1 && !s.own.diagonal && Math.abs(turn) > TEACH.turn && s.own.sinceProgress >= TEACH.after
-  // Around a boss only a vine that is about to drop sends him on.
-  if (s.boss) s.hint = s.hint !== null && s.own.shaky !== s.monkey.vine ? null : s.hint
-  const stuck = s.boss ? s.own.shaky === s.monkey.vine : s.own.sinceProgress >= TIMES.hint || failed || lesson
-  if (!stuck || !next.length || s.hint === next[0]) return
+  const lesson = s.level.number <= TEACH.levels && !s.own.diagonal && Math.abs(turn) > TEACH.turn && s.own.sinceProgress >= TEACH.after
+  // Around a boss only a vine that is about to drop sends him on, or the boss himself.
+  const called = !!s.boss && (s.own.shaky === s.monkey.vine || bossNudges(s))
+  if (s.boss && !called) s.hint = null
+  const missing = s.own.misses[from.id] > 0 || 3 * s.stats.misses > s.stats.hops
+  const stuck = s.boss ? called : s.own.sinceProgress >= (missing ? TIMES.hintMissed : TIMES.hint) || failed || lesson
+  if (!stuck || !next.length) return
+  // Nobody is sent into a truck that stands there.
+  if (s.hazards.some((h) => standsInWay(s, h) && inTheWay(from.anchor, s.level.vines[next[0]].anchor, h.pos))) { s.hint = null; return }
+  if (s.hint === next[0]) return
   s.hint = next[0]
   events.push({ type: 'hint', vine: next[0] })
 }

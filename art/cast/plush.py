@@ -25,12 +25,13 @@ def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e
 
 
 class Part:
-    def __init__(s, name, field, look, weights, faces=0, geo=None, mirror=False, dens=1.0, label=None, step=.007, box=None, bump=1.0, own=True, flags=(0, 0, 0, 0)):
+    def __init__(s, name, field, look, weights, faces=0, geo=None, mirror=False, dens=1.0, label=None, step=.007, box=None, bump=1.0, own=True, flags=(0, 0, 0, 0), copies=None):
         """field: smooth form. look: object with height(p) and color(p) -> (srgb, gloss). weights(p) -> {bone: share}.
         faces: four-sided faces of the light mesh, both sides together. geo: a light mesh made by hand instead.
         label(p, n): a number per face; the texture is cut where it changes. own=False: throws no soft shade on others.
-        flags: light through it, glow, glass, and the kind of cloth / 8 (src/scene/shade.ts)."""
-        s.name, s.field, s.look, s.weights, s.faces, s.geo, s.mirror, s.dens, s.label, s.step, s.box, s.bump, s.own, s.flags = name, field, look, weights, faces, geo, mirror, dens, label, step, box, bump, own, flags
+        flags: light through it, glow, glass, and the kind of cloth / 8 (src/scene/shade.ts).
+        copies: turns or mirrors around `Toy.middle` (3 x 3 each), for round toys: one piece of cloth, used that often. `weights` is asked at the place of each copy."""
+        s.name, s.field, s.look, s.weights, s.faces, s.geo, s.mirror, s.dens, s.label, s.step, s.box, s.bump, s.own, s.flags, s.copies = name, field, look, weights, faces, geo, mirror, dens, label, step, box, bump, own, flags, copies
 
 
 # ------------------------------------------------------------------ light mesh
@@ -64,7 +65,7 @@ def quads(part):
 
 class Toy:
     def __init__(s, name, size=512):
-        s.name, s.size, s.parts, s.bones = name, size, [], []
+        s.name, s.size, s.parts, s.bones, s.middle = name, size, [], [], np.zeros(3)
         bpy.ops.wm.read_factory_settings(use_empty=True)
 
     def add(s, *a, **k): s.parts.append(Part(*a, **k)); return s.parts[-1]
@@ -112,7 +113,7 @@ class Toy:
             n = unit(slope(p.field, s.v[i], .004)) if p.field else flat[i]
             s.n[i] = np.where((n * flat[i]).sum(1, keepdims=True) < .1, flat[i], n)
 
-    def count(s): return sum(int((s.tp == k).sum()) * (2 if p.mirror else 1) for k, p in enumerate(s.parts))
+    def count(s): return sum(int((s.tp == k).sum()) * (len(p.copies) if p.copies else 2 if p.mirror else 1) for k, p in enumerate(s.parts))
 
     # -------------------------------------------------------------- pictures
 
@@ -164,18 +165,19 @@ class Toy:
 
     def rows(s, warp=None):
         """All points of the toy with both sides: place, normal, uv, four bones, four shares, and the triangles."""
-        names = [b[0] for b in s.bones]; seen, V, I = {}, [], []; w_all = {}
+        names = [b[0] for b in s.bones]; seen, V, I = {}, [], []; other = lambda b: b[:-1] + "R" if b[-1] == "L" else b[:-1] + "L" if b[-1] == "R" else b; same = lambda b: b; sides = {}
         for k, p in enumerate(s.parts):
-            ids = np.unique(s.vi[s.tri[s.tp == k]]); w = p.weights(s.v[ids]); w_all.update({i: {b: float(x[j]) for b, x in w.items() if x[j] > .004} for j, i in enumerate(ids)})
-        other = lambda b: b[:-1] + "R" if b[-1] == "L" else b[:-1] + "L" if b[-1] == "R" else b
+            ids = np.unique(s.vi[s.tri[s.tp == k]]); hold = lambda at: {i: {b: float(x[j]) for b, x in w.items() if x[j] > .004} for w in [p.weights(at)] for j, i in enumerate(ids)}
+            if p.copies: sides[k] = [(m, s.middle, hold((s.v[ids] - s.middle) @ m.T + s.middle), same) for m in p.copies]
+            else: own = hold(s.v[ids]); sides[k] = [(np.eye(3), np.zeros(3), own, same)] + ([(np.diag(FLIP), np.zeros(3), own, other)] if p.mirror else [])
         for t, l3 in enumerate(s.tri):
-            for side in (0, 1) if s.parts[s.tp[t]].mirror else (0,):
+            for side, (m, c, hold, name) in enumerate(sides[s.tp[t]]):
                 ids = []
-                for l in (l3 if not side else l3[::-1]):
+                for l in (l3 if np.linalg.det(m) > 0 else l3[::-1]):
                     i = s.vi[l]; key = (i, side, *np.round(s.uv[l], 5))
                     if key not in seen:
-                        w = sorted(w_all[i].items(), key=lambda q: -q[1])[:4]; tot = sum(q[1] for q in w); k = FLIP if side else 1; seen[key] = len(V)
-                        b = [names.index(other(q[0]) if side else q[0]) for q in w] + [0] * (4 - len(w)); x = [q[1] / tot for q in w] + [0] * (4 - len(w)); V.append((*(s.v[i] * k), *(s.n[i] * k), *s.uv[l], *b, *x, *s.parts[s.tp[t]].flags))
+                        w = sorted(hold[i].items(), key=lambda q: -q[1])[:4]; tot = sum(q[1] for q in w); seen[key] = len(V)
+                        b = [names.index(name(q[0])) for q in w] + [0] * (4 - len(w)); x = [q[1] / tot for q in w] + [0] * (4 - len(w)); V.append((*(m @ (s.v[i] - c) + c), *(m @ s.n[i]), *s.uv[l], *b, *x, *s.parts[s.tp[t]].flags))
                     ids.append(seen[key])
                 I.append(ids)
         V, I = np.array(V), np.array(I)
@@ -194,7 +196,8 @@ class Toy:
     def write(s, warp=None, far=.22, quality=(74, 62), info=None):
         meshes = [("near", *s.rows(warp))]
         if far: keep = (s.tri, s.vi, s.tp, s.v, s.uv, s.n); light = s.far(far); s.read(light); bpy.data.objects.remove(light); meshes.append(("far", *s.rows(warp))); s.tri, s.vi, s.tp, s.v, s.uv, s.n = keep
-        head = {"bones": [{"name": n, "pos": [round(float(x), 4) for x in p], "parent": [b[0] for b in s.bones].index(q) if q else -1} for n, p, q in s.bones], "info": info or {}, "meshes": []}; blob = b""
+        at = lambda n, p: warp(p[None])[0] if warp and n.startswith(("pupil", "lid", "swirl")) else p      # eyes turn around the middle of the ball, also after the warp
+        head = {"bones": [{"name": n, "pos": [round(float(x), 4) for x in at(n, p)], "parent": [b[0] for b in s.bones].index(q) if q else -1} for n, p, q in s.bones], "info": info or {}, "meshes": []}; blob = b""
         for name, V, I in meshes:
             lo, hi = V[:, :3].min(0), np.maximum(V[:, :3].max(0), V[:, :3].min(0) + 1e-6); w = np.round(V[:, 12:16] * 255); w[:, 0] += 255 - w.sum(1)
             blob += b"".join([planes16(np.round((V[:, k] - lo[k]) / (hi[k] - lo[k]) * STEPS)) for k in range(3)] + [planes16(np.round(np.clip(V[:, 6 + k], 0, 1) * STEPS)) for k in range(2)] + [delta8(np.round(V[:, 3 + k] * 127)) for k in range(3)]

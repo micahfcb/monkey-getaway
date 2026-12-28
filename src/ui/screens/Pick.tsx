@@ -8,7 +8,7 @@ import { MONKEY_NAMES, WORDS } from '../words.ts'
 
 export type PickProps = { saved: MonkeyId[]; monkey: MonkeyId; onLook(who: MonkeyId): void; onChoose(who: MonkeyId): void; onBack(): void }
 /** Where each friend hangs: page units from the left edge, and under the upper one. Two rows, and the lower cords pass between the upper friends. */
-const PLACES = [[32, 17], [42, 43], [52, 18], [62, 44], [72, 17]] as const
+const PLACES = [[31, 17], [40.5, 42], [50, 18], [59.5, 43], [69, 17]] as const
 
 export function Pick({ saved, monkey, onLook, onChoose, onBack }: PickProps) {
   const [who, setWho] = useState(monkey), [no, setNo] = useState<{ who: MonkeyId; n: number } | null>(null)
@@ -26,7 +26,7 @@ export function Pick({ saved, monkey, onLook, onChoose, onBack }: PickProps) {
       {MONKEYS.map((m, i) => {
         const have = saved.includes(m), [x, drop] = PLACES[i]
         return (
-          <Hang key={m} x={x} side="left" drop={drop} size={19.5} late={0.04 * i}>
+          <Hang key={m} x={x} side="left" drop={drop} size={18.5} late={0.04 * i}>
             <Press pic={`face-${m}${have ? '' : '-off'}` as PicName} label={have ? MONKEY_NAMES[m] : `${MONKEY_NAMES[m]}: ${WORDS.notYet}`} className={`friend ${m === who ? 'chosen' : ''} ${no?.who === m ? `no${no.n % 2}` : ''}`} onTap={() => look(m)}>
               {m === who && <Pic name="pip-on" className="mark" />}
             </Press>

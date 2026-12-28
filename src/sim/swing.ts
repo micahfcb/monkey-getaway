@@ -1,6 +1,6 @@
 /** The physics of one hop as pure functions: how far a pull carries, the way through the swing, and the takeoff. */
 import { mix } from './math.ts'
-import { FLIGHT, HAND, SWING } from './tuning.ts'
+import { FLIGHT, HAND, STEP, SWING } from './tuning.ts'
 
 export const pullAngle = (pull: number) => SWING.pullAngle * pull
 export const offAngle = (pull: number) => SWING.pullAngle * pull * SWING.offShare
@@ -34,4 +34,16 @@ export function swingSpeed(length: number, back: number, off: number, end: numbe
   const spare = at(off, g) - end * end
   const rise = Math.max(0, angle) / off
   return Math.sqrt(Math.max(1, at(angle, g) - spare * rise * rise))
+}
+
+/** Steps from letting go at `angle` until the takeoff. `pace`: how fast this monkey swings. */
+export function swingSteps(length: number, back: number, off: number, end: number, angle: number, pace: number): number {
+  const arm = length + HAND, dt = STEP * pace
+  let steps = 0
+  for (let a = angle; steps < 300; ) {
+    a += (swingSpeed(length, back, off, end, a) / arm) * dt
+    steps++
+    if (a >= off) break
+  }
+  return steps
 }

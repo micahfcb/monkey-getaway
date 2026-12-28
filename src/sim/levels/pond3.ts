@@ -1,7 +1,7 @@
 /**
  * Pond 3. Here you learn to save your peels. It is the longest pond, with two hidden stretches and two hidden ways.
  * Vines 0 to 25 are the way to the friends, 26 to 28 and 29 to 32 the hidden ways, 33 is only for Tiny, 34 to 39 are the ring around the beaver.
- * Bananas are rich before a stretch and rare inside it, so whoever throws at everything has empty hands at the double jumps.
+ * Bananas are rich before a stretch and rare inside it, so whoever throws at everything has empty hands before the trucks that park in the way.
  */
 import { at, block, bow, build, holeIn, island, ring, walk, type Point, type Spot } from './build.ts'
 
@@ -33,28 +33,28 @@ export const pond3 = build({
   hazards: [
     { kind: 'truck', over: [2, 3], offset: 0, turned: true },
     // First hidden stretch: the T-rex throws a ball in a steady beat.
-    { kind: 'ball', over: [7, 8], tilt: -0.5, offset: 0.6, sign: 1.3, active: 1.2, away: 1.9, radius: 0.8, height: 3.2 },
-    { kind: 'truck', over: [10, 11], offset: 1, tilt: 0.3 },
-    // Second hidden stretch: the double jump. Bring a peel.
-    { kind: 'truck', over: [15, 16], offset: 0, away: 3.2 },
-    { kind: 'truck', over: [15, 16], offset: 4, away: 3.2, turned: true, height: 3.3 },
+    { kind: 'ball', over: [7, 8], offset: 0.6, sign: 1.3, active: 1.2, away: 1.9, radius: 0.8, height: 3.2, tilt: -0.4 },
+    { kind: 'truck', over: [10, 11], offset: 1, tilt: 0.4 },
+    // Second hidden stretch: a nap in the way, where nobody sees the player. Bring a peel.
+    { kind: 'truck', over: [15, 16], offset: 0, parks: 5, away: 4.5 },
     { kind: 'ball', over: [20, 21], offset: 0, turned: true, sign: 1.3, active: 1.2, away: 1.9, radius: 0.8, height: 3.2 },
     { kind: 'ball', over: [30, 31], offset: 1.5, sign: 1.1, active: 1.2, away: 1.9, radius: 0.8, height: 3.2 },
-    { kind: 'truck', over: [30, 31], offset: 2, sign: 1.1, away: 3.2, tilt: -0.5 },
+    { kind: 'truck', over: [30, 31], offset: 2, sign: 1.1, away: 2.3, tilt: -0.7 },
     { kind: 'ball', over: [31, 32], offset: 0.4, sign: 1.1, active: 1.2, away: 2.6, radius: 0.8, height: 3.2, turned: true },
     { kind: 'truck', over: [26, 27], offset: 0.5, sign: 1.1, active: 1.3, away: 2.1, tilt: -0.3 },
-    // The last crossing: two rhythms. Wait until both rest, or spend a peel and go now.
-    { kind: 'truck', over: [24, 25], offset: 0, away: 2.4 },
-    { kind: 'truck', over: [24, 25], offset: 3.4, away: 4.1, turned: true, height: 3.4 },
+    // A driver who takes a nap in the way. Wait until he wakes up, or throw a peel and go now.
+    { kind: 'truck', over: [24, 25], offset: 0, parks: 5, away: 4.5 },
+    // Before the first hidden way. This one never moves without a peel. The second hidden way is free, and longer.
+    { kind: 'truck', over: [9, 26], offset: 0, parks: Infinity },
   ],
   blockers: [
     block('cliff', 12.4, 30.4, [5, 8, 8], -0.35),
-    block('cliff', 8, 37, [5, 8, 7], -0.5),
-    block('farmhouse', -1.6, 49.5, [3.8, 6.4, 3.4]),
+    block('cliff', 9, 35, [4.4, 8, 4.6], -0.5),
+    block('farmhouse', -1.6, 49.7, [3.6, 5.8, 3]),
     block('bigTree', -1.9, 55.7, [3.6, 7, 2.8]),
     block('crates', -1, 59.3, [1.6, 4.8, 3.2]),
     block('cliff', 7.4, 73.8, [4.4, 8, 8]),
-    block('cliff', 8.4, 79.9, [4, 8, 4.2]),
+    block('cliff', 9.6, 79, [4, 8, 4]),
     block('bigTree', 6.6, 93.2, [3.4, 7, 3.4]),
     block('barn', 6.8, 98, [4, 6.4, 6]),
     block('bigTree', 6.8, 103.3, [3.6, 7, 4]),
@@ -67,7 +67,7 @@ export const pond3 = build({
     [61, -9.6, 6.8], [67, -8, 2.4], [74, -6.6, 3], [80, -2.4, 6.4], [87, -1.4, 12.6], [92, -3.6, 15.6], [99, -5.4, 18.2], [105, -4.8, 16.6],
     [111, 0.4, 12.6], [118, 2, 12.6], [122, 1.6, 9.8], [126, 2.8, 8.4], [128, 0.8, 10.4], [130, -0.6, 11.8], [132.3, -1, 12.2], [134.6, -0.6, 11.8], [136.5, 0.8, 10.4],
   ],
-  queenPath: [at(9, 5.4, 4), at(16, 5.6, 14), at(19.5, 5.8, 26), at(17.5, 5.8, 38), at(12, 5.6, 48), at(14, 5.8, 60), at(12.5, 5.8, 72), at(15, 5.8, 86), at(6, 6.6, 92), at(-8, 6, 98), at(-10, 5.8, 110), at(-3, 5.6, 118), at(-2.4, 5.4, 134), at(-2, 5.6, 150)],
+  queenPath: [at(9, 5.4, 4), at(16, 5.6, 14), at(19.5, 5.8, 26), at(17.5, 5.8, 38), at(11, 5.6, 45), at(10, 5.6, 51), at(12, 5.8, 60), at(12.5, 5.8, 72), at(14.5, 5.8, 84.2), at(5, 7, 87.5), at(1, 6.4, 93), at(-8, 6, 98), at(-8.6, 5.8, 110), at(-3, 7, 119), at(-2.4, 5.4, 134), at(-2, 5.6, 150)],
   boss: 'beaver',
   arena: boss.arena,
   goal: at(5.6, 0.4, 143),

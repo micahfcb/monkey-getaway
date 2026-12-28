@@ -6,6 +6,7 @@
  */
 import { AdditiveBlending, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NoBlending, NormalBlending, NoToneMapping, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import type { Quality } from "../sim/types.ts";
+import type { Casters } from "./casters.ts";
 import { SHADE_MOVING, SHADE_STILL } from "./kit.ts";
 import { look } from "./shade.ts";
 
@@ -26,7 +27,9 @@ vec2 fallen(vec3 p) {
 
 /** Side of the moving area in metres. */
 const AREA = 26;
+/** `casters`: swaps light forms in for the moving pass. */
 export function createFall(renderer: WebGLRenderer, quality: Quality) {
+  let casters: Casters | null = null;
   const ink = new MeshBasicMaterial({ fog: false, toneMapped: false, side: 2 }), eye = new OrthographicCamera();
   eye.matrixAutoUpdate = false; eye.matrixWorldAutoUpdate = false;
   const target = (w: number, h: number, small: boolean) => new WebGLRenderTarget(w, h, { minFilter: small ? LinearMipmapLinearFilter : LinearFilter, magFilter: LinearFilter, generateMipmaps: small, depthBuffer: false });
@@ -64,6 +67,7 @@ export function createFall(renderer: WebGLRenderer, quality: Quality) {
     renderer.setRenderTarget(null); scene.overrideMaterial = null; renderer.toneMapping = tone;
   }
   return {
+    use(c: Casters): void { casters = c; },
     /** Draws the shade of everything that stands still. Again after a lost graphics context. */
     bake(scene: Scene, x0: number, z0: number, w: number, d: number): void {
       fallen.uStillArea.value.set(x0, z0, 1 / w, 1 / d);
@@ -81,10 +85,10 @@ export function createFall(renderer: WebGLRenderer, quality: Quality) {
     /** `x`, `z`: middle of the area in renderer axes. It moves in whole pixels, so edges do not crawl. */
     follow(scene: Scene, x: number, z: number): void {
       if (!moving || !raw) return; empty = false; const step = AREA / moving.width, x0 = Math.round((x - AREA / 2) / step) * step, z0 = Math.round((z - AREA / 2) / step) * step;
-      fallen.uMovingArea.value.set(x0, z0, 1 / AREA, 1 / AREA); aim(x0, z0, AREA, AREA, true); paint(scene, raw, SHADE_MOVING);
+      fallen.uMovingArea.value.set(x0, z0, 1 / AREA, 1 / AREA); aim(x0, z0, AREA, AREA, true); casters?.lend(x, z, AREA / 2); paint(scene, raw, SHADE_MOVING); casters?.back();
       quad.material = round; eye.layers.set(0); renderer.setRenderTarget(moving); renderer.render(stage, eye); renderer.setRenderTarget(null);
     },
-    dispose() { still.dispose(); moving?.dispose(); raw?.dispose(); round.dispose(); ink.dispose(); blur.dispose(); quad.geometry.dispose(); },
+    dispose() { still.dispose(); moving?.dispose(); raw?.dispose(); round.dispose(); casters?.dispose(); ink.dispose(); blur.dispose(); quad.geometry.dispose(); },
   };
 }
 export type Fall = ReturnType<typeof createFall>;

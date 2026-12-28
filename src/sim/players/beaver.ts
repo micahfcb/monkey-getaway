@@ -14,7 +14,7 @@ export function beaverPlan(k: Skill, rnd: Rnd): (s: GameState) => Wish {
   const plan = () => {
     // Each failed round teaches something, each hit too, and after the first real failure the ghost of a peel shows the place.
     const seen = Math.min(1, k.sharp + 0.25 * failed)
-    wants = rnd() < (knows ? 0.85 + 0.15 * k.sharp : k.curious + 0.15 * failed + (failed > 1 ? 0.3 : 0)) ? 'log' : rnd() < 0.5 ? 'belly' : null
+    wants = rnd() < (knows ? 0.85 + 0.15 * k.sharp : k.curious + 0.15 * failed + (failed ? 0.3 : 0)) ? 'log' : rnd() < 0.5 ? 'belly' : null
     right = stage !== 2 || rnd() < 0.5 + 0.5 * seen
     late = stage === 3 && rnd() < seen
     thrown = false
@@ -41,7 +41,7 @@ export function beaverPlan(k: Skill, rnd: Rnd): (s: GameState) => Wish {
     }
     if (vine === null) { idle = 0; return FREE }
     // He gnaws at the tree of this vine: away. Otherwise only for a peel.
-    const mine = flat(boss.pos, boss.parts[PART.tree + vine - s.level.arena!.first].pos) < 1.5 && (mode === 'warn' || mode === 'chew')
+    const mine = flat(boss.pos, boss.parts[PART.tree + vine - s.level.arena!.first].pos) < 1.5 && (mode === 'warn' || mode === 'gnaw' || mode === 'chew')
     if (mine) return leaves && since > (mode === 'warn' ? k.notice : 0) ? FREE : STAY
     const next = s.level.vines[vine].next[0]
     idle += 1 / 60

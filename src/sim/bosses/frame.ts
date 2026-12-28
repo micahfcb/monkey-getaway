@@ -20,6 +20,12 @@ export type BossRules = {
   spot(s: Sim, boss: BossState, part: number): Vec3 | null
   /** A peel has arrived there. */
   peel(s: Sim, boss: BossState, part: number, events: GameEvent[]): void
+  /** Is he in the way of a body at this place, `ahead` seconds from now? The aim line asks for later moments, so he must know his own next moves. */
+  blocks?(s: Sim, boss: BossState, pos: Vec3, ahead: number): boolean
+  /** Somebody has just flown against him. */
+  bumped?(s: Sim, boss: BossState, events: GameEvent[]): void
+  /** The player seems lost: show him the next vine. */
+  nudges?(s: Sim, boss: BossState): boolean
 }
 
 export function act(boss: BossState, mode: string, events: GameEvent[]): void {

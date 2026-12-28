@@ -24,13 +24,22 @@ export function gaze(rig: Rig, to: Vec3, high: number): void {
 /** Legs swing in pairs: front left with back right. */
 function legs(list: Object3D[] | undefined, swing: number, spread: number): void { list?.forEach((l, i) => { l.rotation.x = swing * (i === 0 || i === 3 ? 1 : -1) + spread * (i < 2 || list.length === 2 ? -1 : 1); }); }
 
+/** Wheels at the right side are turned around, so they roll the other way in their own axes. In the air they hang lower by `drop`. */
+export function rollWheels(rig: Rig, angle: number, drop: number): void {
+  for (const w of rig.parts.wheel ?? []) { const r = w.userData.home ??= { y: w.position.y, turned: w.quaternion.y > 0.9, spare: Math.abs(w.quaternion.y - 0.5) < 0.4, s: w.scale.x }; if (r.spare) continue; w.rotation.set(0, r.turned ? Math.PI : 0, 0); w.rotateX(r.turned ? -angle : angle); w.position.y = r.y - drop * r.s; }
+}
+
 type Jumper = { rig: Rig; spec: HazardSpec; index: number; thrower: Rig | null; yaw: number; wheel: number; last: HazardState["phase"]; puff: number; seen: boolean };
 
 export function createMovers(kit: Kit, box: Toybox, setup: Setup) {
-  const all: Jumper[] = setup.level.hazards.map((spec, index) => {
+  const all: (Jumper | null)[] = setup.level.hazards.map((spec, index) => {
+    // Jeeps on a bridge belong to drivers.ts, and a boss who rolls by to cast/.
+    if (spec.bridge !== undefined || spec.guest) return null;
     const thrown = spec.kind === "ball" || spec.kind === "rock", rig = box.make(spec.kind); let thrower: Rig | null = null;
     if (spec.kind === "ball") {
-      thrower = box.make("trex"); const a = Math.atan2(spec.to.x - spec.from.x, spec.to.z - spec.from.z), x = spec.from.x - Math.sin(a) * 1.7, z = spec.from.z - Math.cos(a) * 1.7;
+      thrower = box.make("trex"); const a = Math.atan2(spec.to.x - spec.from.x, spec.to.z - spec.from.z), others = setup.level.hazards.filter((h) => h !== spec).flatMap((h) => [h.from, h.to]);
+      // Behind the start of the throw. When a truck waits there too, it steps aside.
+      const spots = [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7].map((side) => { const x = spec.from.x - Math.sin(a + side) * 1.9, z = spec.from.z - Math.cos(a + side) * 1.9; return { x, z, room: Math.min(3.2, ...others.map((o) => Math.hypot(o.x - x, o.z - z))) }; }), { x, z } = spots.reduce((m, s) => (s.room > m.room + 0.1 ? s : m));
       thrower.root.position.set(x, Math.max(kit.height(x, z), 0) - 0.03, -z); thrower.root.rotation.y = turn(a); thrower.root.scale.setScalar(1.15);
     }
     if (thrown) rig.root.scale.setScalar(spec.radius * 1.8);
@@ -80,8 +89,7 @@ export function createMovers(kit: Kit, box: Toybox, setup: Setup) {
     rig.show(h.phase !== "slipped" || t < SLIDE); j.wheel += speed * f.dt;
     root.position.set(h.pos.x - Math.sin(j.yaw) * away, h.pos.y + ((front + rear) / 2) * land, -h.pos.z - Math.cos(j.yaw) * away); root.rotation.set(pitch, j.yaw + spin, roll, "YXZ"); const wide = 1 / Math.sqrt(1 - squash * 0.8);
     root.scale.set(Math.max(0.001, size), Math.max(0.001, size), Math.max(0.001, size)); body.scale.set(wide, 1 - squash, wide); body.position.y = wheels ? squash * -0.1 : 0;
-    // Wheels at the right side are turned around, so they roll the other way in their own axes. In the air they hang lower.
-    wheels?.slice(0, 4).forEach((w, i) => { const r = w.userData.home ??= { y: w.position.y, turned: i % 2 === 1, s: w.scale.x }; w.rotation.set(0, r.turned ? Math.PI : 0, 0); w.rotateX(r.turned ? -j.wheel : j.wheel); w.position.y = r.y - drop * r.s; w.scale.set(r.s, r.s, r.s); });
+    rollWheels(rig, j.wheel, drop);
     if (leg) { legs(leg, swing, spread); for (const l of leg) l.scale.y = 1 - Math.max(0, squash) * 0.9; }
     if (head) head.rotation.x = nod;
     gaze(rig, f.state.monkey.pos, 1.5);

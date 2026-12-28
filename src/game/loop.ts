@@ -18,6 +18,8 @@ export type LoopParts = {
   draw(before: GameState, now: GameState, alpha: number, dt: number): void
   /** Each event, right after its step. For scene, sound and screens. */
   event(event: GameEvent, state: GameState): void
+  /** While true the picture goes on and the rules wait: a level opens. */
+  hold?(): boolean
   /** The page was hidden. The loop has stopped: show the pause screen. */
   onHidden?(): void
 }
@@ -33,13 +35,13 @@ export type Loop = {
   dispose(): void
 }
 
-export function createLoop({ state, read, draw, event, onHidden }: LoopParts, clock: Clock = browser): Loop {
+export function createLoop({ state, read, draw, event, hold, onHidden }: LoopParts, clock: Clock = browser): Loop {
   const before = copyOf(state)
   let handle = 0, last = 0, rest = 0, running = false, dead = false, awake = WAKE, stop = 0, stops = true
 
   const frame = (dt: number) => {
     if (dead) return
-    if (dt > 0) {
+    if (dt > 0 && !hold?.()) {
       const wake = awake < WAKE ? 0.2 + 0.8 * (awake / WAKE) ** 2 : 1
       awake = Math.min(WAKE, awake + dt)
       const held = Math.min(stop, dt)

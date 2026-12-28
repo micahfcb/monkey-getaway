@@ -33,7 +33,7 @@ export function createSky(light: Light, seed: number, quality: Quality): Sky {
   } } }));
   const shapes = [0, 1].map((k) => {
     const list = k ? [[-1.5, 0, 0, 0.62], [-0.72, 0.34, 0.1, 0.86], [0.2, 0.55, 0, 1.0], [1.05, 0.2, 0.1, 0.78], [1.72, -0.05, 0, 0.52], [0.3, 0.05, 0.4, 0.8]] : [[-1.2, 0, 0, 0.66], [-0.35, 0.42, 0, 0.92], [0.62, 0.2, 0.15, 0.8], [1.35, -0.02, 0, 0.55], [0, 0, 0.35, 0.75]];
-    const soft = balls(list, 0.42); return keep(stuffed((x, y, z) => Math.max(soft(x, y, z), -0.34 - y + 0.05 * Math.sin(x * 3)), [-2.4, -0.7, -1.3], [2.5, 1.8, 1.5], quality === "high" ? 21 : 17));
+    const soft = balls(list, 0.42); return keep(stuffed((x, y, z) => Math.max(soft(x, y, z), -0.34 - y + 0.05 * Math.sin(x * 3)), [-2.4, -0.7, -1.3], [2.5, 1.8, 1.5], quality === "high" ? 21 : 13));
   });
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), at = new Vector3(), size = new Vector3();
   // Degrees to the right, above the horizon, size in degrees. Composed by hand: a rest in the middle for vines and planet.
@@ -52,7 +52,7 @@ export function createSky(light: Light, seed: number, quality: Quality): Sky {
   const sunShape = keep(stuffed((x, y, z) => {
     const k = Math.round(Math.atan2(y, x) / step), b = Math.atan2(y, x) - k * step, r = Math.hypot(x, y), u = r * Math.cos(b), v = r * Math.sin(b), long = k & 1 ? 1.06 : 1.16, t = Math.min(1, Math.max(0, (u - 0.74) / (long - 0.74)));
     return Math.min(Math.hypot(r, z * 1.5) - 0.62, Math.hypot(u - (0.74 + t * (long - 0.74)), v, z) - 0.115 * (1 - t * 0.45));
-  }, [-1.35, -1.35, -0.55], [1.35, 1.35, 0.55], quality === "low" ? 24 : 34));
+  }, [-1.35, -1.35, -0.55], [1.35, 1.35, 0.55], quality === "high" ? 34 : 22));
   const sun = new Mesh(sunShape, keep(finish(new MeshLambertMaterial({ color: new Color(1, 0.62, 0.09) }), { kind: "plush", extra: { name: "sun", change(x) {
     x.fragmentShader = x.fragmentShader.replace("//@lit", "light = vec3(1.25, 1.2, 1.1) + vec3(.55) * wN.y + uKeyColor * .25;").replace("shadeFinish(gl_FragColor.rgb, vW)", "shadeGrade(gl_FragColor.rgb)");
   } } })));

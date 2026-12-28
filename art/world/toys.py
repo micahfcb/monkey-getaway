@@ -434,8 +434,10 @@ def spike(b, at, up, s):
 
 def trex_head(b):
     g = blob([(0, .16, .02, .33, .30, .32), (0, .14, .34, .31, .20, .30), (0, .12, .60, .27, .17, .20)], .018, 7); g = g.warp(lambda v: np.stack([v[:, 0], np.where(v[:, 1] < .0, v[:, 1] * .30, v[:, 1]), v[:, 2]], 1))
-    g = body(b, g, "rex", [MIDDLE], 560, where=lambda v, i: smoothstep(.12, .2, v[:, 1])); button_eye(b, g, (.6, .24, .22), .075)
-    b.twin(blob([(.24, .36, .20, .07, .05, .12)], .012, 3), "rex"); b.twin(ball(.028, 16, 10, .6).rot("x", 60).move(x=.10, y=.235, z=.745), "eyeblack")
+    g = body(b, g, "rex", [MIDDLE], 560, where=lambda v, i: smoothstep(.12, .2, v[:, 1]))
+    # A white ring of felt behind the button, and a thin brow well above it: a dark eye under a dark fold is lost from far away.
+    p, n = lay(g, [(.6, .24, .22)]); b.twin(ball(.118, 34, 20, .35).rot("x", 90).rot("y", math.degrees(math.atan2(n[0][0], n[0][2]))).move(*p[0]), "white"); button_eye(b, g, (.66, .24, .23), .078)
+    q, m = lay(g, [(.27, .44, .22)]); b.twin(ball(1, 26, 16).scale(.055, .038, .12).rot("z", -28).move(*(q[0] + m[0] * .012)), "rex"); b.twin(ball(.028, 16, 10, .6).rot("x", 60).move(x=.10, y=.235, z=.745), "eyeblack")
     tooth = lambda n: lathe([(.040, .02), (.034, -.03), (.014, -.085), (0, -.095)][::-1], n)
     spots = [(.235, .02, .62), (.265, .02, .48), (.285, .02, .34), (.13, .02, .755)]
     for p in spots: b.twin(tooth(18).move(*p), "white")

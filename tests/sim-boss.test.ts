@@ -27,10 +27,14 @@ function leave(s: GameState): void {
   step(s, [{ type: 'release' }])
   until(s, (s) => s.monkey.vine === to.id)
 }
-/** Plays his first round, or a whole round, up to the moment when he stands on the log at the place of the player. */
+/** Up to the moment when he stands on the log. The player leaves each vine that he works on. */
 function toLog(s: GameState): void {
   if (s.boss!.stage === 1) until(s, mode('laugh'))
-  for (let i = s.boss!.stage === 2 ? 2 : 1; i > 0; i--) { until(s, mode('chew')); leave(s); until(s, (s) => !mode('chew')(s) && !mode('crack')(s)) }
+  until(s, (s) => !mode('proud')(s) && !mode('look')(s))
+  for (let i = 0; i < 4 && !mode('proud')(s) && !mode('look')(s); i++) {
+    until(s, (s) => mode('proud')(s) || mode('look')(s) || (s.phase === 'hang' && (mode('gnaw')(s) || mode('chew')(s))))
+    if (mode('gnaw')(s) || mode('chew')(s)) { leave(s); until(s, (s) => !mode('gnaw')(s) && !mode('chew')(s)) }
+  }
   until(s, (s) => mode('proud')(s) || mode('look')(s))
 }
 const throwAt = (s: GameState, part: number) => { s.peels = 3; return step(s, [{ type: 'throw', hazard: BOSS_PART + part }]) }
@@ -66,18 +70,29 @@ test('he gnaws the vine of the player: a clear sign, then it drops, she catches 
   const s = meet()
   until(s, mode('laugh')); until(s, mode('warn'))
   assert.equal(s.hint, FIRST + 1)
+  s.bananas = 9
   const at = s.time, events = until(s, (s) => s.down![FIRST])
   assert.ok(s.time - at >= 1.9, `only ${(s.time - at).toFixed(1)} s`)
   events.push(...until(s, (s) => s.phase === 'hang'))
-  assert.ok(has(events, 'fall') && has(events, 'catch')); assert.equal(s.monkey.vine, FIRST + 1)
-  until(s, mode('show')); assert.equal(s.down![FIRST], false)
+  assert.ok(has(events, 'fall') && has(events, 'catch')); assert.equal(s.monkey.vine, FIRST + 1); assert.equal(s.bananas, 9)
+  until(s, (s) => !s.down![FIRST])
+})
+
+test('whoever leaves early gets a quick fight: the vine drops behind him, and he is awaited at the next tree', () => {
+  const s = meet()
+  until(s, mode('laugh')); until(s, mode('gnaw'))
+  const at = s.time
+  leave(s)
+  assert.ok(s.down![FIRST]); assert.equal(s.stats.misses, 0)
+  until(s, mode('warn')); assert.equal(s.monkey.vine, FIRST + 1)
+  assert.ok(s.time - at < 4, `${(s.time - at).toFixed(1)} s for one hop`)
 })
 
 test('a hop that has begun is never spoiled by the falling tree', () => {
   const s = meet()
-  until(s, mode('laugh')); until(s, mode('chew'))
+  until(s, mode('laugh')); until(s, mode('gnaw'))
   const from = s.level.vines[s.monkey.vine!], yaw = wrap(yawTo(from.anchor, s.level.vines[from.next[0]].anchor) - from.base!)
-  until(s, (s) => s.boss!.modeTime > 3.1, () => [{ type: 'aim', pull: 0.8, yaw }])
+  until(s, (s) => s.boss!.modeTime > 3.7, () => [{ type: 'aim', pull: 0.8, yaw }])
   step(s, [{ type: 'release' }]); until(s, (s) => s.phase === 'hang')
   assert.equal(s.monkey.vine, FIRST + 1); assert.equal(s.stats.misses, 0)
 })
@@ -107,7 +122,7 @@ test('three stages: one log, the last of two logs, and a peel that comes while h
 
 test('a peel that comes too late meets his back', () => {
   const s = meet()
-  toLog(s); until(s, (s) => mode('run')(s) && s.boss!.modeTime > 2.2)
+  toLog(s); until(s, (s) => mode('run')(s) && s.boss!.modeTime > 1.9)
   throwAt(s, PART.log + lying(s)[0]); assert.equal(s.flying[0].target, BOSS_PART + PART.belly)
 })
 
@@ -119,7 +134,7 @@ test('bananas grow back around him, give peels, and never count twice', () => {
   leave(s); until(s, (s) => !s.taken[id])
   const around = s as Sim
   for (let i = 0; i < 5; i++) { until(s, (s) => s.phase === 'hang'); leave(s) }
-  assert.equal(s.bananas, around.own.eaten.size)
+  assert.equal(s.bananas, around.own.eaten.size); assert.ok(s.peels > 3)
 })
 
 test('the picture gets a copy of him', () => {

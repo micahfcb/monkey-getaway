@@ -1,14 +1,15 @@
 /** The one door between the rules of the trip and the bosses. */
-import type { BossId, GameEvent } from '../types.ts'
+import type { BossId, GameEvent, Vec3 } from '../types.ts'
 import { enter, onVine } from '../monkey.ts'
 import { restHazards } from '../hazards.ts'
 import type { Sim } from '../state.ts'
 import { BOSS, BOSS_PART } from '../tuning.ts'
 import { beaver } from './beaver.ts'
 import { tend, type BossRules, type Stage } from './frame.ts'
+import { loop } from './loop.ts'
 
 /** The others come with their places. */
-const BOSSES: Partial<Record<BossId, BossRules>> = { beaver }
+const BOSSES: Partial<Record<BossId, BossRules>> = { beaver, loop }
 const rulesOf = (s: Sim) => BOSSES[s.level.boss!]!
 
 /** He appears, and for a moment nobody can do anything. */
@@ -44,3 +45,6 @@ export function bossTarget(s: Sim, wanted: number | undefined): number | null {
 }
 export const bossSpot = (s: Sim, target: number) => rulesOf(s).spot(s, s.boss!, target - BOSS_PART)
 export const bossPeel = (s: Sim, target: number, events: GameEvent[]) => rulesOf(s).peel(s, s.boss!, target - BOSS_PART, events)
+export const bossBlocks = (s: Sim, pos: Vec3, ahead: number): boolean => !!s.boss && !!rulesOf(s).blocks?.(s, s.boss, pos, ahead)
+export const bossSnap = (s: Sim, events: GameEvent[]): void => rulesOf(s).bumped?.(s, s.boss!, events)
+export const bossNudges = (s: Sim): boolean => !!rulesOf(s).nudges?.(s, s.boss!)

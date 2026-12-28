@@ -1,5 +1,6 @@
 /** The land: stuffed patchwork hills with sewn seams, cloth of several kinds, a sand hem, and a cord along the shore. */
-import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshLambertMaterial, ShaderMaterial, Vector3 } from "three";
+import { sortAhead } from "./ahead.ts";
+import { Box3, BufferAttribute, BufferGeometry, Color, Frustum, Group, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, Vector3, type PerspectiveCamera } from "three";
 import type { Quality } from "../sim/types.ts";
 import { FALLEN, fallen } from "./fall.ts";
 import { SHADE, finish, look } from "./shade.ts";
@@ -63,62 +64,81 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createGround(land: Land, light: Light, quality: Quality): { root: Group; triangles: number; dispose(): void } {
+/** Farther from the camera than this, in metres along the way, a slab shows its wide net. */
+const FINE = { low: 15, middle: 15, high: 26 };
+type Slab = { fine: Mesh; wide: Mesh; box: Box3 };
+export type Ground = { root: Group; /** Picks the net of each slab, and hides what the camera cannot see. */ frame(camera: PerspectiveCamera): void; dispose(): void };
+/** It builds in small steps and calls `rest` between them, so that files can load and unpack at the same time. */
+export async function createGround(land: Land, light: Light, quality: Quality, rest: () => Promise<void>): Promise<Ground> {
   const root = new Group(), trash: { dispose(): void }[] = [];
-  const cloth = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: quality === "low" ? {} : { MOVING: 1 }, uniforms: { ...look, ...fallen, uGreen: { value: light.greens.map((g) => new Vector3(...g)) }, uSand: { value: new Vector3(...light.sand) } } });
+  const cloth = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: quality === "low" ? {} : { MOVING: 1 }, uniforms: { ...look, ...fallen } });
   trash.push(cloth);
   // The net is fine beside the way and wide far away. Columns follow the bends of the water.
-  const near = quality === "low" ? 0.8 : quality === "middle" ? 0.66 : 0.46, half = quality === "low" ? 13 : quality === "middle" ? 15 : 17, steps = Math.round((half * 2) / near), outer = quality === "low" ? 10 : 14, { x0, x1, z0, z1 } = land.box;
+  const near = quality === "low" ? 0.8 : quality === "middle" ? 0.66 : 0.46, half = quality === "low" ? 13 : quality === "middle" ? 15 : 17, steps = Math.round(half / near) * 2, outer = quality === "low" ? 10 : 14, { x0, x1, z0, z1 } = land.box;
   const columns: number[] = []; for (let i = outer; i > 0; i--) columns.push(-half - Math.pow(i / outer, 1.7) * 60); for (let i = 0; i <= steps; i++) columns.push(mix(-half, half, i / steps)); for (let i = 1; i <= outer; i++) columns.push(half + Math.pow(i / outer, 1.7) * 60);
   const rows: number[] = []; for (let z = z0; z < z1;) { rows.push(z); z += near * (1 + 2.2 * smooth(z1 - 62, z1 - 20, z)); } rows.push(z1);
-  const w = columns.length, h = rows.length, xs = new Float32Array(w * h), zs = new Float32Array(w * h), ys = new Float32Array(w * h), shore = new Float32Array(w * h);
-  /** Points close to the edge of the water move onto it, so that the edge is a clean line and not a saw. */
-  function snap(k: number): void {
-    let x = xs[k], z = zs[k], d = land.shore(x, z);
-    if (Math.abs(d) < near * 0.55) { const e = 0.05, gx = (land.shore(x + e, z) - d) / e, gz = (land.shore(x, z + e) - d) / e, l = Math.hypot(gx, gz) || 1; x -= (gx / l) * d; z -= (gz / l) * d; d = 0; }
-    xs[k] = x; zs[k] = z; shore[k] = d; ys[k] = land.height(x, z);
-  }
-  for (let j = 0; j < h; j++) { const mid = land.middle(rows[j]); for (let i = 0; i < w; i++) { const k = j * w + i, x = clamp(mid + columns[i], x0, x1); xs[k] = x; zs[k] = rows[j]; snap(k); } }
-  const slab = 26; let triangles = 0;
-  for (let from = 0; from < h - 1; from += slab) {
-    const to = Math.min(h - 1, from + slab), n = (to - from + 1) * w, p = new Float32Array(n * 3), nor = new Float32Array(n * 3), l = new Float32Array(n * 4), index: number[] = [];
-    for (let j = from; j <= to; j++) for (let i = 0; i < w; i++) {
-      const k = j * w + i, o = (j - from) * w + i, x = xs[k], z = zs[k], e = 0.16, deep = shore[k] < -1.6;
-      // The slope of the real surface, not of the net, keeps the pillows round.
-      const gx = deep ? 0 : (land.height(x + e, z) - ys[k]) / e, gz = deep ? 0 : (land.height(x, z + e) - ys[k]) / e, len = Math.hypot(gx, 1, gz), [u, v] = land.quilt(x, z);
-      p.set([x, ys[k], -z], o * 3); nor.set([-gx / len, 1 / len, gz / len], o * 3);
-      l.set([u, v, shore[k], deep ? 0 : land.along(x, z)], o * 4);
-      if (j < to && i < w - 1) {
-        const q = [k, k + 1, k + w, k + w + 1]; if (q.every((c) => shore[c] < -1.3)) continue;
-        index.push(o, o + 1, o + w, o + 1, o + w + 1, o + w);
-      }
+  const w = columns.length, h = rows.length, slab = quality === "middle" ? 22 : 26, slabs: Slab[] = [], place = new Float32Array(w * h * 3), slope = new Float32Array(w * h * 3), where = new Float32Array(w * h * 4);
+  for (let j = 0; j < h; j++) {
+    const mid = land.middle(rows[j]); if (j % slab === 0) await rest();
+    for (let i = 0; i < w; i++) {
+      let x = clamp(mid + columns[i], x0, x1), z = rows[j], q = land.probe(x, z), edge = Math.abs(q.shore) < near * 0.55;
+      // Points close to the edge of the water move onto it, so that the edge is a clean line and not a saw.
+      if (edge) { x -= q.dx * q.shore; z -= q.dz * q.shore; q = land.probe(x, z); }
+      const o = j * w + i, a = o * 3, b = o * 4, len = Math.sqrt(q.gx * q.gx + q.gz * q.gz + 1);
+      place[a] = x; place[a + 1] = q.y; place[a + 2] = -z; slope[a] = -q.gx / len; slope[a + 1] = 1 / len; slope[a + 2] = q.gz / len;
+      where[b] = q.u; where[b + 1] = q.v; where[b + 2] = edge ? 0 : q.shore; where[b + 3] = q.along;
+      // A road is a strip of the same sand, with the same thread along its sides.
+      if (q.shore > 0.6) { const { aside, along } = land.road(x, z); if (aside + 0.74 < q.shore) { where[b + 2] = Math.max(-0.6, aside + 0.74); where[b + 3] = along; } }
     }
-    const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(p, 3)); g.setAttribute("normal", new BufferAttribute(nor, 3)); g.setAttribute("aLand", new BufferAttribute(l, 4)); g.setIndex(index); g.computeBoundingSphere();
-    triangles += index.length / 3; trash.push(g); const mesh = new Mesh(g, cloth); mesh.name = "ground"; root.add(mesh);
+  }
+  const wet = (k: number) => where[k * 4 + 2] < -1.3;
+  for (let from = 0; from < h - 1; from += slab) {
+    await rest(); const to = Math.min(h - 1, from + slab), index: number[] = [], wide: number[] = [], part = (all: Float32Array, size: number) => new BufferAttribute(all.slice(from * w * size, (to + 1) * w * size), size);
+    for (let j = from; j < to; j++) for (let i = 0; i < w - 1; i++) {
+      const k = j * w + i, o = (j - from) * w + i;
+      if (!(wet(k) && wet(k + 1) && wet(k + w) && wet(k + w + 1))) index.push(o, o + 1, o + w, o + 1, o + w + 1, o + w);
+      // The wide net: squares of two by two. At both ends of a slab it keeps every point, so it fits the fine net of its neighbour without a gap.
+      if ((j - from) & 1 || i & 1) continue; const down = j + 2 <= to ? 2 * w : w;
+      if (wet(k) && wet(k + 1) && wet(k + 2) && wet(k + down) && wet(k + down + 1) && wet(k + down + 2)) continue; const a = o, b = o + down;
+      if (j === from) wide.push(b, a, a + 1, b, a + 1, a + 2); else wide.push(b, a, a + 2);
+      if (j + down / w === to) wide.push(b, a + 2, b + 1, b + 1, a + 2, b + 2); else wide.push(b, a + 2, b + 2);
+    }
+    const spot = part(place, 3), normal = part(slope, 3), about = part(where, 4);
+    const net = (corners: number[]) => { const g = new BufferGeometry(); g.setAttribute("position", spot); g.setAttribute("normal", normal); g.setAttribute("aLand", about); g.setIndex(corners); g.computeBoundingBox(); trash.push(g); const m = new Mesh(g, cloth); m.name = "ground"; m.frustumCulled = false; root.add(m); return m; };
+    const fine = net(index); slabs.push({ fine, wide: net(wide), box: fine.geometry.boundingBox! });
   }
   const cord = createCord(land, light, quality); trash.push(...cord.trash); root.add(cord.mesh);
-  return { root, triangles, dispose() { for (const t of trash) t.dispose(); root.clear(); } };
+  const view = new Frustum(), m = new Matrix4();
+  return {
+    root,
+    frame(camera) {
+      cord.ahead.frame(camera);
+      view.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const { x, z } = camera.position;
+      for (const { fine, wide, box } of slabs) { const seen = view.intersectsBox(box), far = Math.max(box.min.z - z, z - box.max.z, box.min.x - x, x - box.max.x) > FINE[quality]; fine.visible = seen && !far; wide.visible = seen && far; }
+    },
+    dispose() { for (const t of trash) t.dispose(); root.clear(); },
+  };
 }
 
-/** A twisted cord sewn along the edge of the water. It covers the line where satin and cloth meet. */
+/** A twisted cord sewn along the edge of the water. It covers the line where satin and cloth meet. Its lower side lies in the sand, so nobody draws it. */
 function createCord(land: Land, light: Light, quality: Quality) {
-  const p: number[] = [], n: number[] = [], c: number[] = [], index: number[] = [], step = quality === "low" ? 0.5 : 0.32, sides = 6, r = 0.15;
+  const p: number[] = [], n: number[] = [], c: number[] = [], index: number[] = [], step = quality === "low" ? 0.5 : quality === "middle" ? 0.42 : 0.32, sides = quality === "low" ? 3 : quality === "middle" ? 4 : 5, r = 0.15;
   for (const line of land.outlines) {
     const loop: { x: number; z: number; s: number }[] = []; let s = 0, rest = 0;
     line.forEach((a, i) => { const b = line[(i + 1) % line.length], long = Math.hypot(b.x - a.x, b.z - a.z); for (; rest < long; rest += step) loop.push({ x: mix(a.x, b.x, rest / long), z: mix(a.z, b.z, rest / long), s: s + rest }); rest -= long; s += long; });
     const base = p.length / 3, count = loop.length;
     for (let i = 0; i <= count; i++) {
       const a = loop[(i - 1 + count) % count], b = loop[i % count], q = loop[(i + 1) % count], tx = q.x - a.x, tz = q.z - a.z, l = Math.hypot(tx, tz) || 1, sx = tz / l, sz = -tx / l;
-      for (let j = 0; j <= sides; j++) { const t = (j / sides) * Math.PI * 2, out = Math.cos(t), up = Math.sin(t); p.push(b.x + sx * out * r, 0.08 + up * r, -(b.z + sz * out * r)); n.push(sx * out, up, -sz * out); c.push(i === count ? s : b.s, t, 0); }
+      for (let j = 0; j <= sides; j++) { const t = (j / sides) * 4.1 - 0.48, out = Math.cos(t), up = Math.sin(t); p.push(b.x + sx * out * r, 0.08 + up * r, -(b.z + sz * out * r)); n.push(sx * out, up, -sz * out); c.push(i === count ? s : b.s, t, 0); }
     }
     for (let i = 0; i < count; i++) for (let j = 0; j < sides; j++) { const o = base + i * (sides + 1) + j; index.push(o, o + 1, o + sides + 1, o + 1, o + sides + 2, o + sides + 1); }
   }
-  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(n), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(c), 3)); g.setIndex(index);
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(n), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(c), 3)); const ahead = sortAhead(g, index, p);
   const m = finish(new MeshLambertMaterial({ vertexColors: true, side: 2 }), { kind: "fabric", rim: 0.5, extra: { name: "cord", change(x) {
     x.uniforms.uCord = { value: new Color(...light.sand).lerp(new Color(1, 0.95, 0.82), 0.6) };
     // The vertex colour is not a colour here: it says how far along the cord a point lies, and where around it.
     x.fragmentShader = x.fragmentShader.replace("void main() {", "uniform vec3 uCord;\nvoid main() {").replace("#include <color_fragment>", "").replace("//@surface", `
       float twist = sin(vColor.x * 34. + vColor.y), soft = 1. - smoothstep(.5, 1.6, fwidth(vColor.x * 34.)); albedo = uCord * (.86 + .2 * twist * soft);`);
   } } });
-  return { mesh: new Mesh(g, m), trash: [g, m] };
+  const mesh = new Mesh(g, m); mesh.frustumCulled = false; return { mesh, ahead, trash: [g, m] };
 }

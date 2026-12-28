@@ -57,6 +57,10 @@ export const look = {
   uHero: { value: new Vector4(0, 0, -1, 0) },
   /** The same to the landing ring, 0 without one. */
   uGoal: { value: new Vector4(0, 0, -1, 0) },
+  /** What else must stay in sight around a boss: he, his last log, and the next vine. Each is a line of two entries, both from the camera: start and radius (0 = off), end and how much of the way before it stays. */
+  uShow: { value: Array.from({ length: 6 }, () => new Vector4()) },
+  /** Cloth of the land: colours of the patches, the hem of sand, and the satin of the water. */
+  uGreen: { value: Array.from({ length: 5 }, () => new Vector3(0.1, 0.2, 0.03)) }, uSand: { value: new Vector3() }, /** The hour dyes the leaves of trees and bushes. Vines keep their green, because they are the way. */ uLeaf: { value: new Color(1, 1, 1) }, uShallow: { value: new Vector3() }, uDeep: { value: new Vector3() },
   /** 1 / size of the drawing in pixels. */
   uPixel: { value: new Vector2(1 / 1280, 1 / 800) },
   /** One small tile of pile, shared by all: rg relief, b height of the fibres, a woven threads. */
@@ -69,7 +73,7 @@ export const SHADE = /* glsl */ `
 #define SHADE_ONCE
 uniform float uTime;
 uniform vec3 uKey, uKeyColor, uFillUp, uFillDown, uFront, uRimColor;
-uniform vec4 uQueen, uQueenColor, uGrade, uHero, uGoal;
+uniform vec4 uQueen, uQueenColor, uGrade, uHero, uGoal, uShow[6];
 uniform vec3 uHazeColor, uHazeKey, uHaze, uSkyHigh, uShadeTint, uLightTint;
 uniform vec2 uPixel;
 
@@ -111,11 +115,18 @@ float shadeGrain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056
 /** Things right before the lens fade away in a fine pattern, so that nothing ever fills the picture. */
 void shadeNear(vec3 p, float from, float to) { if (smoothstep(from, to, distance(p, cameraPosition)) < shadeGrain(gl_FragCoord.xy) * .98 + .01) discard; }
 float shadeHole(vec3 v, float far, vec4 to) {
-  float on = dot(v, to.xyz), off = sqrt(max(far * far - on * on, 0.)) * to.w / max(on, .1); return max(smoothstep(.62, 1.15, off), smoothstep(to.w - 1.1, to.w - .6, on));
+  float on = dot(v, to.xyz), off = sqrt(max(far * far - on * on, 0.)) * to.w / max(on, .1); return max(smoothstep(.72, 1.3, off), smoothstep(to.w - .95, to.w - .45, on));
+}
+/** The same around a line: off is how far the look passes by it, on how far away that is. */
+float shadeAlong(vec3 d, float far, vec4 from, vec4 to) {
+  if (from.w == 0.) return 1.;
+  vec3 e = to.xyz - from.xyz; float ee = dot(e, e), de = dot(d, e); vec3 p = from.xyz + e * clamp((de * dot(d, from.xyz) - dot(e, from.xyz)) / max(ee - de * de, .001), 0., 1.);
+  float on = dot(p, d), off = length(p - d * on); return max(smoothstep(from.w, from.w * 1.6, off), smoothstep(on - to.w - .5, on - to.w, far));
 }
 /** Leaves and toys fade before the lens. Whatever passes before the hero or the landing ring gets a round window, so neither is ever lost. */
 void shadeWindow(vec3 p) {
   vec3 v = p - cameraPosition; float far = length(v), keep = min(smoothstep(1.2, 3., far), min(shadeHole(v, far, uHero), shadeHole(v, far, uGoal)));
+  if (uShow[0].w > 0.) { vec3 d = v / far; keep = min(keep, min(shadeAlong(d, far, uShow[0], uShow[1]), min(shadeAlong(d, far, uShow[2], uShow[3]), shadeAlong(d, far, uShow[4], uShow[5])))); }
   if (keep < shadeGrain(gl_FragCoord.xy) * .98 + .01) discard;
 }
 #endif
@@ -177,12 +188,13 @@ export function finish(material: MeshLambertMaterial, options: Finish): MeshLamb
         vW = (modelMatrix * wp).xyz; ${flags ? "vFlag = aFlag;" : ""}
         ${each ? `int which = int(clamp(floor(aFlag.w * 8. + .5), 0., ${KINDS.length - 1}.)); vA = uAnswerA[which]; vB = uAnswerB[which];` : ""}`);
     s.fragmentShader = s.fragmentShader
-      .replace("void main() {", `#define SHADE_FRAGMENT\n${vary}uniform float uRim, uFibreScale; uniform sampler2D uFibre; ${each ? "" : "uniform vec4 uAnswerA[1], uAnswerB[1];"}\n${SHADE}\nvoid main() {${near === "hero" ? "\nshadeNear(vW, uHero.w - 1.3, uHero.w - .7);" : near ? "\nshadeWindow(vW);" : ""}`)
+      .replace("void main() {", `#define SHADE_FRAGMENT\n${vary}uniform float uRim, uFibreScale; uniform vec3 uLeaf; uniform sampler2D uFibre; ${each ? "" : "uniform vec4 uAnswerA[1], uAnswerB[1];"}\n${SHADE}\nvoid main() {${near === "hero" ? "\nshadeNear(vW, uHero.w - 1.3, uHero.w - .7);" : near ? "\nshadeWindow(vW);" : ""}`)
       .replace("#include <lights_lambert_fragment>", "").replace("#include <lights_fragment_begin>", "").replace("#include <lights_fragment_maps>", "").replace("#include <lights_fragment_end>", "").replace("#include <aomap_fragment>", "")
       .replace("vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;", `
         vec4 A = ${each ? "vA" : "uAnswerA[0]"}, B = ${each ? "vB" : "uAnswerB[0]"};
         vec3 wN = normalize((vec4(normal, 0.) * viewMatrix).xyz), view = normalize(cameraPosition - vW), albedo = diffuseColor.rgb;
         ${fibre > 0 ? `vec4 pile = texture2D(uFibre, vMapUv * uFibreScale); wN = normalize(wN + (vec4(pile.rg - .5, 0., 0.) * viewMatrix).xyz * .55); albedo *= .78 + pile.b * .44;` : ""}
+        ${near === true ? "albedo *= mix(vec3(1.), mix(uLeaf, vec3(1.), .3 + .3 * sin(vW.x * .31 + 2. * sin(vW.z * .23))), smoothstep(.02, .12, albedo.g - max(albedo.r, albedo.b)));" : ""}
         //@surface
         float face = max(dot(wN, view), 0.), graze = 1. - face, sun = dot(wN, uKey);
         float lit = max((sun + A.x) / (1. + A.x), 0.), lamp = smoothstep(-.35, .6, sun);

@@ -1,5 +1,5 @@
 /** The stops of the trip: 12 levels, and a boss after every third one. The map, the result, and the way to the next level read it here. */
-import { isOpen, type Goals, type Progress } from '../game/progress.ts'
+import { isOpen, nextLevel, type Goals, type Progress } from '../game/progress.ts'
 import type { BossId, Level, MonkeyId, PlaceId } from '../sim/types.ts'
 import type { PicName } from './pic.tsx'
 
@@ -22,16 +22,21 @@ export const STOPS: Stop[] = PLACES.flatMap((place, p) => [
 export const FRIEND_OF: Record<BossId, MonkeyId> = { beaver: 'tiny', loop: 'long', soccer: 'heavy', poop: 'bouncy' }
 export const MONKEYS: MonkeyId[] = ['yaya', 'tiny', 'long', 'heavy', 'bouncy']
 
-/** A stop can be played. A boss can be visited again after his level was finished once: before that, he is met at its end. */
+/** A stop can be played. A boss is met at the end of his level. After that he can be visited from the map. */
 export function isStopOpen(p: Progress, stop: Stop, levels: readonly Level[]): boolean {
   const level = levels[stop.level]
   if (!level) return false
-  return stop.boss ? level.boss === stop.boss && level.id in p.levels : isOpen(p, stop.level, levels as Level[])
+  return stop.boss ? level.boss === stop.boss && (level.id in p.levels || stop.boss in p.stages) : isOpen(p, stop.level, levels as Level[])
 }
 export const isStopDone = (p: Progress, stop: Stop, levels: readonly Level[]): boolean => isStopOpen(p, stop, levels) && levels[stop.level].id in p.levels
 export const goalsOf = (p: Progress, stop: Stop, levels: readonly Level[]): Goals | null => (stop.boss ? null : (p.levels[levels[stop.level]?.id ?? '']?.goals ?? null))
-/** Where the map opens for a level. */
-export const stopOf = (level: number): number => Math.max(0, STOPS.findIndex((x) => x.level === level && !x.boss))
+/** The place of a level on the map, or of its boss. */
+export const stopOf = (level: number, boss = false): number => Math.max(0, STOPS.findIndex((x) => x.level === level && !!x.boss === boss))
+/** Where the map opens: at a boss who was met and not beaten, or else at the next level. */
+export function firstStop(p: Progress, levels: readonly Level[]): number {
+  const met = STOPS.findIndex((x) => x.boss && x.boss in p.stages && isStopOpen(p, x, levels))
+  return met >= 0 ? met : stopOf(nextLevel(p, levels as Level[]))
+}
 
 /** Saves the friend of a beaten boss. The same progress comes back when the friend is already there. */
 export function withFriend(p: Progress, boss: BossId): Progress {

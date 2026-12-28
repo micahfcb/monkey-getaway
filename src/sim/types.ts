@@ -9,7 +9,7 @@ export type BossId = 'beaver' | 'loop' | 'soccer' | 'poop'
 export type HazardKind = 'truck' | 'jeep' | 'ball' | 'horse' | 'trex' | 'pig' | 'cow' | 'rock'
 export type BlockerKind = 'farmhouse' | 'barn' | 'bigTree' | 'cliff' | 'crates'
 
-/** A vine hangs from `anchor`. `seen` is computed once from blockers and the queen's path: it is the only truth about her sight. */
+/** A vine hangs from `anchor`. With `drift` that is the middle of its way: `anchorAt(vine, time)` tells where it hangs now. `seen` is computed once from blockers and the queen's path: it is the only truth about her sight. */
 export type Vine = {
   id: number
   anchor: Vec3
@@ -25,6 +25,7 @@ export type Vine = {
   base?: number
   /** Behind a small hole: only Tiny gets here. */
   small?: true
+  /** It swims to and fro with the current: amplitude * sin(2 pi * time / period + phase) along one axis. Over 2 m it is a ferry that carries him. */
   drift?: { axis: 'x' | 'z'; amplitude: number; period: number; phase: number }
 }
 
@@ -41,7 +42,26 @@ export type HazardSpec = {
   offset: number         // start time inside the cycle
   radius: number
   color?: number         // vehicles may have any color, except trucks (red and yellow) and jeeps (red)
+  /** It drives over `level.bridges[bridge]` instead of jumping. `deck`: the shares of its way, from `from` to `to`, where the bridge begins and ends. */
+  bridge?: number
+  deck?: [start: number, end: number]
+  /** It always comes from `from`, drives on out of the picture, and the next one rolls up. Missing: it turns around and comes back. */
+  oneWay?: true
+  /** Bananas on its roof. The first peel that hits it on its bridge makes it drop them into his arms. */
+  cargo?: number
+  /**
+   * It takes a nap at `from`, right in the way, and there it is as solid as a wall. The nap lasts so many seconds from the moment when somebody waits
+   * before it (Infinity: only a peel moves it). Then `sign`, a jump to `to`, a rest of `away` seconds, and it comes back, but not behind a player who
+   * is past it. After a peel it stays gone.
+   */
+  parks?: number
+  /** Not a vehicle: this boss rolls by, upright like a wheel. `radius` is his outside, `hole` his middle, and one can fly through it. */
+  guest?: BossId
+  hole?: number
 }
+
+/** A humpback bridge from bank to bank. Its top is at 4 * height * u * (1 - u), where u goes from 0 at `from` to 1 at `to`. Whoever falls on it bounces off. */
+export type Bridge = { from: Vec3; to: Vec3; height: number; width: number }
 
 export type Blocker = {
   kind: BlockerKind; pos: Vec3; size: Vec3; yaw: number
@@ -61,6 +81,7 @@ export type Level = {
   shore: { x: number; z: number }[]
   /** Land inside the water, for example the farm between two ways. Closed outlines like `shore`. */
   islands?: { x: number; z: number }[][]
+  bridges?: Bridge[]
   queenPath: Vec3[]      // she glides along it, level with the player's progress
   goal: Vec3             // where the friends wait
   boss?: BossId
@@ -78,6 +99,10 @@ export type HazardState = {
   phaseTime: number
   pos: Vec3
   vel: Vec3
+  /** A jeep that slipped off its bridge: it swims with the current, and dives under at the end. */
+  afloat?: boolean
+  /** A rolling guest: 1 when somebody has just flown through his middle, then it falls to 0 in 3 s. An `eat` event tells it the first time. */
+  dizzy?: number
 }
 
 export type PeelState = { id: number; pos: Vec3; vel: Vec3; target: number | null; landed: boolean }
@@ -101,6 +126,9 @@ export type BossState = {
   pos: Vec3
   yaw: number
   dizzy: number          // 0 to 1
+  /** Lu only: how far his middle is open, 1 to 0, and how far he has turned like a wheel, in radians. */
+  open?: number
+  spin?: number
   parts: { id: string; pos: Vec3; on: boolean }[]
 }
 
@@ -172,6 +200,8 @@ export type SceneApi = {
   /** Which page lies over the picture. Behind `title`, `map`, and `pick` the scene keeps drawing the loaded level with `render`, from a calm view of its own:
    *  title = the pond with the lighthouse, map = high over the way, in the light of `stop` (level 1 to 12), pick = the front of this monkey, right of the middle. `play` glides back behind the monkey. */
   screen?(name: 'title' | 'map' | 'pick' | 'play' | 'pause' | 'result', view?: { stop?: number; monkey?: MonkeyId }): void
+  /** True while a level opens, up to 3 seconds: the rules and the display wait, and any touch or key ends it. `restart` at time 0 and then `screen('play')` start it. */
+  opening?(): boolean
   setQuality(quality: Quality): void
   setReducedMotion(on: boolean): void
   stats(): { calls: number; triangles: number; textures: number; frameMs: number }

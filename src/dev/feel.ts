@@ -1,16 +1,24 @@
 /**
  * The swing alone, in gray: boxes, balls, and the real rules, loop and input. For tuning, never shown to players.
- * ?level=1 to 3, ?skill=0 to 1, ?monkey=yaya, ?boss=1 to 3 begins at his stage. window.__feel has the state and the timing of each hop.
+ * ?level=1 to 6, ?skill=0 to 1, ?monkey=yaya, ?boss=1 to 3 begins at his stage, ?vine=9 begins there, ?view=game takes the camera of the game, ?stay=1 does not start again after the end.
+ * window.__feel has the state and the timing of each hop.
  */
 import * as THREE from 'three'
 import { createInput } from '../game/input.ts'
 import { createLoop } from '../game/loop.ts'
-import { BOSS_PART, createGame, HAND, LEVELS } from '../sim/index.ts'
+import { createFollow } from '../scene/camera.ts'
+import { ALL_LEVELS, anchorAt, BOSS_PART, copyOf, createGame, HAND } from '../sim/index.ts'
+import { hangOn } from '../sim/monkey.ts'
+import { PART as LOOP_PART } from '../sim/bosses/loop.ts'
 import { wrap } from '../sim/math.ts'
+import type { Sim } from '../sim/state.ts'
 import type { GameState, MonkeyId, Vec3 } from '../sim/types.ts'
+import { createRiver } from './feel-river.ts'
 
 const query = new URLSearchParams(location.search)
-const level = LEVELS[Number(query.get('level') ?? 1) - 1], state = createGame(level, (query.get('monkey') ?? 'yaya') as MonkeyId, Number(query.get('skill') ?? 0), (Number(query.get('boss')) || undefined) as 1 | 2 | 3 | undefined)
+const level = ALL_LEVELS[Number(query.get('level') ?? 1) - 1], state = createGame(level, (query.get('monkey') ?? 'yaya') as MonkeyId, Number(query.get('skill') ?? 0), (Number(query.get('boss')) || undefined) as 1 | 2 | 3 | undefined)
+if (query.has('vine')) hangOn(state as Sim, Number(query.get('vine')))
+const follow = query.get('view') === 'game' ? createFollow(level) : null
 const canvas = document.querySelector('canvas')!, info = document.querySelector<HTMLElement>('#info')!
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200)
@@ -35,7 +43,7 @@ for (const i of level.islands ?? []) lay(i, 0.03, '#a9aca8')
 const lines = new THREE.GridHelper(400, 200, '#9a9a9a', '#9f9f9f')
 lines.position.y = 0.04
 scene.add(lines)
-for (const b of level.blockers) { const m = add(new THREE.BoxGeometry(b.size.x, b.size.y, b.size.z), '#b9b2a8'); to(b.pos, m.position); m.position.y += b.size.y / 2; m.rotation.y = -b.yaw }
+for (const b of level.blockers) { const m = add(new THREE.BoxGeometry(b.size.x, b.size.y, b.size.z), '#b9b2a8'); to(b.pos, m.position); m.position.y += b.size.y / 2; m.rotation.y = -b.yaw; if (b.hole) { const h = add(new THREE.CylinderGeometry(b.hole.radius, b.hole.radius, b.size.z + 0.04, 20).rotateX(Math.PI / 2), '#444'); to(b.pos, h.position); h.position.y += b.hole.y; h.rotation.y = -b.yaw } }
 
 const rod = new THREE.CylinderGeometry(0.07, 0.07, 1, 8).translate(0, -0.5, 0), up = new THREE.Vector3(0, -1, 0)
 const vines = level.vines.map((v) => {
@@ -48,6 +56,7 @@ const body = add(new THREE.CapsuleGeometry(0.24, 0.3, 6, 14), '#7b5a43'), head =
 const queen = add(new THREE.SphereGeometry(0.6, 16, 12), '#ff9ad0'), friends = add(new THREE.SphereGeometry(0.6, 16, 12), '#7b5a43')
 to(level.goal, friends.position); friends.position.y += 0.5
 const hazards = level.hazards.map((h) => add(h.kind === 'ball' ? new THREE.SphereGeometry(h.radius, 16, 12) : new THREE.BoxGeometry(h.radius * 1.5, h.radius * 1.4, h.radius * 1.7), '#c33'))
+const river = createRiver(level, add, hazards)
 /** The parts of a boss: white is what a peel can hit. */
 const PARTS: Record<string, [THREE.BufferGeometry, string]> = {
   belly: [new THREE.SphereGeometry(0.75, 16, 12), '#8a5a3a'], log: [new THREE.CylinderGeometry(0.3, 0.3, 5, 10).rotateX(Math.PI / 2), '#a5794a'], tree: [new THREE.CylinderGeometry(0.4, 0.5, 8, 10).translate(0, 4, 0), '#6b5a48'],
@@ -57,6 +66,7 @@ const parts: THREE.Mesh[] = []
 function drawBoss(s: GameState): void {
   const { boss } = s, { center } = level.arena ?? { center: null }
   if (!boss || !center) return
+  if (boss.id === 'loop') { river.boss(s, boss); return }
   boss.parts.forEach((p, i) => {
     const kind = p.id.replace(/\d+$/, ''), m = (parts[i] ??= add(...PARTS[kind]))
     m.visible = p.on || kind === 'belly'
@@ -78,7 +88,7 @@ const hand = new THREE.Vector3(), middle = new THREE.Vector3(), a = new THREE.Ve
 /** `monkey.pos` is the hand on a vine and the middle of the body in the air. This gives both, all the time. */
 function pose(s: GameState): void {
   to(s.monkey.pos, a)
-  if (holds(s)) { to(level.vines[s.monkey.vine!].anchor, b); hand.copy(a); middle.copy(a).sub(b).normalize().multiplyScalar(HAND).add(a) } else { middle.copy(a); hand.copy(a); hand.y += HAND }
+  if (holds(s)) { to(anchorAt(level.vines[s.monkey.vine!], s.time), b); hand.copy(a); middle.copy(a).sub(b).normalize().multiplyScalar(HAND).add(a) } else { middle.copy(a); hand.copy(a); hand.y += HAND }
 }
 const bunchOf = (i: number) => vines[i].bunch
 let turn = 0, first = true
@@ -94,7 +104,8 @@ function draw(before: GameState, now: GameState, t: number, dt: number): void {
   shadow.position.set(middle.x, 0.06, middle.z)
   level.vines.forEach((v, i) => {
     const { m, bunch } = vines[i], held = now.monkey.vine === i
-    to(v.anchor, m.position)
+    to(anchorAt(v, now.time), m.position)
+    if (v.drift) { bunch.position.x = m.position.x; bunch.position.z = m.position.z + 0.25 }
     if (held) { a.copy(hand).sub(m.position); m.scale.y = a.length() + 0.4; m.quaternion.setFromUnitVectors(up, a.normalize()) } else { m.scale.y = v.length + 0.4; m.quaternion.identity() }
     bunch.visible = v.banana && !now.taken[i]
     ;(m.material as THREE.MeshLambertMaterial).emissive.set(now.aim.targetVine === i ? '#777777' : now.hint === i ? '#444400' : '#000000')
@@ -106,6 +117,7 @@ function draw(before: GameState, now: GameState, t: number, dt: number): void {
     m.visible = h.phase !== 'slipped' || h.phaseTime < 1.2
     ;(m.material as THREE.MeshLambertMaterial).color.set(h.phase === 'sign' ? '#ff8a00' : '#cc3333')
   })
+  river.draw(now, (follow?.camera ?? camera).position)
   peels.forEach((m, i) => { m.visible = i < now.flying.length; if (m.visible) to(now.flying[i].pos, m.position) })
   mix(before.queen.pos, now.queen.pos, t, queen.position)
   drawBoss(now)
@@ -117,7 +129,7 @@ function draw(before: GameState, now: GameState, t: number, dt: number): void {
   dots.instanceMatrix.needsUpdate = true
 
   // Behind and slightly high. It follows the vine, not the swing, and turns a part of the aim.
-  if (holds(now)) { to(level.vines[now.monkey.vine!].anchor, a); a.lerp(middle, 0.35) } else a.copy(middle)
+  if (holds(now)) { to(anchorAt(level.vines[now.monkey.vine!], now.time), a); a.lerp(middle, 0.35) } else a.copy(middle)
   a.y = 2.9 + (middle.y - 2.9) * 0.25
   const k = first ? 1 : 1 - Math.exp(-5 * dt), aim = aiming || now.phase === 'swing' || now.phase === 'fly' ? wrap(now.aim.yaw - (now.aim.base ?? 0)) : 0
   first = false
@@ -126,12 +138,20 @@ function draw(before: GameState, now: GameState, t: number, dt: number): void {
   // A vine right in front of the lens would cover him, above all the one he just left.
   vines.forEach(({ m }, i) => { m.visible = now.monkey.vine === i || Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 6.5 || m.position.z > camera.position.z || level.vines[i].base !== undefined; if (now.down?.[i]) m.visible = bunchOf(i).visible = false })
   camera.lookAt(focus.x + Math.sin(turn) * 5, focus.y - 0.3, focus.z - Math.cos(turn) * 5)
-  renderer.render(scene, camera)
+  if (follow) {
+    const shown = copyOf(now)
+    follow.escort(dt, shown); follow.frame(dt, shown, false); to(shown.queen.pos, queen.position)
+  }
+  const lens = follow?.camera ?? camera
+  if (follow) vines.forEach(({ m }, i) => { m.visible = !now.down?.[i] && (now.monkey.vine === i || Math.hypot(m.position.x - lens.position.x, m.position.z - lens.position.z) > 5 || m.position.z > lens.position.z) })
+  renderer.render(scene, lens)
   info.textContent = `${now.phase}  bananas ${now.bananas}  peels ${now.peels}  ${now.queen.sees ? 'she sees you' : 'SHE DOES NOT SEE YOU'}\nhops ${now.stats.hops}  misses ${now.stats.misses}  bumps ${now.stats.bumps}  time ${now.time.toFixed(0)}${now.boss ? `\n${now.boss.mode} ${now.boss.modeTime.toFixed(1)}  stage ${now.boss.stage}` : ''}`
 }
 
 const input = createInput({ area: canvas, onPause: () => loop.run(!loop.running), pick(x, y) {
   let best: number | null = null, near = 60
+  // Lu is so big that a finger anywhere on him means him.
+  if (river.lu && state.boss?.parts[LOOP_PART.middle].on) return BOSS_PART + LOOP_PART.middle
   const all = state.boss ? parts.map((m, i): [THREE.Mesh, number] => [m, BOSS_PART + i]).filter(([, i]) => /belly|log/.test(state.boss!.parts[i - BOSS_PART].id)) : hazards.map((m, i): [THREE.Mesh, number] => [m, i])
   all.forEach(([m, i]) => { 
     if (!m.visible) return
@@ -153,10 +173,10 @@ const loop = createLoop({ state, read: input.read, draw, event(e, s) {
   if (e.type === 'takeoff') flew = s.time
   if (e.type === 'grab') { feel.hops.push({ aim: released - grabbed, swing: flew - released, fly: s.time - flew, all: s.time - grabbed }); grabbed = s.time }
   if (e.type === 'catch' || e.type === 'restart') grabbed = s.time + 1
-  if (e.type === 'won') location.reload()
+  if (e.type === 'won' && !query.has('stay')) location.reload()
 } })
 document.querySelector('#peel')!.addEventListener('pointerdown', input.throwPeel)
-const size = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() }
+const size = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight, false); follow?.resize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() }
 addEventListener('resize', size)
 size()
 input.live = true

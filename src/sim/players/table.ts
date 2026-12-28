@@ -1,15 +1,16 @@
-/** The balance table: node src/sim/players/table.ts [rounds] [skill] */
-import { LEVELS } from '../levels/index.ts'
+/** The balance table: node src/sim/players/table.ts [rounds] [skill] [players] [boss] [part of the level ids] */
+import { ALL_LEVELS } from '../levels/index.ts'
 import type { PlayerName } from './hands.ts'
 import { playRound } from './run.ts'
 
 const rounds = Number(process.argv[2] ?? 300), skill = Number(process.argv[3] ?? 0)
 const names = (process.argv[4]?.split(',') ?? ['none', 'masher', 'wild', 'releaser', 'beginner', 'weak', 'average', 'strong', 'openWay']) as PlayerName[]
+const levels = ALL_LEVELS.filter((l) => l.id.includes(process.argv[6] ?? ''))
 const middle = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? NaN
 const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length)
 
 if (process.argv[5] === 'boss') bossTable()
-else for (const level of LEVELS) {
+else for (const level of levels) {
   console.log(`\n${level.id}, ${rounds} rounds, skill ${skill}\n| player | finished | time s | misses per hop | bumps | catches | restarts | bananas | goal bananas | goal hidden | longest wait s |\n|---|---|---|---|---|---|---|---|---|---|---|`)
   for (const name of names) {
     const all = Array.from({ length: rounds }, (_, i) => playRound(level, name, i, skill)), won = all.filter((r) => r.won)
@@ -21,7 +22,7 @@ else for (const level of LEVELS) {
 
 /** The bosses alone, up to three attempts, each from the stage that was reached. */
 function bossTable(): void {
-  for (const level of LEVELS.filter((l) => l.boss)) {
+  for (const level of levels.filter((l) => l.boss)) {
     console.log(`\n${level.boss}, ${rounds} rounds, skill ${skill}\n| player | first attempt | within three | stage 1 s | stage 2 s | stage 3 s | catches | peels thrown |\n|---|---|---|---|---|---|---|---|`)
     for (const name of names) {
       const lasts: number[][] = [[], [], []]

@@ -29,26 +29,27 @@ const floor = new Mesh(new PlaneGeometry(200, 200).rotateX(-Math.PI / 2), plain(
 
 const things = new Map<string, () => Object3D>(), level = { seed: 1, vines: [], hazards: [], blockers: [], goal: { x: 90, y: 0, z: 90 }, shore: [] } as unknown as Level;
 const setup = (over: Partial<Level>, placements: Placement[] = []): Setup => ({ level: { ...level, ...over }, monkey: "yaya", placements, lighthouse: { x: 0, y: 0, z: 0, size: 1 }, planet: { size: 1 } });
-for (const kind of ["treeRound", "treeWide", "treeTall"] as const) things.set(kind, () => createLand(kit, scenery, standing, setup({}, [{ kind, x: 0, y: 0, z: 0, yaw: 0.4, size: 1, mix: 0.45 }])).root);
+/** Trees change their form by distance, so each picture asks again. */
+const land = (s: Setup): Object3D => { const l = createLand(kit, scenery, standing, s); l.root.userData.see = () => l.frame(camera); return l.root; };
+for (const kind of ["treeRound", "treeWide", "treeTall"] as const) things.set(kind, () => land(setup({}, [{ kind, x: 0, y: 0, z: 0, yaw: 0.4, size: 1, mix: 0.45 }])));
 for (const seen of [true, false]) things.set(seen ? "vineOpen" : "vineClosed", () => {
   const vine = { id: 0, anchor: { x: 0, y: 5.6, z: 0 }, length: GRIP, way: "main", seen, flag: false, banana: false, next: [] } as Vine, v = createVines(kit, toys, cord, setup({ vines: [vine] }));
   v.frame({ dt: 0.016, time: 0, camera, state: { monkey: { vine: null }, aim: { targetVine: null }, hint: null } as unknown as GameState, planet: { x: 0, y: 0, z: 0 } } as Frame); return v.root;
 });
-things.set("vineTree", () => createLand(kit, scenery, standing, setup({ vines: [{ id: 0, anchor: { x: 0, y: 7.5, z: 0 }, length: GRIP, next: [], flag: true } as unknown as Vine] })).root);
-for (const name of ["farmhouse", "barn", "cliff", "lighthouse", "planet", "fence", "hay", "crate", "stone", "bush", "tuft", "reed", "sprig", "pad"]) things.set(name, () => { const g = new Mesh(sew(scenery, [{ name, matrix: new Matrix4() }, ...(name === "sprig" ? [{ name: "bloom", matrix: new Matrix4() }] : [])]), standing); if (name === "planet") g.position.y = 0.6; return g; });
+things.set("vineTree", () => land(setup({ vines: [{ id: 0, anchor: { x: 0, y: 7.5, z: 0 }, length: GRIP, next: [], flag: true } as unknown as Vine] })));
+for (const name of ["farmhouse", "barn", "cliff", "gate", "lighthouse", "planet", "fence", "hay", "crate", "stone", "bush", "tuft", "reed", "sprig", "pad"]) things.set(name, () => { const g = new Mesh(sew(scenery, [{ name, matrix: new Matrix4() }, ...(name === "sprig" ? [{ name: "bloom", matrix: new Matrix4() }] : [])]), standing); if (name === "planet") g.position.y = 0.6; return g; });
 for (const name of ["truck", "jeep", "van", "tractor", "pig", "cow", "horse", "trex", "ball", "rock", "banana", "peel"]) things.set(name, () => { const box = createToybox(toys, moving, 24, 99), rig = box.make(name, new Color(name === "van" ? "#58b8d8" : name === "tractor" ? "#ffb03a" : "#ffffff")); if (/ball|rock|banana/.test(name)) rig.root.position.y = 0.5; box.flush(camera.position); box.mesh.computeBoundingBox(); return box.mesh; });
 
-const skins = [standing, moving, cord], colours = skins.map((s) => s.map);
 async function sheet(list: string[], size = 420, gray = false, columns = 6): Promise<string> {
   const shots = list.flatMap((name) => [true, false].map((close) => ({ name, close }))), out = document.createElement("canvas"); columns = Math.min(columns, shots.length); out.width = columns * size; out.height = Math.ceil(shots.length / columns) * size;
   const g = out.getContext("2d")!, box = new Box3(), mid = new Vector3(), wide = new Vector3(), holder = new Group(); space.add(holder);
   canvas.style.width = canvas.style.height = `${size}px`; picture.resize(size, size, 1); look.uPixel.value.set(1 / size, 1 / size); look.uHero.value.w = 0;
-  skins.forEach((s, i) => { s.map = gray ? null : colours[i]; s.needsUpdate = true; });
+  if (gray) g.filter = "grayscale(1)";
   for (const [i, { name, close }] of shots.entries()) {
-    const thing = things.get(name)!(); holder.add(thing); thing.rotation.y = /vine|house|barn|cliff/.test(name) ? 0.35 : 0.6; if (/vine/.test(name)) thing.rotation.y = 0; thing.updateMatrixWorld(true); box.setFromObject(thing); if (name.startsWith("vine") && name !== "vineTree") box.set(new Vector3(-0.6, 0.3, -0.4), new Vector3(0.6, 6, 0.4));
+    const thing = things.get(name)!(); holder.add(thing); thing.rotation.y = /vine|house|barn|cliff|gate/.test(name) ? 0.35 : 0.6; if (/vine/.test(name)) thing.rotation.y = 0; thing.updateMatrixWorld(true); box.setFromObject(thing); if (name.startsWith("vine") && name !== "vineTree") box.set(new Vector3(-0.6, 0.3, -0.4), new Vector3(0.6, 6, 0.4));
     box.getCenter(mid); box.getSize(wide); const r = Math.max(wide.y, Math.hypot(wide.x, wide.z) * 0.8, close ? 0.4 : 1.1) / 2;
     // Close: the thing fills the picture. Play distance: as far as the next vine, 10 m, or farther for big things.
-    const far = close ? Math.max(3.4, (r / Math.tan((9 * Math.PI) / 180)) * 1.12) : Math.max(10, r * 3.4); camera.fov = close ? 18 : 50; camera.aspect = 1; camera.updateProjectionMatrix(); camera.position.set(mid.x, Math.max(0.6, mid.y + far * 0.16), mid.z + far); camera.lookAt(mid); camera.updateMatrixWorld();
+    const far = close ? Math.max(3.4, (r / Math.tan((9 * Math.PI) / 180)) * 1.12) : Math.max(10, r * 3.4); camera.fov = close ? 18 : 50; camera.aspect = 1; camera.updateProjectionMatrix(); camera.position.set(mid.x, Math.max(0.6, mid.y + far * 0.16), mid.z + far); camera.lookAt(mid); camera.updateMatrixWorld(); thing.userData.see?.();
     bar.position.set(box.min.x - 0.25, 0, mid.z + 0.2); look.uKey.value.set(0.62, 0.62, close ? 0.5 : -0.48).normalize();
     picture.renderer.info.reset(); picture.draw(space, camera); g.drawImage(canvas, (i % columns) * size, Math.floor(i / columns) * size, size, size); holder.clear();
   }

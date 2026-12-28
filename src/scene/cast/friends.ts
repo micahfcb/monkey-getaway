@@ -11,7 +11,7 @@ import { Follower, newPose, rest } from "./pose.ts";
 
 const v = new Vector3();
 export class Friend {
-  readonly figure: Figure; private manner: Manner; private off: number; private goal = newPose(); private follow = new Follower(); private alive: Alive; private ground = new Vector3(); private odd = 0; private saved = 0;
+  readonly figure: Figure; private manner: Manner; private off: number; private goal = newPose(); private follow = new Follower(); private alive: Alive; private ground = new Vector3(); private odd = 0; private saved = 0; private here = 0;
   constructor(figure: Figure, manner: Manner, off: number) { this.figure = figure; this.manner = manner; this.off = off; this.alive = new Alive(off); }
 
   /** x, z: his place in the axes of the rules. */
@@ -21,9 +21,10 @@ export class Friend {
   frame({ dt, time, camera }: Frame, s: GameState, hero: Vector3): void {
     const f = this.figure, far = camera.position.distanceTo(this.ground); f.distance(far > 11); f.shade(far < 22);
     // Far friends move at half the rate, one after the other. Nobody sees it, and it saves half of the work.
-    this.saved += dt; this.odd ^= 1; if (far > 16 && this.odd === (this.off > 0.5 ? 1 : 0)) return; const step = this.saved; this.saved = 0;
-    const p = rest(this.goal), done = s.phase === "won" || (s.phase === "arrive" && s.phaseTime > 0.5), up = done ? act.dance(p, time, this.off * 3, this.manner.jump) : act.wave(p, time, this.off, this.manner.jump);
-    this.alive.face(p, step, time); this.follow.to(p, step, this.manner.pace); f.root.position.copy(this.ground); f.root.position.y += f.middle + up; v.copy(done ? camera.position : hero);
+    this.saved += dt; this.odd ^= 1; if (this.here > 0 && far > 16 && this.odd === (this.off > 0.5 ? 1 : 0)) return; const step = this.saved; this.saved = 0; this.here += Math.max(step, 0.001);
+    const p = rest(this.goal), done = s.phase === "won" || s.phase === "bossWon" || (s.phase === "arrive" && s.phaseTime > 0.5), up = done ? act.dance(p, time, this.off * 3, this.manner.jump) : act.wave(p, time, this.off, this.manner.jump);
+    this.alive.face(p, step, time); this.follow.to(p, step, this.manner.pace); f.root.position.copy(this.ground); f.root.position.y += f.middle + up - 1.6 * (1 - act.smooth(0, 0.4, this.here));      // his files came late: he jumps up from behind the bank
+    v.copy(done ? camera.position : hero);
     f.root.rotation.set(0, Math.atan2(v.x - this.ground.x, v.z - this.ground.z) + (this.off - 0.5) * 0.3, 0); v.y = Math.max(v.y, 1); this.alive.look(v); this.alive.frame(f, step); f.apply(this.follow.now);
   }
 }

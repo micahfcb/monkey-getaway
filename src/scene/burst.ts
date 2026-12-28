@@ -1,17 +1,20 @@
-/** Small soft things that fly: cotton, petals, drops, felt leaves, sparks. One pool, one draw call. The graphics chip moves them, the processor writes each once. */
+/** Small soft things that fly: cotton, petals, drops, felt leaves, sparks, and the stars and banana bits of a hit. One pool, one draw call. The graphics chip moves them, the processor writes each once. */
 import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from "three";
 import type { Vec3 } from "../sim/types.ts";
 import type { Kit } from "./kit.ts";
 import { SHADE, look } from "./shade.ts";
 
-export type BurstKind = Parameters<Kit["burst"]>[0];
-/** shape: 0 tuft, 1 petal or leaf, 2 drop, 3 spark. Speed out and up, fall, drag, life, size, then colours. */
+export type BurstKind = Parameters<Kit["burst"]>[0] | "star" | "banana" | "dizzy";
+/** shape: 0 tuft, 1 petal or leaf, 2 drop, 3 spark, 4 felt star, 5 piece of banana. Speed out and up, fall, drag, life, size, then colours. */
 const LOOKS: Record<BurstKind, { shape: number; out: number; up: number; fall: number; drag: number; life: number; size: number; colors: number[][] }> = {
   cotton: { shape: 0, out: 2.2, up: 1.8, fall: 1.2, drag: 3.2, life: 1.1, size: 0.34, colors: [[0.95, 0.96, 1], [0.86, 0.92, 1]] },
   petal: { shape: 1, out: 1.6, up: 1.5, fall: 1.1, drag: 1.6, life: 2.2, size: 0.2, colors: [[1, 0.36, 0.55], [1, 0.72, 0.2], [1, 0.55, 0.68]] },
   drop: { shape: 2, out: 2.1, up: 4.8, fall: 12, drag: 0.4, life: 0.95, size: 0.17, colors: [[0.35, 0.7, 0.95], [0.75, 0.92, 1]] },
   leaf: { shape: 1, out: 1.4, up: 1.2, fall: 1.5, drag: 1.8, life: 1.9, size: 0.2, colors: [[0.24, 0.5, 0.12], [0.36, 0.6, 0.18]] },
   spark: { shape: 3, out: 2.6, up: 2.2, fall: 2, drag: 2.4, life: 0.7, size: 0.16, colors: [[1, 0.86, 0.4], [1, 0.95, 0.75]] },
+  star: { shape: 4, out: 4.6, up: 5, fall: 5.5, drag: 1.7, life: 1.25, size: 0.85, colors: [[1, 0.72, 0.08], [1, 0.9, 0.5], [0.95, 0.22, 0.2], [0.25, 0.6, 0.95]] },
+  dizzy: { shape: 4, out: 0.1, up: 0.3, fall: 0.2, drag: 2, life: 0.6, size: 0.5, colors: [[1, 0.78, 0.15], [1, 0.92, 0.6]] },
+  banana: { shape: 5, out: 3.6, up: 5.6, fall: 8, drag: 0.9, life: 1.25, size: 0.62, colors: [[1, 0.78, 0.12], [1, 0.88, 0.36]] },
 };
 const MOST = 160;
 export type Burst = { root: Mesh; at: (kind: BurstKind, pos: Vec3, amount: number) => void; dispose(): void };
@@ -34,6 +37,9 @@ export function createBurst(share: number): Burst {
         if (vTint.w < .5) { float rag = .66 + .2 * abs(sin(a * 2.5 + vTint.r * 9.)); k = 1. - smoothstep(rag - .16, rag, d); lit = .62 + .34 * vP.y + .2 * (1. - d); }
         else if (vTint.w < 1.5) { vec2 q = vP; q.x *= 1.5 + .5 * q.y; k = 1. - smoothstep(.82, .92, length(q)); lit = .8 + .3 * vTurn - .25 * (1. - smoothstep(.02, .07, abs(vP.x))); }
         else if (vTint.w < 2.5) { k = 1. - smoothstep(.62, .74, d); lit = .7 + .3 * vP.y + 1.1 * (1. - smoothstep(.1, .2, length(vP - vec2(-.22, .28)))); }
+        else if (vTint.w > 4.5) { vec2 q = vP + vec2(0., .42); float r = length(q), arc = atan(q.x, q.y), thick = .24 * (1. - smoothstep(.75, 1.15, abs(arc))); k = 1. - smoothstep(thick, thick + .05, abs(r - .72)); lit = .78 + .5 * smoothstep(-.1, .2, r - .72); c *= 1. - .65 * smoothstep(.95, 1.02, abs(arc)); }
+        else if (vTint.w > 3.5) { float b = abs(mod(a, 1.2566) - .6283), edge = min(.84, .2488 / (.2704 * cos(b) + .5479 * sin(b))); k = 1. - smoothstep(edge - .05, edge, d); // cut from felt, with a light seam inside its edge
+          lit = .9 + .24 * vP.y - .3 * smoothstep(edge - .16, edge - .06, d); lit += .45 * (1. - smoothstep(.02, .05, abs(d - edge * .68))) * step(0., sin(a * 25.)); }
         else { float star = .34 + .26 * pow(abs(cos(a * 2.)), 5.); k = 1. - smoothstep(star, star + .12, d); lit = 1.9; }
         if (k < .01) discard; vec3 light = uKeyColor * .42 + uFillUp * .45;
         gl_FragColor = shadeBlend(vec4(c * light * lit * k, k), vW);
@@ -47,7 +53,7 @@ export function createBurst(share: number): Burst {
     at(kind, pos, amount) {
       const l = LOOKS[kind];
       for (let i = 0; i < Math.max(1, Math.round(amount * share)); i++) {
-        const a = Math.random() * 6.283, o = l.out * (0.35 + Math.random() * 0.8), n = next; next = (next + 1) % MOST; const c = l.colors[Math.floor(Math.random() * l.colors.length)];
+        const a = Math.random() * 6.283, o = l.out * (0.35 + Math.random() * 0.8), n = next; next = (next + 1) % MOST; const c = l.colors[(i + (next >> 3)) % l.colors.length];
         from.setXYZW(n, pos.x + Math.cos(a) * 0.12, pos.y, -pos.z + Math.sin(a) * 0.12, look.uTime.value); speed.setXYZW(n, Math.cos(a) * o, l.up * (0.5 + Math.random() * 0.7), Math.sin(a) * o, l.fall);
         form.setXYZW(n, l.life * (0.7 + Math.random() * 0.5), l.size * (0.65 + Math.random() * 0.7) * 0.6, l.drag, Math.random()); tint.setXYZW(n, c[0], c[1], c[2], l.shape);
       }

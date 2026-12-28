@@ -15,7 +15,7 @@ from geo import Geo, TAU, ball, bevel, boolean, box, fillet, join, lathe, melt, 
 def dyes():
     cloth("thread", "satin", "#fff1d6", deep="#d9b98a", light="#ffffff", vary=.2, scale=2)
     cloth("lime", "satin", "#c6ea86", deep="#7fb050", vary=.2, scale=2); cloth("gold", "felt", "#ffd23a", deep="#dc9614", light="#ffee94")
-    cloth("crown", "plush", "#46a344", deep="#1d6038", light="#8ccc55", scale=3); cloth("crown2", "plush", "#3a9455", deep="#17543f", light="#74bf62", scale=3); cloth("patch", "fabric", "#8fc94f", deep="#4a8a3a", scale=2)
+    cloth("crown", "plush", "#3f9a4a", deep="#1c6040", light="#72b858", scale=3); cloth("crown2", "plush", "#3a9455", deep="#1c5c42", light="#6db860", scale=3); cloth("patch", "fabric", "#8fc94f", deep="#4a8a3a", scale=2)
     cloth("bark", "fabric", "#9a5f38", deep="#5a3128", light="#c98d56", scale=3); cloth("barkpatch", "canvas", "#c58a55", deep="#80502f", scale=2)
     cloth("needle", "felt", "#358a58", deep="#124c3c", light="#6fc071", scale=2); cloth("needlerim", "felt", "#79c163", deep="#3a8a4a", scale=2)
     cloth("cream", "fabric", "#fff3dc", deep="#ecd2b4", light="#ffffff", scale=3, vary=.6); cloth("white", "felt", "#fffaf0", deep="#e2d6d2", light="#ffffff", vary=.5, scale=2)
@@ -27,7 +27,7 @@ def dyes():
     cloth("lampglass", "satin", "#fff0a8", deep="#ffc84a", light="#ffffff", glow=.9, shade=.2)
     cloth("sea", "satin", "#1f78d8", deep="#124aa0", light="#5fb2f0", scale=.7); cloth("land", "felt", "#4fb14a", deep="#23783e", light="#a5d46a", scale=.5); cloth("cloud", "plush", "#ffffff", deep="#c9d6ea", vary=.3)
     cloth("straw", "fabric", "#e8bf55", deep="#a87a2c", light="#ffe59a", vary=1.4); cloth("twine", "satin", "#e2563c", deep="#a03028")
-    cloth("blade", "felt", "#63b244", deep="#2c7a3c", light="#b2dd62", thin=.4); cloth("petal", "felt", "#fff6ee", deep="#d8b8c4", light="#ffffff", thin=.3, vary=.5); cloth("cattail", "plush", "#8a5434", deep="#5a3226", light="#b27a4a"); cloth("pad", "felt", "#4faa58", deep="#24704a", light="#8fd070", thin=.2)
+    cloth("blade", "felt", "#63b244", deep="#2c7a3c", light="#b2dd62", thin=.4); cloth("petal", "felt", "#fff6ee", deep="#d8b8c4", light="#ffffff", thin=.3, vary=.5); cloth("cattail", "plush", "#8a5434", deep="#5a3226", light="#b27a4a"); cloth("pad", "felt", "#3a8f5a", deep="#1f6148", light="#5fae68", thin=.1)
     cloth("plank", "fabric", "#e3b878", deep="#a06c40", light="#f8dca4", scale=1.5); cloth("flag", "canvas", "#ff8a24", deep="#c9521a", light="#ffba66", thin=.35)
 
 
@@ -38,37 +38,19 @@ def far(b, name, form, mat, tris, dens=.45, cage=.2, mirror=False):
 
 # ------------------------------------------------------------------ trees
 
-def puff_form(n=8, sub=6):
-    g = geo.ico(1, sub).warp(lambda v: v * [1, .90, 1]); g = sink(g, sew.round_seams(n, 22.5), .085, .05, puff=.05, reach=.42, pucker=.5, tight=7); return lump(g, .05, 1.9, 3)
-
-
 def puff(b):
-    """A stuffed ball of eight pieces, radius 1. One piece in the picture is used all around."""
-    g = puff_form(); seams = sew.round_seams(8, 22.5); b.sewn(g, "crown", seams, thread="lime", style="ladder", step=.125, r=.016, wide=.045)
-    c = lathe([(0, .08), (.10, .07), (.13, .0), (.10, -.05)], 30).move(y=.80); b.hi(c, "patch")
-    b.lo(gore(8, 6, 1.0), "crown", cage=.14, copies=around(8, "y"), like=geo.ico(1, 5).warp(lambda v: v * [1, .9, 1]), dens=.95)
-    b.stand("puff.far"); b.hi(g, "crown"); b.lo(gore(8, 4, 1.02, 1), "crown", cage=.18, copies=around(8, "y"), like=geo.ico(1, 4).warp(lambda v: v * [1, .9, 1]), dens=.55)
-
-
-def gore(n, rows, r, cols=2):
-    """One piece of a stuffed ball, between two seams."""
-    v, f = [], []
-    for i in range(rows + 1):
-        t = math.pi * i / rows
-        for j in range(cols + 1):
-            a = (j / cols - .5) * TAU / n + math.radians(22.5); q = r * (1.02 if 0 < j < cols else .955 if cols > 1 else 1.0); v.append((q * math.sin(t) * math.sin(a), q * .9 * math.cos(t), q * math.sin(t) * math.cos(a)))
-    for i in range(rows):
-        for j in range(cols):
-            a = i * (cols + 1) + j; q = (a, a + cols + 1, a + cols + 2, a + 1); q = q if 0 < i < rows - 1 else (a, a + cols + 1, a + cols + 2) if i == 0 else (a, a + cols + 1, a + 1); f.append(q)
-    return Geo(v, f)
+    """A stuffed ball of eight pieces, radius 1."""
+    ground = geo.ico(1, 6).warp(lambda v: v * [1, .90, 1]); seams = sew.round_seams(8, 22.5)
+    g = lump(sink(ground, seams, .06, .05, puff=.04, reach=.42, pucker=.5, tight=7), .05, 1.9, 3); b.sewn(g, "crown", seams, thread="lime", style="ladder", step=.125, r=.016, wide=.045)
+    c = lathe([(0, .08), (.10, .07), (.13, .0), (.10, -.05)], 30).move(y=.82); b.hi(c, "patch"); b.lo(sew.net(ground, 4), "crown", cage=.14, like=ground, dens=.46)
 
 
 def crown(b):
     """A wide cloud of a tree top, 4.4 across and 2.6 high. Its middle is at 0."""
-    g = blob([(0, .25, 0, 1.35, 1.12, 1.30), (1.15, -.18, .25, .98, .84, .95), (-1.15, -.18, .25, .98, .84, .95), (.72, .10, -.75, .92, .82, .86), (-.72, .10, -.75, .92, .82, .86), (0, -.22, 1.02, 1.0, .74, .82), (1.62, -.42, -.30, .58, .50, .56), (-1.62, -.42, -.30, .58, .50, .56), (0, 1.02, -.12, .82, .60, .78)], .055, 10)
+    g = blob([(0, .25, 0, 1.35, 1.12, 1.30), (1.15, -.18, .25, .98, .84, .95), (-1.15, -.18, .25, .98, .84, .95), (.72, .10, -.75, .92, .82, .86), (-.72, .10, -.75, .92, .82, .86), (0, -.22, 1.02, 1.0, .74, .82), (1.62, -.42, -.30, .58, .50, .56), (-1.62, -.42, -.30, .58, .50, .56), (0, 1.02, -.12, .82, .60, .78)], .055, 10); ground = g
     seams = [plane_seam((0, 0, 0), (1, 0, 0)), plane_seam((.86, 0, 0), (1, .42, -.10)), plane_seam((-.86, 0, 0), (-1, .42, -.10)), plane_seam((0, 0, .30), (0, .35, 1))]
-    g = sink(g, seams, .11, .075, puff=.05, reach=.4, pucker=.45, tight=4.5); g = lump(g, .05, 1.4, 5); b.sewn(g, "crown2", seams, thread="lime", style="ladder", step=.17, r=.022, wide=.065)
-    b.compact(g, "crown2", 560, mirror=True, cage=.16, dens=.62); far(b, "crown", g, "crown2", 230, .42, mirror=True)
+    g = sink(g, seams, .08, .075, puff=.05, reach=.4, pucker=.45, tight=4.5); g = lump(g, .05, 1.4, 5); b.sewn(g, "crown2", seams, thread="lime", style="ladder", step=.17, r=.022, wide=.065)
+    b.lo(sew.net(ground, 6), "crown2", cage=.2, like=ground, dens=.42)
 
 
 def bark_form(path, radii, n, steps, roots=0, ribs=11):
@@ -164,7 +146,7 @@ def roof(b, line, deep, thick, mats):
 
 
 def ridge(b, y, deep, r, mat):
-    f = limb([(0, y, -deep / 2), (0, y + .02, 0), (0, y, deep / 2)], [r, r * 1.05, r], 20, 50); s = [plane_seam((0, 0, z), (0, 0, 1)) for z in np.linspace(-deep / 2 + .5, deep / 2 - .5, 7)]; f = sink(f, s, .04, .04, pucker=.5, tight=9); b.hi(f, mat); b.lo(join(sweep([(0, y, -deep / 2), (0, y, deep / 2)], r, 8), ), mat, cage=.06, like=f, hard=60, dens=.8)
+    f = limb([(0, y, -deep / 2), (0, y + .02, 0), (0, y, deep / 2)], [r, r * 1.05, r], 20, 50); s = [plane_seam((0, 0, z), (0, 0, 1)) for z in np.linspace(-deep / 2 + .5, deep / 2 - .5, 7)]; f = sink(f, s, .04, .04, pucker=.5, tight=9); b.hi(f, mat); b.lo(join(sweep([(0, y, -deep / 2), (0, y, deep / 2)], r, 8), ), mat, cage=.16, like=f, hard=60, dens=.8)
 
 
 def window(w, h):
@@ -207,20 +189,21 @@ def barn(b):
     """4.8 wide, 6 high, 7 deep, with a bent roof."""
     W, D = 2.05, 6.1; gable = [(-W, 0), (W, 0), (W, 3.05), (1.42, 4.55), (0, 5.42), (-1.42, 4.55), (-W, 3.05)]; g, _ = wall(gable, D, []); boards = [plane_seam((x, 0, 0), (1, 0, 0)) for x in np.linspace(-1.75, 1.75, 8)] + [plane_seam((0, 0, z), (0, 0, 1)) for z in np.linspace(-2.6, 2.6, 11)]
     n = normals(g); front = np.abs(n[:, 2]) > .7; g = sink(g, boards, .045, .032, puff=.03, reach=.2, pucker=.35, tight=6, where=lambda v, i: (front if i < 8 else ~front) * 1.0); b.hi(g, "barnred")
-    low = prism([(0, 0), (W, 0), (W, 3.05), (1.42, 4.55), (0, 5.42)], D); low = Geo(low.v, [q for q in low.f if not all(abs(low.v[i][0]) < 1e-6 for i in q) and not all(low.v[i][1] < .01 for i in q)]); b.half_too(low, "barnred", cage=.10, hard=40, dens=.72)
+    low = prism([(0, 0), (W, 0), (W, 3.05), (1.42, 4.55), (0, 5.42)], D); low = Geo(low.v, [q for q in low.f if not all(abs(low.v[i][0]) < 1e-6 for i in q) and not all(low.v[i][1] < .01 for i in q)]); b.half_too(low, "barnred", cage=.17, hard=40, dens=.72)
     line = [(0, 5.62), (1.55, 4.70), (2.38, 2.92)]; roof(b, line, 6.95, .12, ("roofsand", "roofsand2", "roofsand")); ridge(b, 5.78, 6.98, .15, "white")
     for z in (D / 2 + .42, -D / 2 - .42): t = sweep(fillet([(0, 5.56, z), (1.52, 4.64, z), (2.36, 2.84, z)], .15, 4), .11, 16); b.twin(t, "white"); b.half_too(sweep([(0, 5.56, z), (1.52, 4.64, z), (2.36, 2.84, z)], .115, 6), "white", cage=.13, like=t, dens=.7)
-    for z in (D / 2 + .05, -D / 2 - .05): b.hi(limb([(-W, 3.0, z), (W, 3.0, z)], [.09, .09], 14, 20), "white")
+    # Beams and bars lie half inside the cloth. If they stood on it, the bake would paint a black gap under them.
+    for z in (D / 2 - .01, .01 - D / 2): b.hi(limb([(-W, 3.0, z), (W, 3.0, z)], [.09, .09], 14, 20), "white")
     # The big door: a white frame with a cross, the same at both ends.
     z = D / 2 + .03; w, h = 1.12, 2.35
     pieces = [bevel(box(2 * w, h, .12), .04, 2).move(y=h / 2 + .05)]; bars = [((-w, .12), (w, .12)), ((-w, h), (w, h)), ((-w, .12), (-w, h)), ((w, .12), (w, h)), ((0, .12), (0, h)), ((-w, .12), (0, h)), ((0, .12), (-w, h)), ((0, .12), (w, h)), ((w, .12), (0, h))]
     for turn in (0, 180):
         put = lambda q: q.move(z=z).rot("y", turn); b.hi(put(pieces[0]), "barnred")
-        for (x0, y0), (x1, y1) in bars: b.hi(put(limb([(x0, y0, .09), (x1, y1, .09)], [.075, .075], 12, 12)), "white")
+        for (x0, y0), (x1, y1) in bars: b.hi(put(limb([(x0, y0, .062), (x1, y1, .062)], [.085, .085], 14, 12)), "white")
         loft = [(-.5, 3.45), (.5, 3.45), (.5, 4.2), (0, 4.62), (-.5, 4.2)]; b.hi(put(bevel(prism(loft, .1), .03, 2)), "door"); b.hi(put(piping([(x * 1.05, y, .06) for x, y in loft], .075, 12, True)), "white")
         hay = [limb([(math.sin(k * 2.4) * .34, 3.60 + (k % 5) * .06, .02), (math.sin(k * 2.4) * .44, 3.52 + (k % 4) * .05, .20 + (k % 3) * .04), (math.sin(k * 2.4) * .5, 3.30 + (k % 5) * .05, .24)], [.035, .035, .02], 8, 8) for k in range(26)]; b.hi(put(join(*hay)), "straw")
     d = box(2 * w + .16, h + .12, .16).move(y=h / 2 + .05, z=z + .02); d = Geo(d.v, [q for q in d.f if not all(d.v[i][2] < z for i in q)]); b.lo(d, "white", cage=.09, copies=around(2), hard=30, dens=1.0)
-    d = prism([(-.58, 3.36), (.58, 3.36), (.58, 4.24), (0, 4.72), (-.58, 4.24)], .16).move(z=z + .02); b.lo(Geo(d.v, d.f[1:]), "white", cage=.16, copies=around(2), hard=30, dens=1.0)
+    d = prism([(-.58, 3.36), (.58, 3.36), (.58, 4.24), (0, 4.72), (-.58, 4.24)], .16).move(z=z + .02); b.lo(Geo(d.v, d.f[1:]), "white", cage=.24, copies=around(2), hard=30, dens=1.0)
     windows(b, .72, .82, [(W + .02, 1.7, q, 90) for q in (-1.9, 0, 1.9)] + [(-W - .02, 1.7, q, -90) for q in (-1.9, 0, 1.9)], .8)
 
 
@@ -325,6 +308,36 @@ def crate(b):
     l = bevel(box(1.26, 1.24, 1.26).move(y=.58), .09, 1); b.lo(l, "plank", cage=.06, hard=50, dens=.6, like=g)
 
 
+def gate(b):
+    """Crates in a stack with a round hole, for the way of the smallest monkey: 2.4 wide, 5.6 high, 0.7 deep, the middle of the hole at 3.9.
+    Small paws climb up to the hole, and a banana is sewn beside it. The ring around the hole is the brightest thing, so it reads from far away."""
+    H, R, D = 3.9, .85, .30; ring = lambda r, n, z=0: [(math.cos(k / n * TAU + math.pi / n) * r, H + math.sin(k / n * TAU + math.pi / n) * r, z) for k in range(n)]
+    g = join(*[melt([box(w - .06, h - .06, 2 * D).move(x=x, y=y)], .028, 8) for x, y, w, h in ((-.6, .70, 1.2, 1.4), (.6, .70, 1.2, 1.4), (-.6, 2.1, 1.2, 1.4), (.6, 2.1, 1.2, 1.4))]); b.hi(lump(g, .015, 4, 1), "plank"); b.hi(box(2.2, 2.9, .3).move(y=1.5), "barkpatch")
+    top = boolean(box(2.36, 2.74, 2 * D).move(y=4.2), sweep([(0, H, -1), (0, H, 1)], R + .02, 48)); b.hi(bevel(top, .03, 2), "plank")
+    bars = [((x0, y0), (x1, y1)) for x, y, w, h in ((-.6, .70, 1.2, 1.4), (.6, .70, 1.2, 1.4), (-.6, 2.1, 1.2, 1.4), (.6, 2.1, 1.2, 1.4), (0, 4.2, 2.4, 2.8)) for x0, y0, x1, y1 in ((x - w / 2 + .09, y - h / 2 + .09, x + w / 2 - .09, y - h / 2 + .09), (x - w / 2 + .09, y + h / 2 - .09, x + w / 2 - .09, y + h / 2 - .09), (x - w / 2 + .09, y - h / 2 + .09, x - w / 2 + .09, y + h / 2 - .09), (x + w / 2 - .09, y - h / 2 + .09, x + w / 2 - .09, y + h / 2 - .09))]
+    paw = [(0, 0, .125, .105), (-.12, .15, .045, .055), (0, .19, .048, .06), (.12, .15, .045, .055)]
+    for turn in (0, 180):
+        put = lambda q: q.rot("y", turn)
+        for (x0, y0), (x1, y1) in bars: b.hi(put(limb([(x0, y0, D), (x1, y1, D)], [.08, .08], 14, 10)), "barkpatch")
+        b.hi(put(piping(ring(R + .10, 64, D + .02), .12, 18, True)), "gold"); b.hi(put(stitches([(np.array(ring(R + .10, 65, D + .14)), np.tile([0, 0, 1.], (65, 1)))], .17, .6, .02, "ladder", .06)), "thread")
+        for x, y, a in ((-.62, .56, 14), (.56, .92, -14), (-.60, 1.96, 14), (.52, 2.28, -10)):
+            for px, py, rx, ry in paw: b.hi(put(ball(1, 24, 14).scale(rx * 1.25, ry * 1.25, .035).move(x=px * 1.25, y=py * 1.25).rot("z", a).move(x=x, y=y, z=D + .02)), "cream")
+        fruit = limb([(-.52, 5.37, D + .01), (-.30, 5.24, D + .03), (0, 5.19, D + .03), (.30, 5.24, D + .03), (.50, 5.36, D + .01)], [.045, .11, .125, .10, .03], 16, 24); b.hi(put(fruit), "gold")
+    # The light form: a front with the hole, copied to the back, the way through, and the outer sides.
+    n = 16; hole = ring(R, n, D + .05); edge = []
+    for x, y, _ in hole: d = np.array([x, y - H]); k = min(1.2 / max(1e-6, abs(d[0])), (1.7 if d[1] > 0 else 1.1) / max(1e-6, abs(d[1]))); edge.append((d[0] * k, H + d[1] * k, D + .05))
+    v = hole + edge + [(-1.2, 5.6, D + .05), (1.2, 5.6, D + .05), (-1.2, 2.8, D + .05), (1.2, 2.8, D + .05), (-1.2, 0, D + .05), (1.2, 0, D + .05)]; f = []
+    corner = {(1, 1): 2 * n + 1, (-1, 1): 2 * n, (-1, -1): 2 * n + 2, (1, -1): 2 * n + 3}
+    for k in range(n):
+        j = (k + 1) % n; f.append((k, n + k, n + j, j)); a, c = edge[k], edge[j]
+        if abs(a[0] - c[0]) > 1e-4 and abs(a[1] - c[1]) > 1e-4: f.append((n + k, corner[(1 if a[0] + c[0] > 0 else -1, 1 if a[1] + c[1] > 2 * H else -1)], n + j))
+    low = [i for i in range(n) if edge[i][1] < 2.8 + 1e-6]; low.sort(key=lambda i: v[n + i][0]); f.append((2 * n + 4, 2 * n + 5, 2 * n + 3, *[n + i for i in low[::-1]], 2 * n + 2)); front = Geo(v, f)
+    b.lo(front, "plank", cage=.14, copies=around(2), dens=.85, hard=30)
+    through = Geo(ring(R, n, D + .05) + ring(R, n, -D - .05), [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]); b.hi(sweep([(0, H, -D), (0, H, D)], R + .02, 48, caps=False).flip(), "barkpatch"); b.lo(through, "barkpatch", cage=.05, dens=.4)
+    for s in (0, 180): side = Geo([(1.2, 0, D + .05), (1.2, 0, -D - .05), (1.2, 5.6, -D - .05), (1.2, 5.6, D + .05)], [(0, 1, 2, 3)]).rot("y", s); b.lo(side, "plank", cage=.14, dens=.3)
+    b.lo(Geo([(-1.2, 5.6, D + .05), (1.2, 5.6, D + .05), (1.2, 5.6, -D - .05), (-1.2, 5.6, -D - .05)], [(0, 1, 2, 3)]), "plank", cage=.14, dens=.3)
+
+
 def stone(b):
     g = blob([(0, .16, 0, .34, .24, .27), (.16, .13, .06, .20, .17, .20), (-.14, .20, -.04, .19, .17, .18)], .013, 7); g = Geo(np.maximum(g.v, [-9, -.06, -9]), g.f); s = [plane_seam((.06, 0, 0), (1, .2, .35))]; g = sink(g, s, .028, .022, puff=.02, reach=.15, pucker=.6, tight=13); b.sewn(g, "stone", s, style="cross", step=.07, r=.008, wide=.022); b.compact(g, "stone", 80, cage=.05, dens=1.0)
 
@@ -377,7 +390,7 @@ def pad(b):
 
 
 MODELS = {"puff": puff, "crown": crown, "trunk": trunk, "stem": stem, "arm": arm, "skirt": skirt, "bush": bush, "farmhouse": farmhouse, "barn": barn, "lighthouse": lighthouse, "planet": planet,
-          "flag": flag, "fence": fence, "hay": hay, "crate": crate, "stone": stone, "cliff": cliff, "tuft": tuft, "reed": reed, "sprig": sprig, "bloom": bloom, "pad": pad}
+          "flag": flag, "fence": fence, "hay": hay, "crate": crate, "gate": gate, "stone": stone, "cliff": cliff, "tuft": tuft, "reed": reed, "sprig": sprig, "bloom": bloom, "pad": pad}
 
 if __name__ == "__main__":
     run("world/scenery", MODELS, dyes, 1024, quality=(80, 80), half=False, ao=.22)

@@ -4,7 +4,7 @@
  * In the console: hero(), at(vine, moment), run(seconds), jpeg(), numbers().
  */
 import { createScene, bench } from "../scene/index.ts";
-import { LEVELS, copyInto, copyOf, createGame, step } from "../sim/index.ts";
+import { ALL_LEVELS as LEVELS, copyInto, copyOf, createGame, step } from "../sim/index.ts";
 import type { Command, GameEvent, GameState, Quality } from "../sim/types.ts";
 
 const ask = new URLSearchParams(location.search), w = Number(ask.get("w") ?? 1280), h = Number(ask.get("h") ?? 800), tier = (ask.get("tier") ?? "high") as Quality;
@@ -28,6 +28,8 @@ const api = {
   scene, bench, state: () => now, tick, hop, draw,
   /** Puts him on a vine, and lets the camera arrive. */
   at(vine: number, wait = 1.2) { now = createGame(level); now.monkey.vine = vine; const v = level.vines.find((x) => x.id === vine)!; now.monkey.pos = { x: v.anchor.x, y: v.anchor.y - v.length, z: v.anchor.z }; now.queen.sees = v.seen; before = copyOf(now); scene.event({ type: "restart", vine }, now); api.run(wait); },
+  /** Right at the boss of this level. `until`: runs until this is true, at most `most` seconds. */
+  boss(stage: 1 | 2 | 3 = 1, until?: (s: GameState) => boolean, most = 60) { now = createGame(level, "yaya", 0, stage); before = copyOf(now); scene.event({ type: "restart", vine: now.monkey.vine ?? 0 }, now); for (let i = 0; i < most * 60 && !until?.(now); i++) tick([], false); before = copyOf(now); for (let i = 0; i < 90; i++) draw(); return now.boss?.mode; },
   run(seconds: number) { for (let i = 0; i < seconds * 60; i++) tick(); },
   /** The picture as a file on the test server is not needed: the address goes back to the caller. */
   jpeg: (quality = 0.93) => { draw(0); return canvas.toDataURL("image/jpeg", quality); },

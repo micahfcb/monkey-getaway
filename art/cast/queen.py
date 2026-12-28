@@ -35,7 +35,7 @@ class Queen(Monkey):
         s.crown(); s.collar(); s.cape(); s.swing()
 
     def crown(s):
-        q, t = s.q, s.toy; H, S = q["head"], q["skull"]; r = .118; base = A(0, H[1] + S[1] * .80, H[2] + .012); n, T = 25, .016
+        q, t = s.q, s.toy; H, S = q["head"], q["skull"]; r = .118; base = A(0, H[1] + S[1] * .80, H[2] + .012); n, T = 20, .016
         v, f = [], []; a = np.arange(n) / n * math.tau; peak = lambda x: .5 + .5 * np.cos(x * 5); top = .050 + .088 * peak(a) ** 1.5
         for rad, y in ((r, np.zeros(n)), (r * 1.04, top * .5), (r * 1.12 , top), (r * 1.12 - T, top), (r - T, top * .4), (r - T, np.zeros(n))): v += [(rad * math.sin(b), y0, rad * math.cos(b)) for b, y0 in zip(a, y)]
         for k in range(5): f += [(k * n + i, k * n + (i + 1) % n, k * n + n + (i + 1) % n, k * n + n + i) for i in range(n)]
@@ -43,11 +43,11 @@ class Queen(Monkey):
         def gold(p): u = p - base; b = np.arctan2(u[:, 0], u[:, 2]); k = np.broadcast_to(rgb("#eab93a"), p.shape); k = mix(k, rgb("#f08a1e"), .30 * (1 - smoothstep(.0, .05, u[:, 1]))); d = np.hypot((((b * 5 / math.tau + .5) % 1) - .5) * math.tau / 5 * r, u[:, 1] - .036); k = mix(k, rgb("#ee5f9a"), 1 - smoothstep(.0135, .0155, d)); return mix(k, rgb("#fff1b8"), .8 * np.exp(-((u[:, 1] - .010) / .0035) ** 2) * (np.sin(b * 60) > -.2))
         def dents(p): u = p - base; b = np.arctan2(u[:, 0], u[:, 2]); d = np.hypot((((b * 5 / math.tau + .5) % 1) - .5) * math.tau / 5 * r, u[:, 1] - .036); return .004 * np.exp(-(d / .012) ** 4) - .003 * np.exp(-((u[:, 1] - .010) / .004) ** 2)
         t.add("crown", None, Felt(gold, dents), one("head"), geo=Geo(pts, f, [(i, (i + 1) % n) for i in range(n)] + [(k * n, k * n + n) for k in range(5)]), dens=.9, flags=(.05, 0, 0, SATIN))
-        balls = [ball(.0205, 7, 4).move(r * 1.10 * math.sin(k * math.tau / 5), .146, r * 1.10 * math.cos(k * math.tau / 5)) for k in range(5)]; g = join(*balls); t.add("pearls", None, Felt(lambda p: np.broadcast_to(rgb("#f56aa3"), p.shape)), one("head"), geo=Geo(g.v + base, g.f, g.seams), dens=.6, flags=(0, 0, 0, FELT))
+        balls = [ball(.0205, 6, 3).move(r * 1.10 * math.sin(k * math.tau / 5), .146, r * 1.10 * math.cos(k * math.tau / 5)) for k in range(5)]; g = join(*balls); t.add("pearls", None, Felt(lambda p: np.broadcast_to(rgb("#f56aa3"), p.shape)), one("head"), geo=Geo(g.v + base, g.f, g.seams), dens=.6, flags=(0, 0, 0, FELT))
         s.lock([(0, base[1] + .020, base[2] + .02), (.004, base[1] + .085, base[2] - .004), (0, base[1] + .125, base[2] + .022), (-.004, base[1] + .122, base[2] + .062)], .034, .016)
 
     def collar(s):
-        q, t = s.q, s.toy; y = q["shoulder"][1] + .052; n = 28; a = np.arange(n) / n * math.tau; v, f = [], []; wavy = np.cos(a * 9)
+        q, t = s.q, s.toy; y = q["shoulder"][1] + .052; n = 24; a = np.arange(n) / n * math.tau; v, f = [], []; wavy = np.cos(a * 8)
         for r, h, w in ((.085, .012, 0), (.135, .012, .3), (.182, -.012, 1), (.180, -.026, 1), (.120, -.012, .3), (.085, -.010, 0)): v += [((r + .006 * w * c) * math.sin(b) * 1.05, y + h + .012 * w * c, (r + .006 * w * c) * math.cos(b) * .94 - .004) for b, c in zip(a, wavy)]
         for k in range(5): f += [(k * n + i, k * n + n + i, k * n + n + (i + 1) % n, k * n + (i + 1) % n) for i in range(n)]
         g = Geo(v, f, [(k * n, k * n + n) for k in range(5)] + [(2 * n + i, 2 * n + (i + 1) % n) for i in range(n)])
@@ -81,17 +81,17 @@ class Queen(Monkey):
     def swing(s):
         q, t = s.q, s.toy; y = q["bum"][0][1] - q["bum"][1][1] + .008; t.bone("swing", (0, y, 0)); t.bone("guest", (-.40, y + .268, .05), "swing")
         # The seat: a big soft flower, wide enough for two.
-        n = 10; petals = [petal(.40, .125, .030, 5, droop=.030, cup=.10).move(0, 0, .13).rot("y", i * 360 / n) for i in range(n)]; g = join(*petals); g = Geo((g.v + A(0, -.012, 0)) * [1.24, 1, .94] + A(0, y - .012, 0), g.f)
+        n = 10; petals = [petal(.40, .125, .030, 4, droop=.030, cup=.10).move(0, 0, .13).rot("y", i * 360 / n) for i in range(n)]; g = join(*petals); g = Geo((g.v + A(0, -.012, 0)) * [1.24, 1, .94] + A(0, y - .012, 0), g.f)
         def pink(p): r = np.hypot(p[:, 0] / 1.24, p[:, 2] / .94); a = np.arctan2(p[:, 0] / 1.24, p[:, 2] / .94); k = mix(np.broadcast_to(rgb("#e586ae"), p.shape), rgb("#eec9d6"), smoothstep(.30, .52, r)); return mix(k, rgb("#ee5f9a"), .45 * (1 - smoothstep(.16, .30, r)) + .30 * np.abs(np.cos(a * n / 2)) ** 14 * (1 - smoothstep(.3, .5, r)))
         t.add("petals", None, Felt(pink, lambda p: -.003 * np.abs(np.cos(np.arctan2(p[:, 0] / 1.24, p[:, 2] / .94) * n / 2)) ** 20), one("swing"), geo=g, dens=.62, flags=(.05, 0, 0, FELT))
-        pr = [(0, -.050), (.12, -.046), (.205, -.018), (.215, .006), (.17, .020), (.08, .012), (0, .008)]; c = lathe(pr, 20); c = Geo(c.v * [1.24, 1, .94] + A(0, y - .006, 0), c.f, c.seams)
+        pr = [(0, -.050), (.12, -.046), (.205, -.018), (.215, .006), (.17, .020), (.08, .012), (0, .008)]; c = lathe(pr, 14); c = Geo(c.v * [1.24, 1, .94] + A(0, y - .006, 0), c.f, c.seams)
         t.add("cushion", None, Felt(lambda p: mix(np.broadcast_to(rgb("#e6ab2a"), p.shape), rgb("#f29a1c"), .5 * (noise(p, 42, 3) > .15)), lambda p: .0045 * noise(p, 42, 3)), one("swing"), geo=c, dens=.6, flags=(0, 0, 0, FELT))
         # Two green stems up to the blossom that floats.
         top = y + 1.36
-        def stem(k): line = spline([(k * .50, y - .045, 0), (k * .515, y + .10, 0), (k * .50, y + .60, .0), (k * .40, y + 1.05, .0), (k * .13, top - .06, 0), (0, top, 0)], 10); return sweep(line, .0165, 5, up=(0, 0, 1))
+        def stem(k): line = spline([(k * .50, y - .045, 0), (k * .515, y + .10, 0), (k * .50, y + .60, .0), (k * .40, y + 1.05, .0), (k * .13, top - .06, 0), (0, top, 0)], 8); return sweep(line, .0170, 4, up=(0, 0, 1))
         for k, tag in ((1, "L"), (-1, "R")): t.add("stem" + tag, None, Felt(lambda p: mix(np.broadcast_to(rgb("#2f5f30"), p.shape), rgb("#477a3c"), .6 * (np.sin(p[:, 1] * 62 + p[:, 0] * 60 + p[:, 2] * 60) > 0))), one("swing"), geo=stem(k), dens=.35, own=False, flags=(.1, 0, 0, FELT))
-        leaves = join(*[petal(.13, .036, .010, 4, rise=.02).rot("x", -35).rot("y", r).move(k * x, y + h, 0) for k, x, h, r in ((1, .515, .22, 120), (-1, .505, .50, -70), (1, .455, .86, 60), (-1, .48, .74, -150))]); t.add("leaves", None, Felt(lambda p: np.broadcast_to(rgb("#3f7436"), p.shape)), one("swing"), geo=leaves, dens=.4, own=False, flags=(.1, 0, 0, FELT))
-        m = 8; canopy = join(*[petal(.44, .185, .024, 5, rise=.02, droop=.24, cup=-.12).move(0, 0, .02).rot("y", i * 360 / m + 10) for i in range(m)]); canopy = Geo(canopy.v + A(0, top + .045, 0), canopy.f)
+        leaves = join(*[petal(.13, .036, .010, 3, rise=.02).rot("x", -35).rot("y", r).move(k * x, y + h, 0) for k, x, h, r in ((1, .515, .22, 120), (-1, .505, .50, -70), (1, .455, .86, 60), (-1, .48, .74, -150))]); t.add("leaves", None, Felt(lambda p: np.broadcast_to(rgb("#3f7436"), p.shape)), one("swing"), geo=leaves, dens=.4, own=False, flags=(.1, 0, 0, FELT))
+        m = 8; canopy = join(*[petal(.44, .185, .024, 4, rise=.02, droop=.24, cup=-.12).move(0, 0, .02).rot("y", i * 360 / m + 10) for i in range(m)]); canopy = Geo(canopy.v + A(0, top + .045, 0), canopy.f)
         def rose(p): r = np.hypot(p[:, 0], p[:, 2]); a = np.arctan2(p[:, 0], p[:, 2]) - math.radians(10); k = mix(np.broadcast_to(rgb("#e6b43c"), p.shape), rgb("#de6a9c"), smoothstep(.10, .20, r)); k = mix(k, rgb("#eb9dbd"), smoothstep(.26, .44, r)); return mix(k, rgb("#e2558f"), .5 * np.abs(np.cos(a * m / 2)) ** 16 * (1 - smoothstep(.28, .42, r)))
         t.add("canopy", None, Felt(rose, lambda p: -.003 * np.abs(np.cos((np.arctan2(p[:, 0], p[:, 2]) - math.radians(10)) * m / 2)) ** 22), one("swing"), geo=canopy, dens=.55, flags=(.10, 0, 0, FELT))
-        knob = ball(.062, 10, 5, .8).move(0, top + .075, 0); t.add("knob", None, Felt(lambda p: mix(np.broadcast_to(rgb("#e6ab2a"), p.shape), rgb("#f29a1c"), .5 * (noise(p, 50, 5) > .1)), lambda p: .004 * noise(p, 50, 5)), one("swing"), geo=knob, dens=.6, flags=(0, 0, 0, FELT))
+        knob = ball(.062, 8, 4, .8).move(0, top + .075, 0); t.add("knob", None, Felt(lambda p: mix(np.broadcast_to(rgb("#e6ab2a"), p.shape), rgb("#f29a1c"), .5 * (noise(p, 50, 5) > .1)), lambda p: .004 * noise(p, 50, 5)), one("swing"), geo=knob, dens=.6, flags=(0, 0, 0, FELT))

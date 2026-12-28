@@ -241,3 +241,30 @@ def leaf(long, wide, thick=.014, bend=.25, fold=.18, n=10, m=5, tip=.0, shape=No
     for i in (0, n):
         for j in range(m): q = (idx(i, j), k + idx(i, j), k + idx(i, j + 1), idx(i, j + 1)); f.append(q if i == 0 else q[::-1])
     return Geo(top + bottom, f)
+
+
+# ------------------------------------------------------------------ an even net over a stuffed form
+
+GOLD = (1 + math.sqrt(5)) / 2
+CORNERS = np.array([(-1, GOLD, 0), (1, GOLD, 0), (-1, -GOLD, 0), (1, -GOLD, 0), (0, -1, GOLD), (0, 1, GOLD), (0, -1, -GOLD), (0, 1, -GOLD), (GOLD, 0, -1), (GOLD, 0, 1), (-GOLD, 0, -1), (-GOLD, 0, 1)])
+SIDES = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+PIECES = [(0, 1, 2, 3, 4), (10, 11, 12, 13, 14), (5, 15, 6, 16, 7), (17, 8, 18, 9, 19)]
+
+
+def net(ground, n):
+    """20 n x n even triangles, pressed onto a round form around 0 from outside. Its picture has four pieces, and each lies inside whole sides of the
+    icosahedron. So lighten.mjs can lay a coarser net into the same picture without crossing a seam."""
+    lay(ground, [ground.v[0]]); tree = ground.ground[0]; known, v, f, owner = {}, [], [], {}
+    def at(side, i, j):
+        a, b, c = CORNERS[list(side)]; p = (a * (n - i - j) + b * i + c * j) / n; p /= np.linalg.norm(p); k = tuple(np.round(p, 4) + 0.0)
+        if k not in known: hit = tree.ray_cast(Vector(p * 20), Vector(-p))[0]; known[k] = len(v); v.append(np.array(hit))
+        return known[k]
+    for m, side in enumerate(SIDES):
+        piece = next(i for i, q in enumerate(PIECES) if m in q)
+        for i in range(n):
+            for j in range(n - i):
+                ts = [(at(side, i, j), at(side, i + 1, j), at(side, i, j + 1))] + ([(at(side, i + 1, j), at(side, i + 1, j + 1), at(side, i, j + 1))] if i + j < n - 1 else [])
+                for t in ts:
+                    f.append(t)
+                    for a, b in zip(t, t[1:] + t[:1]): owner.setdefault((min(a, b), max(a, b)), set()).add(piece)
+    return Geo(np.array(v), f, [e for e, k in owner.items() if len(k) > 1])

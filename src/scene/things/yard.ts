@@ -9,15 +9,17 @@ import type { Rig, Toybox } from "./rig.ts";
 
 const PAINT = ["#58b8d8", "#ffb03a", "#8fcf5a", "#f08ab0", "#9a86e0", "#f2efe6"].map((c) => new Color(c)), VEHICLES = ["van", "tractor", "jeep"];
 const HERD: Partial<Record<BlockerKind, string[]>> = { farmhouse: ["pig", "cow"], barn: ["horse", "pig"] };
+/** At the rivers red jeeps are a danger, so none is parked there. And the mill has a small yard. */
+const AT_RIVER = { vehicles: ["van", "tractor"], herd: { farmhouse: ["cow"], barn: ["pig"] } as typeof HERD };
 type Toy = { rig: Rig; kind: string; animal: boolean; size: number; y: number; phase: number; /** Seconds since it began to greet. */ hello: number };
 
 export function createYard(kit: Kit, box: Toybox, setup: Setup) {
-  const { level } = setup, rnd = random(level.seed * 7 + 3), all: Toy[] = [];
+  const { level } = setup, vehicles = level.place === "river" ? AT_RIVER.vehicles : VEHICLES, herd = level.place === "river" ? AT_RIVER.herd : HERD, rnd = random(level.seed * 7 + 3), all: Toy[] = [];
   const put = (kind: string, x: number, z: number, yaw: number, size: number, animal: boolean, dye?: Color) => { const rig = box.make(kind, dye), y = kit.height(x, z) - 0.02; rig.root.position.set(x, y, -z); rig.root.rotation.y = turn(yaw); rig.root.scale.setScalar(size); all.push({ rig, kind, animal, size, y, phase: rnd() * 9, hello: 9 }); };
-  let car = 0; for (const p of setup.placements) if (p.kind === "vehicle") { put(VEHICLES[car % 3], p.x, p.z, p.yaw, p.size, false, VEHICLES[car % 3] === "jeep" ? undefined : PAINT[Math.floor(p.mix * 5.99)]); car++; }
+  let car = 0; for (const p of setup.placements) if (p.kind === "vehicle") { const kind = vehicles[car % vehicles.length]; put(kind, p.x, p.z, p.yaw, p.size, false, kind === "jeep" ? undefined : PAINT[Math.floor(p.mix * 5.99)]); car++; }
   // Animals stand on the land beside their house, where he can see them, and not below a vine.
   const taken: { x: number; z: number }[] = [];
-  for (const b of level.blockers) for (const kind of HERD[b.kind] ?? []) {
+  for (const b of level.blockers) for (const kind of herd[b.kind] ?? []) {
     let best: { x: number; z: number; cost: number } | null = null; const inside = (x: number, z: number) => level.blockers.some((o) => Math.abs(x - o.pos.x) < o.size.x / 2 + 0.9 && Math.abs(z - o.pos.z) < o.size.z / 2 + 0.9);
     for (let i = 0; i < 90; i++) {
       const a = rnd() * 6.283, r = Math.max(b.size.x, b.size.z) / 2 + 0.8 + rnd() * 2.6, x = b.pos.x + Math.sin(a) * r, z = b.pos.z + Math.cos(a) * r; if (kit.height(x, z) < 0.12 || inside(x, z) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < 1.9)) continue;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createInput } from '../src/game/input.ts'
 import { createLoop, MOST_STEPS } from '../src/game/loop.ts'
-import { afterWin, fresh, isOpen, nextLevel, repaired } from '../src/game/progress.ts'
+import { afterStage, afterWin, fresh, isOpen, nextLevel, repaired } from '../src/game/progress.ts'
 import { createGame, LEVELS, STEP } from '../src/sim/index.ts'
 import type { Command, GameEvent } from '../src/sim/types.ts'
 
@@ -78,6 +78,11 @@ test('the loop: fixed steps, blending, no jump on a slow device, and a hit stop 
   loop.frame(1); assert.ok(Math.abs(state.time - at - MOST_STEPS * STEP) < 1e-9)
   loop.frame(0); assert.equal(seen.length, 3)
 
+  // While a level opens, pictures go on, the rules rest, and no command is taken away.
+  let opens = true, reads = 0; const early = createGame(LEVELS[0]), held = createLoop({ state: early, read: () => { reads++; return [] }, event() {}, draw() {}, hold: () => opens }, still)
+  held.frame(0.1); held.frame(0.1); assert.equal(early.time, 0); assert.equal(reads, 0)
+  opens = false; held.frame(STEP); assert.ok(early.time > 0); assert.equal(reads, 1)
+
   // A grab, with and without the stop: the rules see the same steps, only later.
   const runs = [false, true].map((reduced) => {
     const s = createGame({ ...LEVELS[0], hazards: [] }), events: GameEvent['type'][] = []
@@ -102,4 +107,12 @@ test('a win opens the next level, keeps the best, and a broken save loses only t
   const mended = repaired({ ...again, skill: 'x', monkeys: ['tiny', 'dragon'], monkey: 'dragon', settings: { music: false }, last: 99 })
   assert.equal(mended.skill, 0); assert.deepEqual(mended.monkeys, ['yaya', 'tiny']); assert.equal(mended.monkey, 'yaya'); assert.equal(mended.settings.music, false); assert.equal(mended.settings.sound, true); assert.equal(mended.last, LEVELS.length - 1); assert.ok(isOpen(mended, 1))
   assert.deepEqual(repaired(null), fresh())
+})
+
+test('the stage of a boss is kept until he is beaten', () => {
+  const s = createGame(LEVELS[2], 'yaya', 0, 2)
+  const p = afterStage(fresh(), s)
+  assert.deepEqual(p.stages, { beaver: 2 }); assert.equal(afterStage(p, createGame(LEVELS[2], 'yaya', 0, 1)), p); assert.equal(afterStage(p, createGame(LEVELS[0])), p)
+  assert.deepEqual(repaired({ ...p, stages: { beaver: 2, dragon: 1, loop: 7 } }).stages, { beaver: 2 })
+  assert.deepEqual(afterWin(p, s).stages, {})
 })
