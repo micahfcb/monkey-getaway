@@ -31,6 +31,7 @@ export type Notes = Omit<Level, 'vines' | 'hazards' | 'shore' | 'bridges'> & {
 
 export function build({ spots, hazards, banks, ...rest }: Notes): Level {
   // Under each one that parks: crates on an island of their own.
+  const land = rest.islands ?? []
   for (const { parks, over: [a, b] } of hazards) if (parks !== undefined) {
     const { x, z } = parkingOf(spots[a].at, spots[b].at), yaw = Math.atan2(spots[b].at[0] - spots[a].at[0], spots[b].at[1] - spots[a].at[1])
     rest.blockers = [...rest.blockers, block('crates', x, z, [3, CRATE, 1.9], yaw)]
@@ -44,7 +45,7 @@ export function build({ spots, hazards, banks, ...rest }: Notes): Level {
       ...(s.drift && { drift: { axis: s.drift[0], amplitude: s.drift[1], period: s.drift[2], phase: s.drift[3] * 2 * Math.PI } }),
     }
   })
-  const shore = shoreOf(banks), bridges: Bridge[] = [], all = hazards.map((h, id) => crossing(h, id, vines, shore, rest.islands ?? [], bridges))
+  const shore = shoreOf(banks), bridges: Bridge[] = [], all = hazards.map((h, id) => crossing(h, id, vines, shore, land, bridges))
   return { ...rest, vines, hazards: all, shore, ...(bridges.length && { bridges }) }
 }
 

@@ -110,7 +110,7 @@ export function moveHazards(s: Sim, dt: number, events: GameEvent[]): void {
     if (h.dizzy) h.dizzy = Math.max(0, h.dizzy - dt / GUEST.dizzy)
     if (spec.parks !== undefined && h.phase === 'away') {
       // The nap begins when somebody waits before it, so everybody has the same choice. And nobody parks behind his back, where he swings back for the next hop.
-      if (s.own.turned[h.id] ? s.own.woken.has(h.id) || s.monkey.pos.z > spec.from.z : flat(s.monkey.pos, spec.from) > PEELS.close) h.phaseTime = 0
+      if (s.own.turned[h.id] ? s.own.woken.has(h.id) || (s.monkey.vine === null ? s.monkey.pos : s.level.vines[s.monkey.vine].anchor).z > spec.from.z : flat(s.monkey.pos, spec.from) > PEELS.close) h.phaseTime = 0
     }
     if (h.phaseTime >= lasts(s, h)) {
       h.phaseTime -= lasts(s, h)

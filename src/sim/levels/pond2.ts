@@ -32,8 +32,8 @@ export const pond2 = build({
     // Inside the hidden stretch: here a miss costs the way back to the flag tree.
     { kind: 'truck', over: [7, 8], offset: 1, away: 2.2, tilt: 0.3 },
     // Drivers who take a nap in the way. Wait until they wake up, or throw a peel and go now.
-    { kind: 'truck', over: [9, 10], offset: 0, parks: 5, away: 4.5 },
-    { kind: 'truck', over: [17, 18], offset: 0, parks: 5, away: 4.5 },
+    { kind: 'truck', over: [9, 10], offset: 0, parks: 5, away: 4.5, tilt: 0.4 },
+    { kind: 'truck', over: [17, 18], offset: 0, parks: 5, away: 4.5, tilt: 0.5 },
     // Before the bananas behind the barns. This one never moves without a peel.
     { kind: 'truck', over: [11, 20], offset: 0, parks: Infinity },
     // Behind the barns the ball gives a shorter sign than on the open way.
