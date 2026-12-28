@@ -55,6 +55,8 @@ export type Own = {
   guestSide: number[]; reelFrom: number[]; gifts: Map<number, Checkpoint>; restarts: number
   /** Hazards that a bump woke from their nap. They do not come back. */
   woken: Set<number>
+  /** Per hazard: how often it has hit him in this round. */
+  bumped: number[]
 }
 export type Sim = GameState & { own: Own }
 
@@ -78,7 +80,7 @@ export function newState(level: Level, id: MonkeyId, skill: number): Sim {
       finger: { down: false, pull: 0, yaw: 0 }, settled: 0, trail: [], commit: null, early: null, lastPull: -9, meant: true, wasBack: false, wasFront: false,
       hop: { back: 0, off: 0, speed: 0, yaw: 0 }, from: 0, misses: level.vines.map(() => 0), diagonal: false, sinceProgress: 0, farthest: new Set([0]), eaten: new Set(),
       checkpoint: { vine: 0, bananas: 0, peels: 0, taken: [...taken], eaten: new Set() },
-      hiddenRun: 0, fallFrom: vec(), fallSpeed: vec(), queenFrom: vec(), fell: false, sank: false, peelId: 0, boss: null, shaky: null, grow: [], won: false, turned: level.hazards.map(() => false), guestSide: [], reelFrom: [], gifts: new Map(), restarts: 0, woken: new Set(),
+      hiddenRun: 0, fallFrom: vec(), fallSpeed: vec(), queenFrom: vec(), fell: false, sank: false, peelId: 0, boss: null, shaky: null, grow: [], won: false, turned: level.hazards.map(() => false), guestSide: [], reelFrom: [], gifts: new Map(), restarts: 0, woken: new Set(), bumped: level.hazards.map(() => 0),
     },
   }
 }

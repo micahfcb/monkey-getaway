@@ -14,7 +14,7 @@ export const SWING = {
   /** Angle at full pull, and the share of it at which he lets go on the other side. */
   pullAngle: 56 * DEG, offShare: 0.62,
   /** He pushes off: the flight starts this much steeper than the swing. From behind, height is easier to see than distance, so a near hop rises 0.8 over the takeoff. */
-  lift: 24 * DEG,
+  lift: 32 * DEG,
   /** Below this pull he only sways. Every pull that lets him go can reach a near vine, so a weak pull is never a trap. */
   leastPull: 0.42,
   /** How fast the body follows the finger (1/s). Full pull is there after about 0.35 s. */
@@ -39,7 +39,7 @@ export const SWING = {
 
 export const FLIGHT = {
   /** With the lift of the swing it gives a near hop 0.7 s in the air. The reach does not depend on it. */
-  gravity: 18,
+  gravity: 21,
   /** How far one swing carries, at the least and at the full pull. Each pump adds a share. */
   reachLeast: 4.3, reachFull: 7.2, pump: 0.1, mostPumps: 2,
   /** He catches a vine this far from his hand. */
@@ -53,9 +53,9 @@ export const FLIGHT = {
 export const AIM = {
   yawMost: 70 * DEG,
   /** Full help inside `near`, no help outside `far`. Both shrink as the help fades. */
-  near: 9 * DEG, far: 23 * DEG,
+  near: 13 * DEG, far: 28 * DEG,
   /** Help left for a perfect player, and what each level starts with. */
-  least: 0.25, perLevel: [1, 0.85, 0.75],
+  least: 0.55, perLevel: [1, 1, 0.95],
   /** The help takes hold when the finger calms down: under `calm` radians per second it is full after `settle` seconds. A blind stroke gets none. */
   calm: 45 * DEG, settle: 0.22,
   /** One stroke right after another gets the help only when the pull rests too, slower than this per second. */
@@ -75,6 +75,8 @@ export const BOSS_PART = 1000
 
 /** `spin`: seconds that it tumbles after a hit. `push`: speed of a standing one after the hit. `keep`: share of its speed that a jumping one keeps, so that it stays in the picture. `close`: so near somebody must wait before one that naps in the way counts its seconds. */
 export const PEELS = { most: 5, speed: 15, range: 26, away: 9, spin: 1.4, push: 3, keep: 0.35, close: 6 }
+/** Kind to whoever aims: only a real hit counts, not a graze. Each bump makes a truck rest longer (`rest`, up to `most` times), and after `wakes` bumps even the sleeper drives off. */
+export const TRUCK = { hit: 0.78, rest: 0.8, most: 3, wakes: 2 }
 /**
  * A jeep in the water: how hard it is pushed off its bridge, how fast it swims, and when it dives under.
  * From the bank it slides so far past the foot of the bridge (`in`), a little `aside`. `slide`: seconds of speed until it lies still.

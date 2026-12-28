@@ -38,9 +38,9 @@ import { act, dropVine, growBack, placeOf, ringId, stageWon, walkTo, type BossRu
  * his first round. `first`: his run in it.
  * A quick player gets a quick fight, and a slow one has the full time. `left`: whoever has left the vine sees it drop so soon after that. `sure`: with a
  * peel on the log he stands there only so long. */
-const TIME = { show: 0.6, warn: 0.9, gnaw: 3.8, snap: 0.2, chew: 3.8, crack: 0.7, proud: 2, look: 1, run: [2.2, 2.2, 2.8], wobble: 1, laugh: 0.8, lesson: 0.8, slip: 0.9, dizzy: 1.6, left: 0.35, sure: 0.6, first: 1.8, again: 0.5 }
+const TIME = { show: 0.6, warn: 0.9, gnaw: 4.6, snap: 0.2, chew: 4.6, crack: 0.7, proud: 2.6, look: 1, run: [3, 3, 3.4], wobble: 1, laugh: 0.8, lesson: 0.8, slip: 0.9, dizzy: 1.6, left: 0.35, sure: 0.6, first: 1.8, again: 0.5 }
 /** Whoever fails gets more time to see it. After a failed round a ghost of a peel shows the place. */
-const HELP = { time: 0.6, most: 3, hint: 1 }
+const HELP = { time: 1, most: 3, hint: 1 }
 const SPEED = 10
 /** Seconds without a pull. From then on the player looks, and does not fiddle. */
 const CALM = 0.5
@@ -54,7 +54,7 @@ const JUMP = { half: 0.12, height: 0.9 }
 
 const COUNT = 6
 /** Vines that he only bites through before the first log of a round. More hops, and no harder secret. One less after each failed round, so the next chance comes sooner. */
-const BITES = [2, 0, 3]
+const BITES = [1, 0, 2]
 /** Logs per round. The last stage has a new trick, so he needs only one again. */
 const LOGS = [1, 2, 1]
 /** `parts`, by place. The README says what each one means. */
@@ -89,7 +89,7 @@ export function treeAt(s: Sim, place: number, far: number, y: number, into: Vec3
 const onLog = (s: Sim, log: number, at: number, into?: Vec3) => treeAt(s, log, mix(REACH.root, REACH.dam, at), TOP.log, into)
 const lastLog = (m: Memory) => m.chewed[m.chewed.length - 1]
 const more = (m: Memory) => HELP.time * Math.min(HELP.most, m.tries)
-const runTime = (boss: BossState, m: Memory) => (m.lesson ? TIME.first : TIME.run[boss.stage - 1] + (boss.stage === 3 ? more(m) : 0))
+const runTime = (boss: BossState, m: Memory) => (m.lesson ? TIME.first : TIME.run[boss.stage - 1] + more(m))
 /** Where a peel on this log comes down now. */
 const landing = (boss: BossState, m: Memory, log: number) => (boss.mode === 'run' && log === lastLog(m) ? Math.max(PLACE.middle, m.along + PLACE.ahead) : PLACE.middle)
 const isLog = (part: number) => part >= PART.log && part < PART.log + COUNT

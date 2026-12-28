@@ -166,7 +166,7 @@ const LOOK = (15 * Math.PI) / 180
 /** A wall across the hop from a to b, with a small hole just where the smallest monkey flies. */
 export function holeIn(a: Point, b: Point, share = 0.7): Blocker {
   const mid = (i: 0 | 1) => a[i] + (b[i] - a[i]) * share
-  return { ...block('crates', mid(0), mid(1), [2.4, 5.6, 0.7], Math.atan2(b[0] - a[0], b[1] - a[1])), hole: { y: 3.9, radius: 0.85 } }
+  return { ...block('crates', mid(0), mid(1), [2.4, 5.6, 0.7], Math.atan2(b[0] - a[0], b[1] - a[1])), hole: { y: 4.4, radius: 0.85 } }
 }
 
 type Ground = { x: number; z: number }[]

@@ -122,7 +122,7 @@ test('three stages: one log, the last of two logs, and a peel that comes while h
 
 test('a peel that comes too late meets his back', () => {
   const s = meet()
-  toLog(s); until(s, (s) => mode('run')(s) && s.boss!.modeTime > 1.9)
+  toLog(s); until(s, (s) => mode('run')(s) && s.boss!.modeTime > 2.7)
   throwAt(s, PART.log + lying(s)[0]); assert.equal(s.flying[0].target, BOSS_PART + PART.belly)
 })
 

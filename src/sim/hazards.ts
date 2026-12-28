@@ -2,7 +2,7 @@
 import type { GameEvent, HazardSpec, HazardState, Vec3 } from './types.ts'
 import { flat, isWater, put, smooth, vec } from './math.ts'
 import { bossPeel, bossSpot, bossTarget } from './bosses/index.ts'
-import { BODY_RADIUS, BOAT, BOSS_PART, FLIGHT, GUEST, PEELS, STEP } from './tuning.ts'
+import { BODY_RADIUS, BOAT, BOSS_PART, FLIGHT, GUEST, PEELS, STEP, TRUCK } from './tuning.ts'
 import type { Sim } from './state.ts'
 
 /** A thrown thing starts anew each time. A vehicle turns around and jumps back, unless the road goes only one way. */
@@ -29,14 +29,14 @@ export function touches(spec: HazardSpec, at: Vec3, body: Vec3): boolean {
     const { deep, off } = inPlane(spec, at, body)
     return Math.abs(deep) < GUEST.thick + BODY_RADIUS / 2 && off < spec.radius + BODY_RADIUS / 2 && off > spec.hole - BODY_RADIUS
   }
-  const r = spec.radius + BODY_RADIUS
+  const r = (spec.radius + BODY_RADIUS) * (spec.parks === undefined ? TRUCK.hit : 1)
   return (at.x - body.x) ** 2 + (at.y + hazardMiddle(spec) - body.y) ** 2 + (at.z - body.z) ** 2 < r * r
 }
 /** It stands in the way on its crates, as solid as a wall. */
 export const standsInWay = (s: Sim, h: HazardState) => s.level.hazards[h.id].parks !== undefined && !s.own.turned[h.id] && (h.phase === 'away' || h.phase === 'sign')
-/** Whoever flies into one that naps wakes it up for good, so nobody runs into it twice. Without an end of its nap it sleeps on. */
+/** Whoever flies into one that naps wakes it up for good, so nobody runs into it twice. One without an end of its nap needs a second bump. */
 export function wake(s: Sim, h: HazardState, events: GameEvent[]): void {
-  if (!standsInWay(s, h) || s.level.hazards[h.id].parks === Infinity) return
+  if (!standsInWay(s, h) || (s.level.hazards[h.id].parks === Infinity && s.own.bumped[h.id] < TRUCK.wakes)) return
   h.phase = 'sign'; h.phaseTime = 0; s.own.woken.add(h.id)
   events.push({ type: 'sign', hazard: h.id })
 }
@@ -55,7 +55,10 @@ export function parkedAt(s: Sim, body: Vec3, ahead: number): boolean {
 function lasts(s: Sim, { id, phase }: HazardState): number {
   const spec = s.level.hazards[id]
   if (phase === 'slipped') return spec.parks === undefined ? PEELS.away : Infinity
-  return phase === 'away' && !s.own.turned[id] ? (spec.parks ?? spec.away) : spec[phase]
+  if (phase !== 'away') return spec[phase]
+  if (spec.parks !== undefined && !s.own.turned[id]) return spec.parks
+  // Traffic keeps its beat, and everybody else rests longer after a bump.
+  return spec.oneWay ? spec.away : spec.away * (1 + TRUCK.rest * Math.min(TRUCK.most, s.own.bumped[id]))
 }
 const after = { away: 'sign', sign: 'active', active: 'away', slipped: 'away' } as const
 

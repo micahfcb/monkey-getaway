@@ -109,7 +109,7 @@ function bump(s: Sim, events: GameEvent[]): void {
   for (const h of s.hazards) {
     if ((h.phase !== 'active' && !standsInWay(s, h)) || !touches(s.level.hazards[h.id], h.pos, body)) continue
     if (s.monkey.vine !== null) { s.own.from = s.monkey.vine; s.monkey.vine = null; s.own.sank = false; Object.assign(s.monkey.pos, body); enter(s, 'fly') }
-    s.own.fell = true; s.stats.bumps++; s.monkey.safe = TIMES.safe
+    s.own.fell = true; s.stats.bumps++; s.own.bumped[h.id]++; s.monkey.safe = TIMES.safe
     const { vel } = s.monkey
     vel.x = vel.x * 0.2 + h.vel.x * 0.25; vel.z = vel.z * 0.2 + h.vel.z * 0.25; vel.y = 3.2
     clearLanding(s)
