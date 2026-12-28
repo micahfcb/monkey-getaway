@@ -189,13 +189,15 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .crown.shut .open { opacity: 0; }
 .halt { pointer-events: auto; position: absolute; right: calc(var(--u) * 4 + var(--safe-r)); top: calc(var(--u) * 3 + var(--safe-t)); width: calc(var(--u) * 13); }
 .halt::before { inset: calc(var(--u) * -3); }
-.peel { pointer-events: auto; position: absolute; right: calc(var(--u) * 7 + var(--safe-r)); bottom: calc(var(--u) * 7 + var(--safe-b)); width: calc(var(--u) * 24); border-radius: 50%; }
-.peel::before { content: ""; position: absolute; inset: calc(var(--u) * -2); border-radius: 50%; }
+/* Small, because trucks drive behind it. The finger may miss it by three millimetres on each side. */
+.peel { pointer-events: auto; position: absolute; right: calc(var(--u) * 4 + var(--safe-r)); bottom: calc(var(--u) * 4 + var(--safe-b)); width: calc(var(--u) * 13); border-radius: 50%; transition: opacity 240ms; }
+.peel.quiet { opacity: .5; }
+.peel::before { content: ""; position: absolute; inset: calc(var(--u) * -3); border-radius: 50%; }
 .peel > .pic { transition: transform 160ms var(--spring); }
 .peel.down > .pic { transform: scale(.92, .87); transition-duration: 40ms; }
 .peel > .none { position: absolute; }
 .peel.empty > .some, .peel:not(.empty) > .none { opacity: 0; }
-.pips span { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); margin: calc(var(--u) * -2.7); transform: rotate(calc(var(--i) * 25deg - 112deg)) translateY(calc(var(--u) * -14.6)) rotate(calc(112deg - var(--i) * 25deg)); }
+.pips span { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); margin: calc(var(--u) * -1.8); transform: rotate(calc(var(--i) * 25deg - 112deg)) translateY(calc(var(--u) * -8.9)) rotate(calc(112deg - var(--i) * 25deg)); }
 .pips .pic { position: absolute; inset: 0; margin: 0; transform: none; height: auto; }
 .pips .pic + .pic { transform: scale(0); transition: transform 260ms var(--spring); }
 .pips .on .pic + .pic { transform: none; }
@@ -204,15 +206,15 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 /* The hand: the pull is a movement, so the hand moves. */
 .help { position: absolute; opacity: 0; visibility: hidden; transition: opacity 260ms, visibility 260ms; }
 .help.show { opacity: 1; visibility: visible; }
-.help.pull { left: 57%; top: 46%; width: calc(var(--u) * 25); }
+.help.pull { --across: 0; --turn: 0rad; --long: 1; --side: calc(var(--u) * 24 * var(--across)); left: calc(57% - var(--side) / 2); top: min(46%, calc(100% - var(--u) * 55)); width: calc(var(--u) * 25); }
 .help.show.pull > .pic { animation: drag 2.6s cubic-bezier(.5, 0, .3, 1) infinite; }
-@keyframes drag { 0% { transform: translateY(0) scale(1.12); opacity: 0; } 14% { transform: translateY(0) scale(1.12); opacity: 1; } 24% { transform: translateY(0) scale(1); } 62% { transform: translateY(calc(var(--u) * 24)); opacity: 1; } 78% { transform: translateY(calc(var(--u) * 24)) scale(1.14); opacity: 1; } 92%, 100% { transform: translateY(calc(var(--u) * 22)) scale(1.16); opacity: 0; } }
+@keyframes drag { 0% { transform: translateY(0) scale(1.12); opacity: 0; } 14% { transform: translateY(0) scale(1.12); opacity: 1; } 24% { transform: translateY(0) scale(1); } 62% { transform: translate(var(--side), calc(var(--u) * 24)); opacity: 1; } 78% { transform: translate(var(--side), calc(var(--u) * 24)) scale(1.14); opacity: 1; } 92%, 100% { transform: translate(var(--side), calc(var(--u) * 24)) scale(1.16); opacity: 0; } }
 /* The way of the finger: a line of stitches. */
-.way { position: absolute; left: 27%; top: 8%; width: calc(var(--u) * 1.4); height: calc(var(--u) * 27); background: repeating-linear-gradient(var(--thread) 0 calc(var(--u) * 2.4), transparent 0 calc(var(--u) * 4)); border-radius: calc(var(--u) * .7); }
+.way { position: absolute; left: 27%; top: 8%; width: calc(var(--u) * 1.4); height: calc(var(--u) * (3 + 24 * var(--long))); transform: rotate(var(--turn)); transform-origin: 50% 0; background: repeating-linear-gradient(var(--thread) 0 calc(var(--u) * 2.4), transparent 0 calc(var(--u) * 4)); border-radius: calc(var(--u) * .7); }
 /* The words stand beside the hand, low over the water, where they cover neither the monkey nor the next vine. */
-.help .label { position: absolute; right: calc(100% + var(--u) * 3); top: calc(var(--u) * 25); width: calc(var(--u) * 57); }
+.help .label { position: absolute; right: calc(100% + var(--u) * 3 + max(0px, -1 * var(--side))); top: calc(var(--u) * 25); width: calc(var(--u) * 57); }
 .help .label > span:last-child { font-size: calc(var(--u) * 5.4); }
-.help.point { right: calc(var(--u) * 33 + var(--safe-r)); bottom: calc(var(--u) * 9 + var(--safe-b)); width: calc(var(--u) * 22); }
+.help.point { right: calc(var(--u) * 23 + var(--safe-r)); bottom: calc(var(--u) * 2 + var(--safe-b)); width: calc(var(--u) * 20); }
 .help.point > .pic { transform: rotate(72deg); }
 .help.show.point { animation: nudge 900ms ease-in-out infinite; }
 @keyframes nudge { 50% { transform: translateX(calc(var(--u) * 4)); } }

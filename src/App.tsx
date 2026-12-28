@@ -176,14 +176,15 @@ export function App({ makeScene, makeAudio }: AppProps) {
   }
   useEffect(() => {
     const steps = createBack(() => back.current()), wake = () => { void g.audio?.unlock() }
-    const esc = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.repeat && !g.input?.live) back.current() }
+    // It hears the key before the game does and keeps it to itself. Otherwise one press would end a pause and begin the next one.
+    const esc = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.repeat && !g.input?.live) { e.stopImmediatePropagation(); back.current() } }
     const turned = () => { if (isUpright()) rest() }, still = (e: Event) => e.preventDefault()
-    addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true); addEventListener('keydown', wake, true); addEventListener('keydown', esc); addEventListener('blur', rest); addEventListener('resize', turned)
+    addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true); addEventListener('keydown', wake, true); addEventListener('keydown', esc, true); addEventListener('blur', rest); addEventListener('resize', turned)
     // Two fingers belong to the game: one pulls, one throws. So the page never zooms, and a long press opens no menu.
     for (const t of ['contextmenu', 'gesturestart', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(t, still, { passive: false })
     const pinch = (e: TouchEvent) => { if (e.touches.length > 1) e.preventDefault() }; document.addEventListener('touchmove', pinch, { passive: false })
     return () => {
-      steps.dispose(); removeEventListener('pointerdown', wake, true); removeEventListener('pointerup', wake, true); removeEventListener('keydown', wake, true); removeEventListener('keydown', esc); removeEventListener('blur', rest); removeEventListener('resize', turned)
+      steps.dispose(); removeEventListener('pointerdown', wake, true); removeEventListener('pointerup', wake, true); removeEventListener('keydown', wake, true); removeEventListener('keydown', esc, true); removeEventListener('blur', rest); removeEventListener('resize', turned)
       for (const t of ['contextmenu', 'gesturestart', 'dblclick', 'selectstart', 'dragstart']) document.removeEventListener(t, still); document.removeEventListener('touchmove', pinch)
     }
   }, [g, rest])

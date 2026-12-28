@@ -4,9 +4,10 @@
  */
 import { memo, useImperativeHandle, useRef, type Ref } from 'react'
 import type { GameEvent, GameState } from '../sim/types.ts'
-import { createCoach, type Help } from './coach.ts'
+import { createCoach, hasTarget, type Help } from './coach.ts'
 import { Label, Press } from './parts.tsx'
 import { Pic } from './pic.tsx'
+import { acrossNow } from './pull.ts'
 import { speak } from './voice.ts'
 import { WORDS } from './words.ts'
 
@@ -36,7 +37,7 @@ const FROM = { x: 0.34, y: 0.5 }
 export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm, ref }: Props & { ref: Ref<HudHandle> }) {
   const root = useRef<HTMLDivElement>(null), count = useRef<HTMLSpanElement>(null), bananas = useRef<HTMLDivElement>(null), crown = useRef<HTMLDivElement>(null), peel = useRef<HTMLButtonElement>(null)
   const pips = useRef<HTMLSpanElement>(null), pull = useRef<HTMLDivElement>(null), point = useRef<HTMLDivElement>(null), flyers = useRef<HTMLDivElement>(null)
-  const now = useRef({ bananas: -1, peels: -1, sees: null as boolean | null, help: null as Help, coach: createCoach({ pull: false, peel: false }), wake: new Map<HTMLElement, number>(), next: 0 }).current
+  const now = useRef({ bananas: -1, peels: -1, sees: null as boolean | null, quiet: true, across: 0, help: null as Help, coach: createCoach({ pull: false, peel: false }), wake: new Map<HTMLElement, number>(), next: 0 }).current
 
   const wake = (el: HTMLElement | null, pop = 'pop') => {
     if (!el) return
@@ -65,7 +66,15 @@ export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm
     ], { duration: TRIP * 1000, delay: late * 1000, easing: 'linear' })
     run.onfinish = done
   }
-  const help = (h: Help) => {
+  /** The hand and its line go the way that the finger has to go. */
+  const showWay = (across: number) => {
+    if (across === now.across) return
+    now.across = across
+    const { style } = pull.current!
+    style.setProperty('--across', `${across}`); style.setProperty('--turn', `${-Math.atan2(across, 1)}rad`); style.setProperty('--long', `${Math.hypot(across, 1)}`)
+  }
+  const help = (h: Help, state?: GameState) => {
+    if (h === 'pull' && state) showWay(acrossNow(state))
     if (h === now.help) return
     now.help = h
     pull.current!.classList.toggle('show', h === 'pull'); point.current!.classList.toggle('show', h === 'peel'); peel.current!.classList.toggle('called', h === 'peel')
@@ -93,7 +102,9 @@ export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm
       if (state.bananas < now.bananas) setBananas(state.bananas)
       if (state.peels < now.peels) setPeels(state.peels)
       for (const [el, left] of now.wake) if (left <= dt) { now.wake.delete(el); el.classList.remove('awake') } else now.wake.set(el, left - dt)
-      help(now.coach.frame(state, dt))
+      const quiet = now.peels < 1 || !hasTarget(state)
+      if (quiet !== now.quiet) { now.quiet = quiet; peel.current!.classList.toggle('quiet', quiet) }
+      help(now.coach.frame(state, dt, now.peels), state)
     },
   }))
 
@@ -104,7 +115,7 @@ export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm
         <div ref={crown} className="crown"><Pic name="crown-open" className="open" /><Pic name="crown-shut" className="closed" /></div>
       </div>
       <Press pic="b-pause" label={WORDS.pause} onTap={onPause} className="halt" />
-      <button ref={peel} type="button" className="peel empty" data-play aria-label={WORDS.throwPeel} tabIndex={-1}
+      <button ref={peel} type="button" className="peel empty quiet" data-play aria-label={WORDS.throwPeel} tabIndex={-1}
         onPointerDown={(e) => { if (e.button > 0) return; e.preventDefault(); e.currentTarget.classList.add('down'); onThrow() }}
         onPointerUp={(e) => e.currentTarget.classList.remove('down')} onPointerLeave={(e) => e.currentTarget.classList.remove('down')} onPointerCancel={(e) => e.currentTarget.classList.remove('down')}
         onClick={(e) => { if (e.detail === 0) onThrow() }}>
