@@ -36,19 +36,19 @@ export function createAim(soft: number): Aim {
   // The colours are there from the start, because a mesh that gets its first one later needs another shader.
   for (let i = 0; i < DROPS; i++) dots.setColorAt(i, DOT);
   dots.frustumCulled = false; halo.renderOrder = 3; root.add(dots, ring, halo);
-  const m = new Matrix4(), v = new Vector3(), size = new Vector3(), goal = new Vector3(), spot: Vec3 = { x: 0, y: 0, z: 0 }, still = new Quaternion(); let shown = 0, last: number | null = null, lost = 0;
+  const m = new Matrix4(), v = new Vector3(), size = new Vector3(), goal = new Vector3(), spot: Vec3 = { x: 0, y: 0, z: 0 }, still = new Quaternion(); let shown = 0, last: number | string | null = null, lost = 0;
   const on = (path: Vec3[], t: number): Vector3 => { const k = Math.min(path.length - 2, Math.floor(t)), a = path[k], b = path[k + 1], f = t - k; v.x = a.x + (b.x - a.x) * f; v.y = a.y + (b.y - a.y) * f; v.z = -(a.z + (b.z - a.z) * f); return v; };
   return {
     root, goal: () => (ring.visible ? ring.position : null),
     frame(dt, time, state, camera, calm) {
-      const { aim, phase, level } = state, flight = aim.targetVine === null && aim.landing ? -1 : null, target = aim.targetVine ?? flight ?? (phase === "hang" || phase === "ready" ? state.hint : null), vine = target === null ? undefined : level.vines.find((x) => x.id === target), some = target === -1 || !!vine;
+      const { aim, phase, level } = state, flight = aim.targetVine === null && aim.landing ? -1 : null, target = aim.targetVine ?? flight ?? (phase === "hang" || phase === "ready" || phase === "pull" ? aim.picked ?? state.hint : null), vine = target === null ? undefined : level.vines.find((x) => x.id === target), mark = aim.throws ? aim.mark : null, some = !!mark || target === -1 || !!vine, key = mark ? `${mark.x} ${mark.z}` : target;
       if (some) {
         // The last flight ends beside the friends: there the ring stands over the grass.
         // A vine that drifts has its ring where it will be when he gets there.
-        if (aim.landing) { toView(aim.landing, goal); if (!vine) goal.y += 0.9; } else if (vine) { toView(anchorAt(vine, state.time, spot), goal); goal.y -= vine.length; }
-        if (last !== target) { ring.position.copy(goal); shown = 0; } else ring.position.lerp(goal, 1 - Math.exp(-14 * dt));
+        if (mark) { toView(mark, goal); goal.y += 0.5; } else if (target === -1 && !aim.landing) { toView(level.goal, goal); goal.y += 0.9; } else if (aim.landing) { toView(aim.landing, goal); if (!vine) goal.y += 0.9; } else if (vine) { toView(anchorAt(vine, state.time, spot), goal); goal.y -= vine.length; }
+        if (last !== key) { ring.position.copy(goal); shown = 0; } else ring.position.lerp(goal, 1 - Math.exp(-14 * dt));
       }
-      last = target; shown += ((some ? 1 : 0) - shown) * (1 - Math.exp(-(some ? 12 : 24) * dt)); ring.visible = shown > 0.02;
+      last = key; shown += ((some ? 1 : 0) - shown) * (1 - Math.exp(-(some ? 12 : 24) * dt)); ring.visible = shown > 0.02;
       const s = shown * (1 + (calm ? 0 : 0.05 * Math.sin(time * 6))) * (1.35 - 0.35 * shown); ring.scale.setScalar(s); ring.quaternion.copy(camera.quaternion);
       const n = aim.path.length, line = n > 2 && (phase === "pull" || (phase === "hang" && aim.pull > 0.1)); dots.visible = line;
       // While a turn passes a gap between two vines, the drops do not flash up.

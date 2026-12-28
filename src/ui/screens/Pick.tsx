@@ -6,11 +6,11 @@ import { Pic, type PicName } from '../pic.tsx'
 import { MONKEYS } from '../trip.ts'
 import { MONKEY_NAMES, WORDS } from '../words.ts'
 
-export type PickProps = { saved: MonkeyId[]; monkey: MonkeyId; onLook(who: MonkeyId): void; onChoose(who: MonkeyId): void; onBack(): void }
+export type PickProps = { saved: MonkeyId[]; monkey: MonkeyId; /** The choice counts at once, so no way out of this page can lose it. */ onLook(who: MonkeyId): void; onPlay(): void; onBack(): void }
 /** Where each friend hangs: page units from the left edge, and under the upper one. Two rows, and the lower cords pass between the upper friends. */
 const PLACES = [[31, 17], [40.5, 42], [50, 18], [59.5, 43], [69, 17]] as const
 
-export function Pick({ saved, monkey, onLook, onChoose, onBack }: PickProps) {
+export function Pick({ saved, monkey, onLook, onPlay, onBack }: PickProps) {
   const [who, setWho] = useState(monkey), [no, setNo] = useState<{ who: MonkeyId; n: number } | null>(null)
   const look = (m: MonkeyId) => { if (saved.includes(m)) { setNo(null); setWho(m); onLook(m) } else setNo((x) => ({ who: m, n: (x?.n ?? 0) + 1 })) }
   useEffect(() => {
@@ -35,7 +35,7 @@ export function Pick({ saved, monkey, onLook, onChoose, onBack }: PickProps) {
       })}
       <Garland />
       <Label className="name">{MONKEY_NAMES[who]}</Label>
-      <Press pic="go-play" label={MONKEY_NAMES[who]} main className="big start" sound="unlock" onTap={() => onChoose(who)} />
+      <Press pic="go-play" label={`${WORDS.play} ${MONKEY_NAMES[who]}`} main className="big start" sound="unlock" onTap={onPlay} />
     </Page>
   )
 }

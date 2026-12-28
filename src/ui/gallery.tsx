@@ -35,8 +35,8 @@ export function Gallery() {
     <div className="stage" style={{ background: 'linear-gradient(#7cc0ea, #cfe9f2 48%, #86b85e 50%, #6fa24a 68%, #4f93c4 70%)' }}>
       {page === 'title' && <Title sound onPlay={no} onSettings={no} onSound={no} />}
       {page === 'trip' && <Trip progress={some} levels={levels} at={at} onAt={setAt} onPlay={no} onBack={no} onPick={no} onSettings={no} />}
-      {page === 'pick' && <Pick saved={some.monkeys} monkey={value('who', 'yaya') as MonkeyId} onLook={no} onChoose={no} onBack={no} />}
-      {(page === 'hud' || page === 'pause') && <Hud ref={hud} hidden={page !== 'hud'} onPause={no} onThrow={no} onLearned={no} calm={() => false} />}
+      {page === 'pick' && <Pick saved={some.monkeys} monkey={value('who', 'yaya') as MonkeyId} onLook={no} onPlay={no} onBack={no} />}
+      {(page === 'hud' || page === 'pause') && <Hud ref={hud} hidden={page !== 'hud'} onPause={no} onLearned={no} calm={() => false} />}
       {page === 'pause' && <Pause onGoOn={no} onAgain={no} onMap={no} onSettings={no} />}
       {page === 'options' && <Options settings={settings} onChange={setSettings} onErase={no} onBack={no} />}
       {page === 'result' && <Result goals={{ friends: true, bananas: true, hiddenWay: false }} bananas={17} goal={16} onNext={no} onAgain={no} onMap={no} />}

@@ -16,7 +16,7 @@ import { Options, Pause } from './ui/screens/Rest.tsx'
 import { Title } from './ui/screens/Title.tsx'
 import { Trip } from './ui/screens/Trip.tsx'
 import { isUpright, measure } from './ui/size.ts'
-import { firstStop, FRIEND_OF, STOPS, stopOf, withFriend } from './ui/trip.ts'
+import { firstStop, FRIEND_OF, isStopOpen, STOPS, stopOf, withFriend } from './ui/trip.ts'
 import { allowVoice, hush } from './ui/voice.ts'
 
 // Only finished levels are open in this version.
@@ -97,7 +97,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
     scene.event({ type: 'restart', vine: 0 }, state)
     g.state = g.idle = state; g.wonFor = -1; g.listen = 0; g.friend = null
     g.loop = createLoop({
-      state, read: (dt) => g.input!.read(dt), event: onEvent, hold: () => scene.opening?.() ?? false, onHidden: rest,
+      state, read: (dt) => g.input!.read(state, dt), event: onEvent, hold: () => scene.opening?.() ?? false, onHidden: rest,
       draw(before, s, alpha, dt) {
         scene.render(before, s, alpha, dt); pace(dt)
         // While the level opens, there is no display and no helping hand. The next picture after it has both.
@@ -128,7 +128,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
     let gone = false
     // For checks in a hidden tab, where the clock must be stepped by hand. Not in the published game.
     if (import.meta.env.DEV) Object.assign(window, { game: g })
-    g.input = createInput({ area: stage.current!, pick: (x, y) => g.scene?.pick(x, y) ?? null, onPause: rest })
+    g.input = createInput({ area: stage.current!, onPause: rest })
     fit(); addEventListener('resize', fit)
     void (async () => {
       try {
@@ -195,14 +195,15 @@ export function App({ makeScene, makeAudio }: AppProps) {
   }, [g, rest])
 
   const inLevel = view.at === 'play' || view.at === 'pause' || view.at === 'result' || view.at === 'friend', openOptions = () => setOptions(true)
-  const hudParts = useMemo(() => ({ onThrow: () => g.input?.throwPeel(), onLearned: (what: 'pull' | 'peel') => keep({ ...now.current, shown: { ...now.current.shown, [what]: true } }) }), [g, keep])
+  const playStop = (i: number) => { const { level, boss } = STOPS[i]; void play(level, undefined, boss && (progress.stages[boss] ?? 1)) }
+  const hudParts = useMemo(() => ({ onLearned: (what: 'pull' | 'peel') => keep({ ...now.current, shown: { ...now.current.shown, [what]: true } }) }), [g, keep])
   return (
     <Sounds.Provider value={ui}>
       <div ref={stage} className="stage"><canvas ref={canvas} /><Hud ref={hud} hidden={view.at !== 'play' || !!boss || opening} onPause={rest} calm={calm} {...hudParts} /></div>
       {view.at === 'loading' && <Loading done={done} pic={inLevel || g.index === 0 || !g.scene ? 'face-yaya' : STOPS[at].pic} />}
       {view.at === 'title' && !options && <Title sound={progress.settings.sound || progress.settings.music} onPlay={start} onSettings={openOptions} onSound={() => { const on = !(progress.settings.sound || progress.settings.music); change({ ...progress.settings, sound: on, music: on }) }} />}
-      {view.at === 'trip' && !options && <Trip progress={progress} levels={LEVELS} at={at} onAt={(i) => { setAt(i); ui('tap'); tell('map', { stop: STOPS[i].level + 1 }) }} onPlay={(i) => { const { level, boss } = STOPS[i]; void play(level, undefined, boss && (progress.stages[boss] ?? 1)) }} onBack={toTitle} onPick={() => { setView({ at: 'pick' }); tell('pick', { monkey: progress.monkey }) }} onSettings={openOptions} />}
-      {view.at === 'pick' && <Pick saved={progress.monkeys} monkey={progress.monkey} onLook={(monkey) => tell('pick', { monkey })} onChoose={(monkey) => { keep({ ...now.current, monkey }); backToTrip() }} onBack={() => { backToTrip() }} />}
+      {view.at === 'trip' && !options && <Trip progress={progress} levels={LEVELS} at={at} onAt={(i) => { setAt(i); ui('tap'); tell('map', { stop: STOPS[i].level + 1 }) }} onPlay={playStop} onBack={toTitle} onPick={() => { setView({ at: 'pick' }); tell('pick', { monkey: progress.monkey }) }} onSettings={openOptions} />}
+      {view.at === 'pick' && <Pick saved={progress.monkeys} monkey={progress.monkey} onLook={(monkey) => { keep({ ...now.current, monkey }); tell('pick', { monkey }) }} onPlay={() => playStop(isStopOpen(progress, STOPS[at], LEVELS) ? at : firstStop(progress, LEVELS))} onBack={backToTrip} />}
       {view.at === 'play' && boss && <Reveal boss={boss} onSkip={() => { g.revealed = -1; setBoss(null) }} />}
       {view.at === 'pause' && !options && <Pause onGoOn={goOn} onAgain={() => void play(g.index, undefined, g.state?.boss?.stage)} onMap={() => toTrip(stopOf(g.index, !!g.state?.boss))} onSettings={openOptions} />}
       {view.at === 'result' && <Result visit={view.visit} goals={view.goals} bananas={view.bananas} goal={LEVELS[g.index].bananaGoal} onNext={() => { if (g.friend) setView({ at: 'friend', who: g.friend }); else next() }} onAgain={() => void play(g.index)} onMap={() => toTrip(stopOf(g.index))} />}

@@ -116,6 +116,11 @@ export type AimState = {
   targetVine: number | null
   landing: Vec3 | null
   path: Vec3[]           // sampled flight. The scene draws the first third as dots
+  /** From the thumbs, for the picture only: the picked vine (-1: the friends), what a peel would hit, whether a press throws, and how many choices there are. */
+  picked?: number | null
+  mark?: Vec3 | null
+  throws?: boolean
+  choices?: number
 }
 
 export type BossState = {

@@ -1,13 +1,12 @@
 /**
- * The display during play. Only the edges: bananas, crown, pause, and the peel button with its peels.
+ * The display during play. Only the edges: bananas, crown, pause, the two arrows for the left thumb, and one big button for the right one. It swings, and where a peel matters it throws.
  * It writes to the page by itself, without React, because it runs in every frame. Quiet signs wake up when they change.
  */
 import { memo, useImperativeHandle, useRef, type Ref } from 'react'
 import type { GameEvent, GameState } from '../sim/types.ts'
-import { createCoach, hasTarget, type Help } from './coach.ts'
+import { createCoach, type Help } from './coach.ts'
 import { Label, Press } from './parts.tsx'
 import { Pic } from './pic.tsx'
-import { acrossNow } from './pull.ts'
 import { speak } from './voice.ts'
 import { WORDS } from './words.ts'
 
@@ -25,7 +24,6 @@ export type HudHandle = {
 type Props = {
   hidden: boolean
   onPause(): void
-  onThrow(): void
   /** A hand has shown this, and the player did it. */
   onLearned(what: 'pull' | 'peel'): void
   /** Is movement switched off? */
@@ -34,10 +32,10 @@ type Props = {
 /** The monkey hangs left of the middle, so a banana starts there. In shares of the screen. */
 const FROM = { x: 0.34, y: 0.5 }
 
-export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm, ref }: Props & { ref: Ref<HudHandle> }) {
+export const Hud = memo(function Hud({ hidden, onPause, onLearned, calm, ref }: Props & { ref: Ref<HudHandle> }) {
   const root = useRef<HTMLDivElement>(null), count = useRef<HTMLSpanElement>(null), bananas = useRef<HTMLDivElement>(null), crown = useRef<HTMLDivElement>(null), peel = useRef<HTMLButtonElement>(null)
-  const pips = useRef<HTMLSpanElement>(null), pull = useRef<HTMLDivElement>(null), point = useRef<HTMLDivElement>(null), flyers = useRef<HTMLDivElement>(null)
-  const now = useRef({ bananas: -1, peels: -1, sees: null as boolean | null, quiet: true, across: 0, help: null as Help, coach: createCoach({ pull: false, peel: false }), wake: new Map<HTMLElement, number>(), next: 0 }).current
+  const pips = useRef<HTMLSpanElement>(null), picks = useRef<HTMLDivElement>(null), says = useRef<HTMLSpanElement>(null), point = useRef<HTMLDivElement>(null), flyers = useRef<HTMLDivElement>(null)
+  const now = useRef({ bananas: -1, peels: -1, sees: null as boolean | null, throws: false, choice: false, help: null as Help, coach: createCoach({ pull: false, peel: false }), wake: new Map<HTMLElement, number>(), next: 0 }).current
 
   const wake = (el: HTMLElement | null, pop = 'pop') => {
     if (!el) return
@@ -52,7 +50,11 @@ export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm
     if (n === now.peels) return
     now.peels = n
     ;[...pips.current!.children].forEach((c, i) => c.classList.toggle('on', i < n))
-    peel.current!.classList.toggle('empty', n === 0)
+  }
+  /** The peel button is down until its finger leaves the glass, wherever that is: the same touch can become a pull, and then the button hears no more of it. */
+  const press = (id: number) => {
+    const el = peel.current!, end = (e: PointerEvent) => { if (e.pointerId !== id) return; el.classList.remove('down'); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true) }
+    el.classList.add('down'); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true)
   }
   /** The thing itself flies to its counter, so the number needs no words. */
   const fly = (kind: 0 | 1, to: HTMLElement, late: number, done: () => void) => {
@@ -66,20 +68,12 @@ export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm
     ], { duration: TRIP * 1000, delay: late * 1000, easing: 'linear' })
     run.onfinish = done
   }
-  /** The hand and its line go the way that the finger has to go. */
-  const showWay = (across: number) => {
-    if (across === now.across) return
-    now.across = across
-    const { style } = pull.current!
-    style.setProperty('--across', `${across}`); style.setProperty('--turn', `${-Math.atan2(across, 1)}rad`); style.setProperty('--long', `${Math.hypot(across, 1)}`)
-  }
-  const help = (h: Help, state?: GameState) => {
-    if (h === 'pull' && state) showWay(acrossNow(state))
+  const help = (h: Help) => {
     if (h === now.help) return
     now.help = h
-    pull.current!.classList.toggle('show', h === 'pull'); point.current!.classList.toggle('show', h === 'peel'); peel.current!.classList.toggle('called', h === 'peel')
-    if (h === 'pull') speak(WORDS.pull)
-    if (h === 'peel') speak(WORDS.peel)
+    point.current!.classList.toggle('show', h !== null); peel.current!.classList.toggle('called', h !== null)
+    if (!h) return
+    says.current!.textContent = WORDS[h]; speak(WORDS[h])
   }
 
   useImperativeHandle(ref, (): HudHandle => ({
@@ -102,9 +96,10 @@ export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm
       if (state.bananas < now.bananas) setBananas(state.bananas)
       if (state.peels < now.peels) setPeels(state.peels)
       for (const [el, left] of now.wake) if (left <= dt) { now.wake.delete(el); el.classList.remove('awake') } else now.wake.set(el, left - dt)
-      const quiet = now.peels < 1 || !hasTarget(state)
-      if (quiet !== now.quiet) { now.quiet = quiet; peel.current!.classList.toggle('quiet', quiet) }
-      help(now.coach.frame(state, dt, now.peels), state)
+      const throws = !!state.aim.throws, choice = (state.aim.choices ?? 0) > 1
+      if (throws !== now.throws) { now.throws = throws; peel.current!.classList.toggle('throws', throws); wake(peel.current) }
+      if (choice !== now.choice) { now.choice = choice; picks.current!.classList.toggle('show', choice) }
+      help(now.coach.frame(state, dt, now.peels))
     },
   }))
 
@@ -115,15 +110,14 @@ export const Hud = memo(function Hud({ hidden, onPause, onThrow, onLearned, calm
         <div ref={crown} className="crown"><Pic name="crown-open" className="open" /><Pic name="crown-shut" className="closed" /></div>
       </div>
       <Press pic="b-pause" label={WORDS.pause} onTap={onPause} className="halt" />
-      <button ref={peel} type="button" className="peel empty quiet" data-play aria-label={WORDS.throwPeel} tabIndex={-1}
-        onPointerDown={(e) => { if (e.button > 0) return; e.preventDefault(); e.currentTarget.classList.add('down'); onThrow() }}
-        onPointerUp={(e) => e.currentTarget.classList.remove('down')} onPointerLeave={(e) => e.currentTarget.classList.remove('down')} onPointerCancel={(e) => e.currentTarget.classList.remove('down')}
-        onClick={(e) => { if (e.detail === 0) onThrow() }}>
-        <Pic name="peel-off" className="none" /><Pic name="peel-on" className="some" />
+      <div ref={picks} className="picks">
+        {([['-1', 'b-left', WORDS.left], ['1', 'b-right', WORDS.right]] as const).map(([way, pic, label]) => <button key={way} type="button" data-pick={way} aria-label={label} tabIndex={-1}><Pic name={pic} /></button>)}
+      </div>
+      <button ref={peel} type="button" className="go" aria-label={WORDS.swing} tabIndex={-1} onPointerDown={(e) => { if (e.button > 0) return; e.preventDefault(); press(e.pointerId) }}>
+        <Pic name="b-swing" className="swings" /><Pic name="peel-on" className="throwing" />
         <span ref={pips} className="pips">{Array.from({ length: MOST_PEELS }, (_, i) => <span key={i} style={{ '--i': i } as React.CSSProperties}><Pic name="pip-off" /><Pic name="pip-on" /></span>)}</span>
       </button>
-      <div ref={pull} className="help pull"><span className="way" /><Pic name="hand" /><Label long>{WORDS.pull}</Label></div>
-      <div ref={point} className="help point"><Pic name="hand" /></div>
+      <div ref={point} className="help point"><Pic name="hand" /><Label long><span ref={says}>{WORDS.pull}</span></Label></div>
       <div ref={flyers} className="flyers"><Pic name="banana" /><Pic name="banana" /><Pic name="peel" /><Pic name="peel" /></div>
     </div>
   )

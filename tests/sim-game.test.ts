@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { createInput } from '../src/game/input.ts'
 import { createLoop, MOST_STEPS } from '../src/game/loop.ts'
 import { afterStage, afterWin, fresh, isOpen, nextLevel, repaired } from '../src/game/progress.ts'
-import { createGame, LEVELS, STEP } from '../src/sim/index.ts'
+import { createGame, LEVELS, step, STEP } from '../src/sim/index.ts'
 import type { Command, GameEvent } from '../src/sim/types.ts'
 
 const still = { now: () => 0, request: () => 0, cancel() {} }
@@ -12,63 +12,54 @@ const listen = globalThis as unknown as { addEventListener: unknown; removeEvent
 const page = new EventTarget()
 listen.addEventListener = page.addEventListener.bind(page); listen.removeEventListener = page.removeEventListener.bind(page)
 
-function hands(pick: (x: number, y: number) => number | null = () => null) {
-  const area = Object.assign(new EventTarget(), { getBoundingClientRect: () => ({ left: 0, top: 0, width: 853, height: 533 }), setPointerCapture() {}, closest: () => null })
+function hands() {
+  const area = new EventTarget(), state = createGame(LEVELS[0])
   let paused = 0
-  const input = createInput({ area: area as unknown as HTMLElement, pick, onPause: () => { paused++ } })
+  const input = createInput({ area: area as unknown as HTMLElement, onPause: () => { paused++ } })
   input.live = true
-  const fire = (type: string, id: number, x: number, y: number, at = 0) => area.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId: id, clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, at }))
-  const key = (type: string, code: string) => page.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { code, repeat: false }))
-  const read = (): Command[] => [...input.read(STEP)]
-  return { input, fire, key, read, paused: () => paused }
+  /** A down comes to the layer, everything later to the window. `on`: what the thumb touches. */
+  const fire = (type: string, id: number, on: 'glass' | 'left' | 'right' | 'pause' = 'glass') => {
+    const target = { closest: (q: string) => (on === 'glass' ? null : on === 'pause' ? (q.startsWith('button') ? target : null) : q === '[data-pick]' ? target : null), getAttribute: () => (on === 'left' ? '-1' : '1') }
+    const e = Object.assign(new Event(type, { cancelable: true }), { pointerId: id, button: 0, buttons: type === 'pointerup' ? 0 : 1 })
+    Object.defineProperty(e, 'target', { value: target }); (type === 'pointerdown' ? area : page).dispatchEvent(e)
+  }
+  const key = (type: string, code: string) => { const e = Object.assign(new Event(type, { cancelable: true }), { code, repeat: false }); Object.defineProperty(e, 'target', { value: { closest: () => null } }); page.dispatchEvent(e) }
+  /** So many steps of the rules. */
+  const go = (steps: number) => { const all: Command[] = []; for (let i = 0; i < steps; i++) { const c = input.read(state, STEP); all.push(...c); step(state, c) } return all }
+  /** One hop with a full swing. */
+  const hop = () => { fire('pointerdown', 1); go(45); fire('pointerup', 1); go(150) }
+  return { input, state, fire, key, go, hop, paused: () => paused }
 }
-const last = (c: Command[]) => c[c.length - 1]
 
-test('a drag pulls and turns, and lifting the finger lets go', () => {
-  const h = hands()
-  h.fire('pointerdown', 1, 400, 200); h.fire('pointermove', 1, 400, 330)
-  assert.deepEqual(last(h.read()), { type: 'aim', pull: 1, yaw: 0 })
-  h.fire('pointermove', 1, 480, 330)
-  const turned = last(h.read()); assert.ok(turned.type === 'aim' && turned.yaw > 0.4)
-  h.fire('pointerup', 1, 480, 330); assert.deepEqual(h.read(), [{ type: 'release' }]); assert.deepEqual(h.read(), [])
+test('hold and let go: he flies to the next vine without any aim', () => {
+  const h = hands(); h.go(1); assert.equal(h.state.aim.picked, 1)
+  h.hop(); assert.equal(h.state.monkey.vine, 1); h.hop(); assert.equal(h.state.monkey.vine, 2); h.hop(); assert.equal(h.state.monkey.vine, 3)
 })
-test('a canceled finger, a pause, and a lost window never let go', () => {
-  for (const end of ['pointercancel', 'lostpointercapture', 'pause', 'blur']) {
-    const h = hands()
-    h.fire('pointerdown', 1, 400, 200); h.fire('pointermove', 1, 400, 330); h.read()
-    if (end === 'pause') h.input.live = false
-    else if (end === 'blur') page.dispatchEvent(new Event('blur'))
-    else h.fire(end, 1, 400, 330)
-    h.fire('pointerup', 1, 400, 330)
-    assert.deepEqual(h.read(), [{ type: 'cancel' }], end)
+test('a short tap is no hop, and tapping on and on gets nowhere', () => {
+  const h = hands(); for (let i = 0; i < 60; i++) { h.fire('pointerdown', 1); h.go(8); h.fire('pointerup', 1); h.go(6) }
+  h.go(60); assert.equal(h.state.monkey.vine, 0)
+})
+test('at a fork the arrows pick, and a press at a sleeping truck throws a peel', () => {
+  const h = hands(); for (let i = 0; i < 3; i++) h.hop()
+  assert.equal(h.state.monkey.vine, 3); assert.equal(h.state.aim.choices, 2); assert.equal(h.state.aim.picked, 4); assert.ok(!h.state.aim.throws)
+  h.fire('pointerdown', 2, 'left'); h.go(1); assert.equal(h.state.aim.picked, 14); assert.ok(h.state.aim.throws)
+  h.fire('pointerdown', 1); assert.ok(h.go(30).some((c) => c.type === 'throw')); h.fire('pointerup', 1); h.go(60)
+  assert.equal(h.state.monkey.vine, 3); assert.ok(!h.state.aim.throws, 'the way is free')
+  h.hop(); assert.equal(h.state.monkey.vine, 14)
+})
+test('a canceled touch, a pause, and a lost window never let go', () => {
+  for (const end of ['pointercancel', 'pause', 'blur']) {
+    const h = hands(); h.fire('pointerdown', 1); h.go(45)
+    if (end === 'pause') h.input.live = false; else if (end === 'blur') page.dispatchEvent(new Event('blur')); else h.fire(end, 1)
+    h.fire('pointerup', 1)
+    assert.deepEqual(h.go(1), [{ type: 'cancel' }], end); h.go(120); assert.equal(h.state.monkey.vine, 0, end)
   }
 })
-test('two fingers: one pulls, the other one throws at what it taps', () => {
-  const h = hands((x) => (x > 600 ? 2 : null))
-  h.fire('pointerdown', 1, 300, 200); h.fire('pointermove', 1, 300, 330); h.read()
-  h.fire('pointerdown', 2, 700, 150); h.fire('pointerup', 2, 703, 152)
-  assert.deepEqual(h.read(), [{ type: 'throw', hazard: 2 }])
-  h.fire('pointermove', 1, 300, 300); assert.equal(last(h.read()).type, 'aim')
-  h.input.throwPeel(); h.fire('pointerup', 1, 300, 300); assert.deepEqual(h.read(), [{ type: 'throw' }, { type: 'release' }])
-})
-test('past the end of the pull, turning back answers at once', () => {
-  const h = hands(), pull = () => { const c = last(h.read()); return c.type === 'aim' ? c.pull : -1 }
-  h.fire('pointerdown', 1, 400, 100); h.fire('pointermove', 1, 400, 500); assert.equal(pull(), 1)
-  h.fire('pointermove', 1, 400, 440); assert.ok(pull() < 0.75)
-  h.fire('pointermove', 1, 400, 60); assert.equal(pull(), 0)
-  h.fire('pointermove', 1, 400, 150); assert.ok(pull() > 0.6)
-})
-test('keys: arrows pull and turn, letting the arrow go flies, space throws, escape pauses', () => {
-  const h = hands()
-  h.key('keydown', 'ArrowDown'); h.key('keydown', 'ArrowLeft')
-  let c: Command[] = []
-  for (let i = 0; i < 40; i++) c = h.read()
-  const aim = last(c); assert.ok(aim.type === 'aim' && aim.pull === 1 && aim.yaw < -0.5)
-  h.key('keydown', 'Space'); h.key('keyup', 'ArrowDown'); h.key('keyup', 'ArrowLeft')
-  assert.deepEqual(h.read(), [{ type: 'throw' }, { type: 'release' }])
+test('keys: arrows pick, space swings, escape rests, and a button is no hop', () => {
+  const h = hands(); h.key('keydown', 'Space'); h.go(45); h.key('keyup', 'Space'); h.go(150); assert.equal(h.state.monkey.vine, 1)
   h.key('keydown', 'Escape'); assert.equal(h.paused(), 1)
+  h.fire('pointerdown', 1, 'pause'); assert.deepEqual(h.go(1), [])
 })
-
 test('the loop: fixed steps, blending, no jump on a slow device, and a hit stop that slows the clock', () => {
   const state = createGame(LEVELS[0]), seen: number[] = []
   let blend = -1

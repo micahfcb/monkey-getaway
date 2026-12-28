@@ -1,7 +1,7 @@
 /** Decides when the hand helps. It shows each thing once, and comes back only to a player who is stuck. No browser code. */
 import type { GameEvent, GameState } from '../sim/types.ts'
 
-export type Help = 'pull' | 'peel' | null
+export type Help = 'pull' | 'peel' | 'slippery' | null
 /** Seconds without a try before the hand shows the pull: the first time and when the rules name a vine, and later. */
 export const FIRST = 1.4, STUCK = 9
 /** The peel hint goes away by itself. */
@@ -13,8 +13,9 @@ export type Coach = {
   /** `peels`: how many the button shows. A peel that still flies to it does not count yet. */
   frame(state: GameState, dt: number, peels: number): Help
 }
-/** Is there something near that a peel can hit? */
-export const hasTarget = (s: GameState): boolean => !!s.boss || s.hazards.some((h) => (h.phase === 'sign' || h.phase === 'active') && h.pos.z > s.monkey.pos.z - 1 && h.pos.z < s.monkey.pos.z + 14)
+
+/** The beaver walks on a log, and nobody has slipped him up yet: a small hint. It says what peels are like, and never where one belongs. */
+const MAYBE = (s: GameState): boolean => s.boss?.id === 'beaver' && s.boss.stage === 1 && s.stats.hops > 0 && s.flying.length === 0 && (s.boss.mode === 'proud' || s.boss.mode === 'run') && s.monkey.vine !== null
 
 /** `teach`: what this player has never done. */
 export function createCoach(teach: { pull: boolean; peel: boolean }): Coach {
@@ -26,10 +27,11 @@ export function createCoach(teach: { pull: boolean; peel: boolean }): Coach {
       return null
     },
     frame(s, dt, peels) {
+      if (MAYBE(s) && peels > 0 && s.phase !== 'pull') return 'slippery'
       const waits = s.phase === 'ready' || s.phase === 'hang'
       idle = waits ? idle + dt : s.phase === 'pull' ? idle : 0
-      if (needsPeel && peels > 0 && s.peels > 0 && peelFor === 0 && waits && hasTarget(s)) peelFor = PEEL_TIME
-      if (peelFor > 0) { peelFor -= dt; if (peelFor <= 0) needsPeel = false; else if (waits) return 'peel' }
+      if (needsPeel && peels > 0 && s.peels > 0 && peelFor === 0 && waits && !!s.aim.throws) peelFor = PEEL_TIME
+      if (peelFor > 0) { peelFor -= dt; if (peelFor <= 0) needsPeel = false; else if (waits && s.aim.throws) return 'peel' }
       return waits && idle > (needsPull || (s.hint !== null && !s.boss) ? FIRST : STUCK) ? 'pull' : null
     },
   }

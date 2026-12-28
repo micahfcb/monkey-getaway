@@ -8,7 +8,6 @@ import { gesture } from '../src/sim/gesture.ts'
 import { DEG, wrap, yawTo } from '../src/sim/math.ts'
 import type { BossId, Level } from '../src/sim/types.ts'
 import { createCoach, FIRST, PEEL_TIME, STUCK } from '../src/ui/coach.ts'
-import { acrossFor, acrossNow } from '../src/ui/pull.ts'
 import { createPace, firstStep, LADDER } from '../src/ui/device.ts'
 import { CUTS, SHEETS } from '../src/ui/sheet.ts'
 import { unitsFor, VINE, vineAt } from '../src/ui/size.ts'
@@ -26,8 +25,8 @@ const after = (n: number, more: Partial<Progress> = {}): Progress => ({ ...fresh
 test('controls are large enough for a child', () => {
   // The 8 inch tablet shows 960 x 600 points on 172 x 108 mm.
   const cm = 960 / 17.2, tablet = unitsFor(960, 600, true)
-  const peel = units(/\.peel \{[^}]*width: calc\(var\(--u\) \* (\d+)\)/), miss = units(/\.peel::before \{[^}]*inset: calc\(var\(--u\) \* -(\d+)\)/)
-  assert.ok(peel * tablet.hand >= 64 && (peel + 2 * miss) * tablet.hand > 1.8 * cm, 'peel button: 64 px, and 1.8 cm for the finger')
+  const peel = units(/\.go \{[^}]*width: calc\(var\(--u\) \* (\d+)\)/), miss = units(/\.go::before \{[^}]*inset: calc\(var\(--u\) \* -(\d+)\)/)
+  assert.ok(peel * tablet.hand >= 64 && (peel + 2 * miss) * tablet.hand > 1.8 * cm, 'the big button: 64 px, and 1.8 cm for the finger')
   assert.ok(units(/\.halt \{[^}]*width: calc\(var\(--u\) \* (\d+)\)/) * tablet.hand > cm, 'pause: 1 cm')
   for (const size of sources.matchAll(/<Hang[^>]*?size=\{([\d.]+)\}/g)) assert.ok(Number(size[1]) * tablet.page > cm, `a hanging button of ${size[1]} units`)
   for (const size of styles.matchAll(/^\.(?:big|low|who|page > \.turn) \{[^}]*?width: calc\(var\(--s\) \* (\d+)\)/gm)) assert.ok(Number(size[1]) * tablet.page > cm, size[0])
@@ -74,24 +73,13 @@ test('the hand shows the pull to a new player, and later only to a stuck one', (
   assert.equal(waits(c, STUCK - 0.5), null); assert.equal(waits(c, 1), 'pull')
   c.event({ type: 'takeoff' }); s.hint = 1; assert.equal(waits(c, FIRST + 0.3), 'pull', 'sooner when the rules name a vine')
 })
-test('the hand shows the peel when a truck comes, and goes away by itself', () => {
-  const s = createGame(LEVELS[0]), c = createCoach({ pull: false, peel: true }); s.phase = 'hang'; s.peels = 1; s.hazards[0].phase = 'sign'; s.hazards[0].pos.z = s.monkey.pos.z + 4
+test('the hand shows the peel where a press throws one, and goes away by itself', () => {
+  const s = createGame(LEVELS[0]), c = createCoach({ pull: false, peel: true }); s.phase = 'hang'; s.peels = 1; s.aim.throws = true
   assert.equal(c.frame(s, 0.1, 0), null, 'the peel still flies to the button')
   assert.equal(c.frame(s, 0.1, 1), 'peel')
   for (let t = 0; t < PEEL_TIME; t += 0.1) c.frame(s, 0.1, 1)
   assert.equal(c.frame(s, 0.1, 1), null)
 })
-test('the hand pulls the way that really aims at the next vine', () => {
-  assert.equal(acrossFor(0), 0)
-  for (const level of LEVELS) for (const v of level.vines) for (const hint of v.next) {
-    const s = createGame(level); s.monkey.vine = v.id; s.hint = hint; s.aim.base = v.base ?? 0
-    const to = level.vines[hint].anchor, want = wrap(yawTo(v.anchor, to) - (v.base ?? 0)), across = acrossNow(s)
-    if (Math.abs(want) < 60 * DEG && Math.abs(want) >= 0.1) assert.ok(Math.abs(gesture(across, 1).yaw - want) < 3 * DEG, `${level.id}, ${v.id} to ${hint}`)
-    s.aim.base = want / 2 + (v.base ?? 0); assert.ok(Math.abs(acrossNow(s)) <= Math.abs(across), 'less to the side when the rules help')
-    if (Math.abs(want) >= 0.1) assert.equal(Math.sign(across), Math.sign(want), 'the line follows the finger')
-  }
-})
-
 test('a line has at most four words', () => {
   const lines = [...Object.values(WORDS), ...Object.values(MONKEY_NAMES), ...Object.values(BOSS_NAMES), ...STOPS.map(nameOf)]
   for (const line of lines) assert.ok(line.split(' ').length <= 4, line)
@@ -103,7 +91,7 @@ test('every picture that a page asks for lies inside its sheet', () => {
 })
 test('the first page needs little to download', () => {
   const kB = (f: string) => statSync(new URL(`../public/ui/${f}`, import.meta.url)).size / 1000
-  assert.ok(kB('play.webp') + kB('andika-700.woff2') < 480); assert.ok(kB('play.webp') + kB('menu.webp') + kB('trip.webp') < 1500)
+  assert.ok(kB('play.webp') + kB('andika-700.woff2') < 480); assert.ok(kB('menu.webp') + kB('trip.webp') < 760, 'the pages after the title')
 })
 
 test('a slow device gets a lighter picture, a sleeping tab does not', () => {
