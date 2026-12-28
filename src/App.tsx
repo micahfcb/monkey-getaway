@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createInput, type Input } from './game/input.ts'
 import { createLoop, type Loop } from './game/loop.ts'
 import { afterWin, erased, loadProgress, nextLevel, saveProgress, type Goals, type Progress } from './game/progress.ts'
-import { createGame, LEVELS } from './sim/index.ts'
+import { createGame, LEVELS as ALL } from './sim/index.ts'
 import type { AudioApi, BossId, GameEvent, GameState, MonkeyId, Quality, SceneApi, Settings } from './sim/types.ts'
 import { createBack } from './ui/back.ts'
 import { createPace, fillScreen, firstStep, LADDER, stayAwake, thisDevice } from './ui/device.ts'
@@ -18,6 +18,9 @@ import { Trip } from './ui/screens/Trip.tsx'
 import { isUpright, measure } from './ui/size.ts'
 import { FRIEND_OF, STOPS, stopOf, withFriend } from './ui/trip.ts'
 import { allowVoice, hush } from './ui/voice.ts'
+
+// Only finished levels are open in this version.
+const LEVELS = ALL.slice(0, 2)
 
 export type AppProps = { makeScene(canvas: HTMLCanvasElement, quality: Quality): Promise<SceneApi>; makeAudio(): Promise<AudioApi> }
 type View = { at: 'loading' | 'title' | 'trip' | 'pick' | 'play' | 'pause' | 'broken' } | { at: 'result'; goals: Goals; bananas: number } | { at: 'friend'; who: MonkeyId }
@@ -35,12 +38,12 @@ export function App({ makeScene, makeAudio }: AppProps) {
   const [progress, setProgress] = useState(loadProgress), now = useRef(progress)
   const [view, setView] = useState<View>({ at: 'loading' }), viewNow = useRef(view); viewNow.current = view
   const [options, setOptions] = useState(false), [done, setDone] = useState(0), [boss, setBoss] = useState<BossId | null>(null)
-  const [at, setAt] = useState(() => stopOf(nextLevel(progress)))
+  const [at, setAt] = useState(() => stopOf(nextLevel(progress, LEVELS)))
   const g = useRef({
     scene: null as SceneApi | null, audio: null as AudioApi | null, input: null as Input | null, loop: null as Loop | null,
     /** The world behind the title and the map: a level that waits. */
     idle: null as GameState | null, state: null as GameState | null,
-    index: nextLevel(progress), loaded: '', asked: 0, step: firstStep(thisDevice()), friend: null as MonkeyId | null, revealed: 0, listen: 0, wonFor: -1,
+    index: nextLevel(progress, LEVELS), loaded: '', asked: 0, step: firstStep(thisDevice()), friend: null as MonkeyId | null, revealed: 0, listen: 0, wonFor: -1,
   }).current
 
   const keep = useCallback((p: Progress) => { if (p === now.current) return; now.current = p; setProgress(p); saveProgress(p) }, [])
