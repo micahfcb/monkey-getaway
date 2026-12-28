@@ -42,6 +42,8 @@ const TIME = { show: 0.6, warn: 0.9, gnaw: 3.8, snap: 0.2, chew: 3.8, crack: 0.7
 /** Whoever fails gets more time to see it. After a failed round a ghost of a peel shows the place. */
 const HELP = { time: 0.6, most: 3, hint: 1 }
 const SPEED = 10
+/** Seconds without a pull. From then on the player looks, and does not fiddle. */
+const CALM = 0.5
 /** Along the ground from the middle: foot of the trees, and both ends of a log. */
 export const REACH = { tree: 7.4, root: 6.4, dam: 1.4 }
 const TOP = { dam: 1, log: 0.55, bank: 0.05 }
@@ -235,7 +237,9 @@ export const beaver: BossRules = {
     // The button means what he aims at. Without an aim he throws at the big belly, like everybody would.
     if (part === undefined) {
       part = PART.belly
-      if (s.phase === 'pull') {
+      // The pale peel on the log shows the place, so the button must hit it too. Only for a hand that has stopped to look: blind strokes never rest.
+      if (boss.parts[PART.hint].on && !s.own.finger.down && s.time - s.own.lastPull > CALM) part = PART.log + lastLog(m)
+      else if (s.phase === 'pull') {
         const off = (i: number) => Math.abs(wrap(yawTo(s.monkey.pos, boss.parts[i].pos) - s.aim.yaw))
         for (const i of logs) if (off(i) < off(part)) part = i
       }

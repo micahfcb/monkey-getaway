@@ -162,3 +162,19 @@ test('a finger that stays down when he loses does not hold up the win', () => {
   assert.equal(events.filter((e) => e.type === 'bossWon').length, 1)
   assert.equal(s.phase, 'won')
 })
+
+test('while the pale peel shows the place, the button hits that log', () => {
+  const s = meet()
+  until(s, mode('laugh'))
+  // Whoever leaves every tree and throws nothing sees the place in a later round.
+  const shown = (s: GameState) => s.boss!.parts[PART.hint].on && s.phase === 'hang'
+  for (let i = 0; i < 6 && !shown(s); i++) {
+    until(s, (s) => shown(s) || (s.phase === 'hang' && (mode('gnaw')(s) || mode('chew')(s))))
+    if (!shown(s)) { leave(s); until(s, (s) => shown(s) || (!mode('gnaw')(s) && !mode('chew')(s))) }
+  }
+  assert.ok(shown(s))
+  for (let i = 0; i < 36; i++) step(s, [])
+  assert.ok(shown(s))
+  s.peels = 3; step(s, [{ type: 'throw' }])
+  until(s, mode('slip'))
+})
