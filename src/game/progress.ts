@@ -38,7 +38,7 @@ export function repaired(raw: unknown): Progress {
   // A friend whose boss is beaten is free, whatever the list says.
   const monkeys = MONKEYS.filter((m) => m === 'yaya' || saved.includes(m) || WAY.some((x) => x.boss && FRIEND_OF[x.boss] === m && x.level.id in done))
   const on = (key: keyof Settings) => (typeof settings[key] === 'boolean' ? (settings[key] as boolean) : !!base.settings[key])
-  return { done, monkeys, monkey: monkeys.find((m) => m === s.monkey) ?? 'yaya', help, flags, offered: s.offered === true, settings: { music: on('music'), sound: on('sound'), reducedMotion: on('reducedMotion'), buttons: on('buttons') } }
+  return { done, monkeys, monkey: monkeys.find((m) => m === s.monkey) ?? 'yaya', help, flags, offered: s.offered === true, settings: { music: on('music'), sound: on('sound'), reducedMotion: on('reducedMotion'), buttons: on('buttons'), ...(on('shortSwipe') ? {shortSwipe:true} : {}), ...(on('gentle') ? {gentle:true} : {}) } }
 }
 
 /** Everything goes, but the switches stay as they are. */

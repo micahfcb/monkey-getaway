@@ -16,6 +16,16 @@ function answer(key: Chapter, stage: number, left: boolean): Move[] {
     case 'ember': return ['up', outward]
     case 'honey': return [outward, 'down']
     case 'frost': return ['up', inward, 'down']
+    case 'dino': return stage===2 ? [inward,inward,outward,outward] : [inward,outward]
+    case 'pirate': return ['up',stage===2 ? inward : outward,'down']
+    case 'egypt': return stage!==2 ? [inward,outward,'down'] : [inward,inward,outward,outward,'down']
+    case 'candy': return ['down','up']
+    case 'storm': return stage===2 ? [outward,'down',inward] : [inward,'down',outward]
+    case 'robot': return stage===3 ? ['up',inward,inward] : [stage===2 ? 'down' : 'up',inward]
+    case 'ghost': return (['down','up','down','up'] as Move[]).slice(0,stage+1)
+    case 'whale': return stage===2 ? ['down',inward,inward] : ['down',inward]
+    case 'turbo': return stage===2 ? ['down',outward,inward] : ['down',inward,outward]
+    case 'dream': return stage===2 ? ['down',inward,'up'] : ['up',stage===3 ? outward : inward,'down']
     case 'comet': return stage === 3 ? ['up', inward, 'down'] : stage === 2 ? [inward,'down'] : ['up', inward]
   }
 }
@@ -59,3 +69,20 @@ for (const [key] of chapters) {
     assert.equal(idle.end.phase,'splash')
   })
 }
+
+test('a ride hands the monkey back without dropping a full body height in one frame', () => {
+  for (const key of ['candy','whale','dream'] as const) {
+    for (const delay of [.35,1.3]) {
+      const player = person(delay,0,9,{knows:true})
+      let previous = 0, largest = 0
+      const result = play(encoreBosses[key+'Boss'],(s,dt) => {
+        const {up,foe} = s.rush
+        if (foe!.ride>=0 || foe!.struck>=0) largest = Math.max(largest,Math.abs(up-previous))
+        previous = up
+        return player(s,dt)
+      })
+      assert.ok(result.done,key)
+      assert.ok(largest<1,`${key} moved ${largest} m at ${delay} s`)
+    }
+  }
+})

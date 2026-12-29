@@ -1,3 +1,4 @@
+import { islands } from "./music/islands.ts";
 /**
  * Turns events and states of the game into sound and music. It works on any sound clock, so a test can run it faster than time.
  * Who is loud: danger, then what the player does, then what he wins, then all others.
@@ -103,7 +104,7 @@ export class Director {
     this.memory.hazards.calm();
     this.feel(s); this.player.change(this.music(s), "beat", 0.3);
   }
-  private music(s: GameState): Score { return s.boss ? BOSS_MUSIC[s.boss.id] : PLACES[s.level.place]; }
+  private music(s: GameState): Score { const chapter = chapterOf(s.level.id); return s.boss ? BOSS_MUSIC[s.boss.id] : chapter ? islands[chapter] : PLACES[s.level.place]; }
   private feel(s: GameState) {
     const m = this.player.mood, z0 = s.level.vines[0]?.anchor.z ?? 0, way = s.level.goal.z - z0;
     m.progress = way > 0 ? Math.max(0, Math.min(1, (s.monkey.pos.z - z0) / way)) : 0;

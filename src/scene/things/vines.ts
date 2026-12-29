@@ -4,6 +4,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import { throwsShade, toView, type Kit, type Model } from "../kit.ts";
 import type { Frame, Setup } from "../parts.ts";
 import type { Level } from "../../sim/types.ts";
+import { mount } from "../../sim/rush/gadgets.ts";
 import { chapterOf } from "../../sim/rush/chapters.ts";
 import { charm } from "./charms.ts";
 import type { Dress } from "./skin.ts";
@@ -99,6 +100,7 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
     frame({ dt, time, state, camera }: Frame): void {
       near.mesh.count = rest.mesh.count = far.mesh.count = 0; const held = state.monkey.vine, behind = camera.matrixWorld.elements[10] > 0.7 ? 4 : 12, foe = state.rush?.foe;
       if (state.rush) shown(state.rush.queens, camera.matrixWorld.elements);
+      const ride = state.rush && mount(course?.gadgets, state.rush);
       for (const o of all) {
         const { vine, top } = o, holds = held === vine.id, step = Math.max(dt, 1e-4); if (vine.drift) { anchorAt(vine, state.time, spot); toView(spot, top); }
         const slide = slides.get(vine.id), zip = zips.get(vine.id), r = state.rush; if (slide && r) top.x = vine.anchor.x + slideAt(slide, (r.z - zOf(slide.row)) / r.speed);
@@ -133,7 +135,10 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
             const boss = foe?.puzzle && state.boss?.pos, eye = camera.position;
             const t = boss ? gap / Math.max(.1, eye.z + boss.z) : 0;
             const across = boss && t > 0 && t < 1.15 && Math.abs(top.x - eye.x - t * (boss.x - eye.x)) < 2.06 * t + .28;
-            const target = holds ? 0 : passed ? 1 : across ? .75 : 0;
+            // Lift the next cord before the deck, kart or high rider passes through it.
+            const riding = r && (ride || r.gadget?.chapter === "dream" || r.gadget?.chapter === "candy");
+            const clearance = riding && r.z + top.z > -4.5 && Math.abs(top.x - state.monkey.pos.x) < 3.85;
+            const target = holds ? 0 : passed || clearance ? 1 : across ? .75 : 0;
             o.up = holds || !dt ? target : o.up + clamp(target - o.up, -dt / LIFT, dt / LIFT);
           } else if (!holds && passed && hides(top, camera.matrixWorld.elements)) {
             o.up = clamp(o.up + dt / LIFT);

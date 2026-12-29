@@ -37,10 +37,12 @@ export function createFollow(): Follow {
     if (first) { focus.x = wantX - mid; slide = z; lead = 0; } fresh = false; focus.x += (wantX - mid - focus.x) * ease(CHASE.side, dt);
     // When she carries him, the place jumps from his way to his body and back. The step melts away.
     const step = z - slide - (own && s.phase !== "ready" ? r.speed * dt : 0); if (Math.abs(step) > 0.3) lead -= step; slide = z; lead *= Math.exp(-5 * dt); focus.z = z + lead; rise = r.fling >= 0 || r.high || rise > 0.01 ? rise + (Math.max(0, r.fling >= 0 ? r.up - 1 : r.high?.on === "sky" ? r.lift - 0.6 : r.high ? r.lift * 0.6 : 0) * (r.high?.on === "sky" ? 0.94 : 0.82) - rise) * (first ? 1 : ease(9, dt)) : 0; focus.y = CHASE.high + rise;
-    wider += (r.clean - wider) * ease(1.5, dt); const back = CHASE.back + CHASE.fast * wider;
+    // Frame the kart's rear wheels and the passing driver in the outer lane.
+    const race = s.level.course?.gadgets?.chapter === "turbo";
+    wider += (r.clean - wider) * ease(1.5, dt); const back = CHASE.back + CHASE.fast * wider + (race ? 1.65 : 0);
     camera.position.set(mid + focus.x - Math.sin(yaw) * back, focus.y, -(focus.z - Math.cos(yaw) * back)); clock += dt; bump *= Math.exp(-9 * dt);
     if (!calm && bump > 0.01) { camera.position.y += Math.sin(clock * 61) * bump * 0.09; camera.position.x += Math.sin(clock * 47) * bump * 0.06; }
-    lean += ((calm ? 0 : clamp((focus.x - (wantX - mid)) * CHASE.bank, -0.05, 0.05)) - lean) * ease(12, dt); camera.rotation.set(CHASE.pitch * DEG, -yaw, lean, "YXZ"); return wide * CHASE.fov / FOV + CHASE.wider * wider;
+    lean += ((calm ? 0 : clamp((focus.x - (wantX - mid)) * CHASE.bank, -0.05, 0.05)) - lean) * ease(12, dt); camera.rotation.set((CHASE.pitch - (race ? 3 : 0)) * DEG, -yaw, lean, "YXZ"); return wide * CHASE.fov / FOV + CHASE.wider * wider;
   }
   return {
     camera,

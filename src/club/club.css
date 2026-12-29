@@ -1,0 +1,56 @@
+.club-open,.club button {touch-action:manipulation;transition:transform .14s}
+.club-open:active,.club button:active {transform:scale(.93)}
+.club-open:focus-visible,.club button:focus-visible {outline:4px solid white;outline-offset:4px}
+.club-open {position:absolute;z-index:6;bottom:max(env(safe-area-inset-bottom),4%);left:50%;translate:-50% 0;display:flex;align-items:center;gap:1.2vmin;background:#175969;color:white;border:solid .55vmin #fff1c7;border-radius:10vmin;padding:.55vmin 3vmin .55vmin 1vmin;box-shadow:0 .8vmin #113952;font-size:clamp(14px,3.6vmin,28px);min-height:44px}
+.club-open .pic{width:9vmin}
+.club {position:fixed;inset:0;border:.85vmin solid #ffd787;border-radius:6vmin;width:min(94vw,155vh);height:94vh;padding:3vmin 4vmin;color:#fff9dc;background:repeating-linear-gradient(45deg,#ffffff04 0 1px,transparent 1px 4px),radial-gradient(ellipse at top,#228d89,#114457);box-shadow:inset 0 0 0 .5vmin #713d34,0 1.1vmin #713d34;overflow:hidden}
+.club[open]{display:grid;grid-template-rows:13% 1fr 13%;gap:2vmin}
+.club::backdrop{background:#151631b0}
+.club header,.club footer {display:flex;align-items:center;justify-content:space-between;gap:2vmin}
+.club footer {justify-content:center;font-size:3.7vmin}
+.club header strong{font-size:5.2vmin;text-shadow:0 .5vmin #13404b}
+.club header button,.club footer button{display:flex;justify-content:center;align-items:center;min-width:max(44px,10vmin);height:max(44px,10vmin);background:#ffdf8b;color:#6a3720;border-radius:6vmin;box-shadow:0 .7vmin #ae572b;font-size:7vmin;padding-bottom:1vmin}
+.club header .resume{font-size:3.4vmin;padding:0 2vmin 0 0;gap:1vmin}
+.club .resume .pic{width:10vmin}
+.club button:disabled {opacity:.55;cursor:default}
+.island-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:2vmin;align-content:center}
+.island-grid button{display:grid;justify-items:center;align-content:center;gap:.8vmin;text-align:center;font-size:3vmin;background:#082e453b;border-radius:4vmin;border:.4vmin dashed #fff3ca44}
+.island-grid button.here{background:#196657;border-color:#ffdf8b}
+.island-grid .pic{width:17vmin;filter:drop-shadow(0 .7vmin .3vmin #12284c77)}
+.dots{display:flex;gap:.7vmin}
+.dots i{width:1.4vmin;height:1.4vmin;border-radius:100%;background:#082939}
+.dots .earned{background:#ffdb6c;box-shadow:inset 0 .3vmin #fff1b3}
+.story{position:absolute;pointer-events:none;left:50%;translate:-50% 0;top:6%;background:#124756ed;color:#fff4cd;box-shadow:0 .9vmin #45284464;display:flex;align-items:center;gap:2vmin;padding:1vmin 3vmin 1vmin 1vmin;border-radius:12vmin;border:.5vmin solid #ffdc91;font-size:4vmin;white-space:nowrap}
+.story>.pic{width:15vmin}
+.story strong,.story span{display:block}
+.story strong{font-size:4.8vmin;color:#ffdc73}
+.story-trail{display:flex;gap:1vmin}
+.story-trail .pic{width:4vmin}
+.story:not(.still){animation:arriving .38s both}
+.story:not(.still) .story-trail .pic{animation:fruit-hop .9s ease-in-out infinite alternate}
+.story-trail .pic:nth-child(2){animation-delay:-.3s!important}
+.story-trail .pic:nth-child(3){animation-delay:-.6s!important}
+@keyframes arriving{from{transform:translateY(-110%)}to{transform:translateY(0)}}
+@keyframes fruit-hop{to{transform:translateY(-2vmin) rotate(30deg)}}
+.club footer .book-link{padding:0 3vmin;font-size:3.7vmin}
+.scrap,.stickers{display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(90deg,#fff3cd,#ffefd6 47%,#c49566 50%,#ffefce 53%,#fff3cd);border-radius:3vmin;color:#563325;box-shadow:0 .9vmin #965038;overflow:hidden}
+.scrap>*{display:grid;justify-items:center;align-content:center;gap:2vmin;font-size:4vmin}
+.scrap .pic,.scrap img{width:90%;max-width:40vmin;object-fit:contain;max-height:40vmin;transform:rotate(-4deg)}
+.scrap img{border:1vmin solid white;box-shadow:0 .6vmin 1vmin #45322666}
+.stickers{grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr);background:#ffedc8}
+.stickers button{display:grid;justify-items:center;align-content:center;font-size:3vmin}
+.stickers button .pic{width:19vmin}
+.stickers button:not(:disabled):active .pic{transform:rotate(12deg) scale(1.15)}
+.island-grid.arcade{grid-template-columns:repeat(2,1fr)}
+.arcade button{grid-template-columns:35% 1fr;grid-template-rows:1fr 1fr;align-items:center;font-size:3.7vmin}
+.arcade .pic{grid-row:1/3}
+.arcade strong{align-self:end}
+.arcade small{align-self:start}
+.arcade-pick,.club-summary,.club-summary>div{display:flex;gap:4vmin;align-items:center;justify-content:center;text-align:center}
+.arcade-pick button{font-size:9vmin;padding:2vmin 4vmin}
+.arcade-pick button:nth-child(2){font-size:4vmin}
+.arcade-pick .pic{width:38vmin}
+.score-ribbon{position:absolute;bottom:2vmin;left:50%;translate:-50% 0;color:white;background:#124756dd;border-radius:5vmin;padding:1vmin 3vmin;font-size:3.4vmin;pointer-events:none}
+.club-summary{position:absolute;inset:0;background:#132844c9;color:#fff2c4;flex-direction:column}
+.club-summary strong{font-size:10vmin}
+.club-summary .pic{width:18vmin}

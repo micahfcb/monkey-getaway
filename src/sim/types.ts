@@ -313,7 +313,7 @@ export type LessonState = { wants: Move; got: number; of: number; waiting: boole
 export type Command = { type: 'lane'; way: -1 | 1 } | { type: 'up' } | { type: 'down' }
 
 /** `buttons`: four buttons on the glass instead of swipes. */
-export type Settings = { music: boolean; sound: boolean; reducedMotion: boolean; buttons?: boolean }
+export type Settings = { music: boolean; sound: boolean; reducedMotion: boolean; buttons?: boolean; shortSwipe?: boolean; gentle?: boolean }
 export type Quality = 'low' | 'middle' | 'high'
 
 /** src/sim/index.ts exports: createGame(level, monkey, known), step(state, commands, dt) -> GameEvent[]. Fixed step 1/60. */

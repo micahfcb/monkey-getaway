@@ -8,7 +8,8 @@ import { anchorAt } from "../../sim/index.ts";
 import type { GameState, Level, Vec3, Vine } from "../../sim/types.ts";
 import { CREW } from "../../sim/rush/monkeys.ts";
 import { CLOUDS } from "../../sim/rush/ocean.ts";
-import { REACH, bendOf, xOf, zOf } from "../../sim/rush/shape.ts";
+import { rivalAt, ride } from "../cast/riding.ts";
+import { REACH, slopeOf, bendOf, xOf, zOf } from "../../sim/rush/shape.ts";
 import { PATHS } from "../../sim/rush/tuning.ts";
 import * as act from "../cast/acts.ts";
 import { Alive } from "../cast/alive.ts";
@@ -51,7 +52,13 @@ export function createOpening(level: Level, kit: Kit, follow: Follow, friends: F
   function draw(r: Runner, f: Figure, s: GameState, time: number, dt: number, camera: PerspectiveCamera, wave: boolean, laugh: boolean): void {
     let i = Math.min(way.length - 1, Math.floor(r.at)), n = i + 1; while (i > 0 && way[i].id === AIR) i--; while (n < way.length - 1 && way[n].id === AIR) n++;
     const k = r.at - i, holds = i >= 1 && k < HOLD, last = i === way.length - 1, p = rest(r.goal); let flip = 0, power = 1, faces = 0;
-    if (holds) {
+    if (r.leads && course?.gadgets?.chapter === "turbo") {
+      const rival = rivalAt(s.rush!);
+      toView(rival, body);
+      dir.set(slopeOf(rival.z), 0, -1).normalize();
+      hand.copy(body); down.set(0, -1, 0); power = 0;
+      ride(p, time, dir.x, false);
+    } else if (holds) {
       const u = k / HOLD, lean = k === 0 ? 0 : LEAN * (2 * act.smooth(0, 1, u) - 1); hang(i, lean, s.time, f, r.lift);
       if (k === 0) { act.hang(p, time, 0, 0); if (laugh) { act.cheer(p, time + i); p.headX = -0.12 + Math.sin(time * 17 + i) * 0.07; p.mouth = 0.65; p.frown = -0.2; p.brow = 1; } if (wave) { const a = time * 7; p.handRx = -0.32 - Math.sin(a) * 0.12; p.handRy = 0.52; p.handRz = 0.12; p.curlR = 0; p.shrugR = 0.4; p.footLz = 0.05 + Math.sin(time * 3) * 0.1; } faces = 1; } else act.swing(p, time, lean / LEAN);
     } else {

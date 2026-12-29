@@ -8,8 +8,8 @@ import { nameOf } from '../src/ui/words.ts'
 
 test('each chapter has five distinct map pictures and names on its original save keys', () => {
   const stops = WAY.slice(16)
-  assert.equal(stops.length, 35)
-  assert.equal(new Set(stops.map(nameOf)).size, 35)
+  assert.equal(stops.length, 85)
+  assert.equal(new Set(stops.map(nameOf)).size, 85)
   const pictures = new Set<string>()
   for (const stop of stops) {
     assert.ok(stop.chapter)
@@ -19,7 +19,7 @@ test('each chapter has five distinct map pictures and names on its original save
     assert.equal(patch.toString('ascii', 8, 12), 'WEBP')
     pictures.add(patch.toString('base64'))
   }
-  assert.equal(pictures.size, 35)
+  assert.equal(pictures.size, 85)
 })
 
 test('both checkpoint slots still start a playable run in every redesigned stage', () => {

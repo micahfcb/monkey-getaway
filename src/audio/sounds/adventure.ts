@@ -59,3 +59,25 @@ export const characterSounds: Recipe[] = [
     plop(o,r,.23,220)
   } },
 ]
+
+// The expedition uses the same small sampler as the first two journeys.
+const expedition: Record<string, Recipe['make']> = {
+  dino(o,r) { for (let i=0;i<3;i++) thump(o,r,i*.13,1.5-i*.26); brush(o,r,.06,.33,240,920,.32) },
+  pirate(o,r) { wood(o,r,0,530); brush(o,r,.04,.29,400,2600); plop(o,r,.16,800); plop(o,r,.22,1560) },
+  egypt(o,r) { brush(o,r,0,.34,3800,640); for(let i=0;i<5;i++) wood(o,r,.056*i,300+i*90,.45) },
+  candy(o,r) { plop(o,r,0,310); plop(o,r,.09,630); plop(o,r,.19,1280,.65) },
+  storm(o,r) { whoosh(o,r,0,.48,230,2900); brush(o,r,.08,.25,4900,400,.33) },
+  robot(o,r) { wood(o,r,0,440); wood(o,r,.08,1400); ring(o,860,[[1,.54,.09],[2.31,.13,.06]],.45,.13) },
+  ghost(o,r) { whoosh(o,r,0,.47,570,1800); plop(o,r,.11,1020,.38) },
+  whale(o,r) { for(let i=0;i<7;i++) plop(o,r,.047*i,390+(i*373)%900,.64) },
+  turbo(o,r) { brush(o,r,0,.32,160,1100); for(let i=0;i<7;i++) thump(o,r,i*.044,1.2-i*.1,.25) },
+  dream(o,r) { ring(o,1330,[[1,.52,.17],[1.93,.19,.12]],.6,.03); plop(o,r,.14,1850,.35) },
+}
+Object.entries(expedition).forEach(([key,make],i)=>{
+  toys.push({name:'toy.'+key,seconds:.61,lufs:-22,make})
+  characterSounds.push({name:'friend.'+key,seconds:.71,lufs:-22,make(o,r,take) {
+    const pitch=[158,310,207,604,133,440,709,255,383,535][i]
+    make(o,r,take)
+    tone(o,{f:[[0,pitch],[.08,pitch*(i%2?1.8:.75)],[.24,pitch*1.24],[.39,pitch*.66]],rise:.02,fall:.16,gain:.43})
+  }})
+})

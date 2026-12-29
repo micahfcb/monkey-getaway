@@ -1,3 +1,4 @@
+import { islands } from "../src/audio/music/islands.ts"
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BOSS_MUSIC } from '../src/audio/music/bosses.ts'
@@ -7,7 +8,7 @@ import { PLACES } from '../src/audio/music/places.ts'
 import { calm, chord, type Bar, type Mood, type Score } from '../src/audio/music/score.ts'
 import { RECIPES } from './audio-help/desk.ts'
 
-const ALL: Score[] = [title, map, dance, win, after, ...Object.values(PLACES), BOSS_MUSIC.beaver, BOSS_MUSIC.loop]
+const ALL: Score[] = [...Object.values(islands), title, map, dance, win, after, ...Object.values(PLACES), BOSS_MUSIC.beaver, BOSS_MUSIC.loop]
 const zones = (inst: string) => RECIPES.filter((r) => r.name.startsWith(`${inst}.`) && r.note !== undefined).map((r) => r.note!)
 const bars = (s: Score, mood: Mood): Bar[] => s.phrases.flatMap((phrase) => Array.from({ length: phrase.bars }, (_, n) => { const names = phrase.chords[n % phrase.chords.length].split(' '); return { chords: names.map((c, i) => ({ beat: (i * 4) / names.length, len: 4 / names.length, chord: chord(c) })), phrase, beats: 4, n, nth: 0, mood, random: () => 0.05 } }))
 const moods: Mood[] = [calm(), { ...calm(), progress: 1, danger: 1, stage: 3 }, { ...calm(), hidden: true }, { ...calm(), stage: 2, open: true }]

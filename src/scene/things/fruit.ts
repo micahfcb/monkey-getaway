@@ -1,5 +1,6 @@
 /** Bananas on the vines, exactly as many as he will get, in the air, and on the back of the friend ahead. */
 import { Quaternion, Vector3 } from "three";
+import { revealed } from "../../sim/rush/gadgets.ts";
 import { bendOf } from "../../sim/rush/shape.ts";
 import { PATHS } from "../../sim/rush/tuning.ts";
 import type { Level } from "../../sim/types.ts";
@@ -41,6 +42,7 @@ export function createFruit(box: Toybox, vines: Vines, setup: Setup) {
       const eaten = state.rush?.eaten; let used = 0;
       if (eaten) for (let i = 0; i < trail.length && used < air.length; i++) {
         const p = trail[i], far = camera.position.z + p.z; if (far < 0 || hung.has(i)) continue; if (far > FAR) break;
+        if (!revealed(setup.level.course?.gadgets, state.rush!, p)) continue;
         gone[i] = eaten[i] ? gone[i] + dt : 0; if (gone[i] > 0.16) continue; const r = air[used++]; r.show(true);
         r.root.position.set(p.x, p.y + airborne(setup.level, p.z) + 0.08 * Math.sin(time * 3 + i), -p.z); r.root.rotation.set(0, time * 2.4 + i * 0.7, 0); r.root.scale.setScalar(Math.max(0.001, smooth(FAR, FAR - 8, far) * (gone[i] ? 1.5 * (1 - gone[i] / 0.16) : 1)));
         // One from the next path flies over into his long arms.

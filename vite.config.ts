@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -13,7 +13,7 @@ function buildId(): Plugin {
       order: 'post',
       handler(html, ctx) {
         if (!ctx.bundle) return html
-        const hash = createHash('sha256').update(html)
+        const hash = createHash('sha256').update(html).update(readFileSync('scripts/offline.js'))
         for (const name of Object.keys(ctx.bundle).sort()) {
           const out = ctx.bundle[name]
           hash.update(name).update(out.type === 'chunk' ? out.code : out.source)
@@ -37,6 +37,15 @@ function assetVersion(): Plugin {
     config: () => ({ define: { ASSET_VERSION: JSON.stringify(version) } }),
     configResolved(c) { out = c.build.outDir },
     transformIndexHtml: (html) => html.replace(/href="(manifest\.webmanifest|icons\/[^"?]+)"/g, `href="$1?v=${version}"`),
+    closeBundle() {
+      if (!existsSync(join(out, 'index.html'))) return
+      const id = readFileSync(join(out, 'index.html'), 'utf8').match(/name="build" content="([0-9a-f]+)"/)?.[1]
+      if (!id) throw Error('Missing build ID')
+      const assets = readdirSync(out, { recursive: true, withFileTypes: true })
+        .filter(f => f.isFile() && !f.name.startsWith('.') && f.name !== 'offline.js')
+        .map(f => relative(out, join(f.parentPath, f.name)).split('\\').join('/')).sort()
+      writeFileSync(join(out, 'offline.js'), `const BUILD='${id}', VERSION='${version}', FILES=${JSON.stringify(assets)};\n` + readFileSync('scripts/offline.js', 'utf8'))
+    },
     writeBundle() {
       const file = join(out, 'manifest.webmanifest')
       if (existsSync(file)) writeFileSync(file, readFileSync(file, 'utf8').replace(/("src": "icons\/[^"?]+)"/g, `$1?v=${version}"`))

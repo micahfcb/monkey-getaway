@@ -14,7 +14,7 @@ import { diveAt, FAST, quickAt, ZIP, zipAt, zipOf, zipPath } from './river.ts'
 import { bendOf, flingAt, flingFrom, HAND, heightAt, leanAt, leapAt, midOf, REACH, slopeOf, xOf, zOf } from './shape.ts'
 import { GIFTS, SOFT } from './monkeys.ts'
 import { ADAPT, CLEAN, CROWN, END, FALL, FLING, FOE, FRIEND, FRUIT, GOO, KIND, LEAP, LESSON, PATHS, SIDE, SLIDE, SPEED } from './tuning.ts'
-import { balloon, opened, touchToy } from './gadgets.ts'
+import { mount, opened, revealed, rideHeight, rideSpeed, touchToy } from './gadgets.ts'
 import { BALL, LIFT, liftFrom, ventUnder } from './volcano.ts'
 
 type Own = {
@@ -114,6 +114,7 @@ function press(s: Run, c: Command, events: GameEvent[]): void {
   if (c.type === 'lane') {
     if (r.zip >= 0 && !letsGo(s, c.way)) { own.wish = { way: c.way, left: ZIP.wish }; events.push({ type: 'edge', way: c.way }); return }
     if (!isOpen(s, r.path + c.way)) { events.push({ type: 'edge', way: c.way }); return }
+    if (r.gadget?.chapter === 'storm' && r.gadget.push) r.gadget = { ...r.gadget, push: undefined }
     own.left = { path: r.path, time: r.clock }; r.path += c.way; r.zip = -1; own.from = r.side; own.over = 0
     events.push({ type: 'lane', way: c.way })
   } else begin(s, c.type === 'up' ? 'leap' : 'slide', events)
@@ -183,7 +184,7 @@ function go(s: Run, dt: number, events: GameEvent[]): void {
   own.rope += ((r.zip >= 0 ? 1 : 0) - own.rope) * (1 - Math.exp(-14 * dt))
   rises(s, dt, events); own.rest *= Math.exp(-22 * dt)
   r.up = want + own.rest + r.lift - goo(r) + own.rope * (FAST.high - heightAt(r.z)) + (r.fling < 0 ? 0 : r.warm ? LIFT.high * flingAt(r.fling) : falling(s) ? diveAt(r.fling) : flingAt(r.fling)) + (r.foe ? s.level.course!.foe!.rules.lift?.(s) ?? 0 : 0)
-  if (r.gadget?.chapter === 'lantern') r.up = Math.max(r.up, balloon(r))
+  if (r.gadget) r.up = rideHeight(r)
   if (!r.foe && r.z > zOf(n) - 0.4) { own.landing = 0; put(own.drop, placeOf(r.z, r.side, heightAt(r.z) + r.up)); monkey.vine = null; monkey.swing = r.slip = 0; enter(s, 'fly'); return }
   show(s, dt, events); if (r.move === 'swing' && own.keep) begin(s, own.keep.move, events)
   eat(s, monkey.vine === null ? monkey.pos : placeOf(r.z, r.side, heightAt(r.z) + r.up), events)
@@ -262,7 +263,7 @@ function carried(s: Run, dt: number, events: GameEvent[]): void {
     if (on !== r.zip) { own.from = r.side; own.over = 0 } r.zip = on
     if (on >= 0) { r.path = zipPath(river.zips[on], r.z); r.side = mix(own.from, zipAt(river.zips[on], r.z)!, Math.min(1, own.over / SIDE.time)) }
   }
-  own.quick = r.gadget?.chapter === 'silk' ? 0.62 : r.zip >= 0 ? FAST.zip : r.warm ? LIFT.fast : quickAt(river, r.z, r.path); if (own.quick === FAST.rapids && was !== FAST.rapids) events.push({ type: 'rapids' })
+  own.quick = rideSpeed(r.gadget) ?? (r.zip >= 0 ? FAST.zip : r.warm ? LIFT.fast : quickAt(river, r.z, r.path)); if (own.quick === FAST.rapids && was !== FAST.rapids) events.push({ type: 'rapids' })
 }
 /** A wave or a jellyfish takes him up, holds him, and sets him down again. */
 function rises(s: Run, dt: number, events: GameEvent[]): void {
@@ -327,7 +328,7 @@ function needs(s: Run, move: 'leap' | 'slide'): boolean {
 function show(s: Run, dt: number, events?: GameEvent[]): void {
   const { rush: r, monkey } = s, row = Math.round(r.z / PATHS.row), far = r.z - zOf(row), before = { ...monkey.pos }, held = monkey.vine
   const { vine: main, ocean } = s.level.course!, table = r.high?.on === 'sky' ? ocean.sky : main
-  let vine = r.up - r.lift < 0.25 && r.high?.on !== 'wave' && !soars(r.high, r.z) && Math.abs(r.side - xOf(r.path)) < SIDE.under * PATHS.wide && Math.abs(far) <= REACH ? table[row]?.[r.path] ?? null : null
+  let vine = !mount(s.level.course?.gadgets, r) && r.up - r.lift < 0.25 && r.high?.on !== 'wave' && !soars(r.high, r.z) && Math.abs(r.side - xOf(r.path)) < SIDE.under * PATHS.wide && Math.abs(far) <= REACH ? table[row]?.[r.path] ?? null : null
   const y = heightAt(r.z) + r.up, handle = r.zip >= 0 && r.move !== 'leap' ? s.level.course!.river.zips[r.zip].vine : null; let turned = 0
   if (handle !== null) { monkey.swing = -0.25; put(monkey.pos, placeOf(r.z, r.side, y + HAND)) } else if (vine !== null) {
     // While the way waits for him he swings on the spot.
@@ -359,6 +360,7 @@ function eat(s: Run, at: Vec3, events: GameEvent[]): void {
   const { rush: r, own } = s, /* At a boss with strings he must be able to leave one, so there he reaches no farther than the others. */ arms = r.foe?.strings ? FRUIT.near : GIFTS[s.monkey.id].arms
   s.level.trail!.forEach((p, i) => {
     if (r.eaten[i] || Math.abs(p.z - at.z) > FRUIT.near || ((p.x - at.x) / arms) ** 2 + ((p.y - at.y) ** 2 + (p.z - at.z) ** 2) / FRUIT.near ** 2 > 1) return
+    if (!revealed(s.level.course?.gadgets, r, p)) return
     r.eaten[i] = true; gain(s, 1, events); if (s.monkey.eating === 0) s.monkey.eating = 1
   })
   for (const c of r.crowns) {
@@ -472,6 +474,7 @@ function friend(s: Run, dt: number, events: GameEvent[]): void {
   if (own.dash > 0) { own.dash = Math.max(0, own.dash - dt); own.lead += (FRIEND.ahead - FRIEND.past) * (dt / FRIEND.dash) } else if (free(s)) {
     own.lead = Math.min(FRIEND.most, own.lead + mix(FRIEND.flees, -FRIEND.closes * s.level.course!.chase, r.clean) * dt)
     // The rapids are the short way: there he gets nearer.
+    if (r.gadget?.chapter === 'turbo') own.lead -= (own.quick - 1) * r.speed * dt / PATHS.row
     if (own.quick === FAST.rapids) own.lead -= ((FAST.rapids - 1) * r.speed * dt) / PATHS.row
     if (own.lead <= FRIEND.touch) {
       s.bananas += FRIEND.gift; events.push({ type: 'tag', friend: r.caught }, { type: 'snack', bananas: s.bananas })

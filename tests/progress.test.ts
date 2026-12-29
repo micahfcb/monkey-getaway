@@ -120,7 +120,7 @@ test('a completed original save opens Bloom and keeps its prizes and crew', () =
   assert.equal(WAY[16].level.id, 'rush-bloom-1')
   assert.equal(allFree(old), false)
   assert.deepEqual(onMap(old), { clear: 17, last: 17 })
-  assert.equal(WAY.length, 51)
+  assert.equal(WAY.length, 101)
   for (const [i, stop] of WAY.entries()) {
     if (i < 16) continue
     assert.equal(!!stop.boss, i % 5 === 0)
@@ -128,7 +128,7 @@ test('a completed original save opens Bloom and keeps its prizes and crew', () =
     assert.equal(nextStop(p), i)
     p = repaired(won(p, stop))
     assert.deepEqual(p.monkeys, MONKEYS)
-    assert.equal(allFree(p), i === 50)
+    assert.equal(allFree(p), i === 100)
   }
-  assert.deepEqual(onMap(p), { clear: 51, last: 50 })
+  assert.deepEqual(onMap(p), { clear: 101, last: 100 })
 })

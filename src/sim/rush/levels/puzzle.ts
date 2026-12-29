@@ -76,8 +76,8 @@ export function puzzleRules(toy: PuzzleRules): FoeRules {
       }
       const left = midOf(p.row) - r.z
       leadTo(s, f.ride >= 0 ? 9 : 12.5, 2.4, dt)
-      // A tall backboard belongs to the basketball. Keep its hoop clear of his eyes.
-      const aside = toy.pose === 'pass' && left <= REVEAL ? 1.66 : 1.08
+      // Keep the hoops and high sockets clear of the actor's eyes.
+      const aside = left > REVEAL ? 1.08 : toy.pose === 'pass' ? 1.66 : toy.pose === 'nightfall' ? 1.97 : 1.08
       follow(s, 2 - p.side * (aside + 0.16 * Math.cos(s.time * 1.9)), 0.65, dt)
       if (b.mode === 'giggle') return
       if (f.ride < 0) {

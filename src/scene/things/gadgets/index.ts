@@ -8,8 +8,9 @@ import type { Frame } from '../../parts.ts'
 import { random, smooth } from '../../random.ts'
 import { switchToy } from './pads.ts'
 import { obstacle, type Barrier } from './toys.ts'
+import { createRides, modelsFor, rides, type Ride } from './rides.ts'
 
-type Form = Barrier | 'pad' | 'left'
+type Form = Barrier | 'pad' | 'left' | Ride
 type Toy = { kind: Form; row: number; path: number; x: number; y: number; z: number; id: number }
 const ahead = { low: 23, middle: 28, high: 34 }
 
@@ -34,10 +35,11 @@ function cloth() {
 export function createGadgets(kit: Kit, level: Level) {
   const { chapter, switches } = level.course!.gadgets!, far = ahead[kit.quality]
   const models = new Map<Form, BufferGeometry>(), toys: Toy[] = []
-  function place(row: number, path: number, kind: Form, y: number) {
+  function model(kind: Form) {
     if (!models.has(kind)) {
       const loom = new Loom(chapter, Number(level.id.at(-1)), kit.quality === 'high', random(level.seed))
       if (kind === 'pad' || kind === 'left') switchToy(loom, kind === 'left' ? -1 : 1)
+      else if (kind === 'kart' || kind === 'rival' || kind === 'runner' || kind === 'ship' || kind === 'funnel') rides[kind](loom)
       else obstacle(loom, kind)
       const { geometry } = loom.finish()
       // Preserve luminous dyes. RGB must be separate from alpha for BatchedMesh.
@@ -50,6 +52,12 @@ export function createGadgets(kit: Kit, level: Level) {
       geometry.setAttribute('color', new BufferAttribute(rgb, 3))
       models.set(kind, geometry)
     }
+  }
+  if (chapter === 'dream') { model('pad'); model('left') }
+  const vehicles = modelsFor(chapter)
+  for (const kind of vehicles) model(kind)
+  function place(row: number, path: number, kind: Form, y: number) {
+    model(kind)
     const z = midOf(row)
     toys.push({ kind, row, path, y, z, x: xOf(path) + bendOf(z), id: -1 })
   }
@@ -65,12 +73,15 @@ export function createGadgets(kit: Kit, level: Level) {
     })
     const pad = switches[row]
     if (pad) for (const p of pad.lanes) {
-      const y = chapter === 'honey' ? signs[p] === 'U' ? 4.12 : 1.68 : chapter === 'ember' ? 2.1 : chapter === 'lantern' ? 3.72 : 3
-      place(row, p, pad.push === -1 ? 'left' : 'pad', y)
+      const y = chapter === 'honey' ? signs[p] === 'U' ? 4.12 : 1.68
+        : chapter === 'dino' ? 2.18 : chapter === 'pirate' ? 2.38
+        : chapter === 'turbo' ? .48 : chapter === 'candy' || chapter === 'egypt' ? 2.05
+        : chapter === 'ember' ? 2.1 : chapter === 'lantern' ? 3.72 : 3
+      place(row, p, pad.push === -1 || pad.flow === -1 ? 'left' : 'pad', y)
     }
   })
   const modelsUsed = [...models.values()], skin = cloth()
-  const root = new BatchedMesh(toys.length + 1,
+  const root = new BatchedMesh(toys.length + 1 + vehicles.length,
     modelsUsed.reduce((total, g) => total + g.attributes.position.count, 0),
     modelsUsed.reduce((total, g) => total + g.index!.count, 0), skin)
   root.name = 'course toys'
@@ -83,13 +94,20 @@ export function createGadgets(kit: Kit, level: Level) {
     t.id = root.addInstance(ids.get(t.kind)!)
     root.setVisibleAt(t.id, false)
   }
+  const animate = vehicles.length ? createRides(root, kit, chapter, vehicles.map(kind => {
+    const id = root.addInstance(ids.get(kind)!)
+    root.setVisibleAt(id, false)
+    return id
+  })) : null
   const held = root.addInstance(ids.get('pad') ?? ids.get('left')!)
   root.setVisibleAt(held, false)
   const pose = new Object3D()
   const draw = (id: number) => { pose.updateMatrix(); root.setMatrixAt(id, pose.matrix) }
   return {
     root,
-    frame({ state, time }: Frame) {
+    frame(frame: Frame) {
+      const { state, time } = frame
+      animate?.(frame)
       const r = state.rush!, g = r.gadget, motion = kit.reducedMotion ? 0 : 1
       for (const t of toys) {
         const gap = t.z - r.z
@@ -99,22 +117,32 @@ export function createGadgets(kit: Kit, level: Level) {
         const isPad = t.kind === 'pad' || t.kind === 'left'
         const clear = !isPad && opened(r, t.row, t.path)
         const taken = isPad && g?.row === t.row && g.path === t.path
-        const shrink = clear || taken ? smooth(0, 2.3, r.z - midOf(g!.row)) : 0
+        const since = g ? r.z - midOf(g.row) : 0
+        const delay = clear && chapter === 'egypt' ? 2.3 + Math.abs(g!.path - t.path) * 1.75 : 0
+        const shrink = clear && chapter === 'dino' ? smooth(3.3, .75, gap)
+          : taken && (chapter === 'dino' || chapter === 'pirate') ? 1
+          : clear || taken ? smooth(delay, delay + 2.3, since) : 0
         const fade = smooth(far, far - 4, gap) * smooth(-1.7, -.42, gap)
         const size = Math.max(.001, fade * (1 - shrink))
         const beat = motion * Math.sin(time * (isPad ? 3.6 : 2.35) + t.path * 1.1 + t.row)
         const tall = !isPad && t.kind !== 'U' && t.kind !== 'D'
-        const squat = tall ? 0 : beat * .04
-        const y = t.y + (isPad ? beat * .13 : 0) + shrink * (t.kind === 'D' ? 2 : -2)
+        const squat = taken && chapter === 'candy' ? -.64 * Math.sin(Math.PI * shrink)
+          : tall ? 0 : beat * .04
+        const ground = chapter === 'turbo' || chapter === 'egypt'
+        const drop = clear && chapter === 'egypt' ? -5 : clear && chapter === 'robot' ? 4 : t.kind === 'D' ? 2 : -2
+        const y = t.y + (isPad && !ground ? beat * .13 : 0) + shrink * drop
         const rocking = chapter === 'silk' ? .16 : chapter === 'lantern' ? .1 : .035
         pose.position.set(t.x, y, -t.z)
-        pose.rotation.set(0, isPad ? beat * .18 : 0, beat * rocking + shrink * 1.4 * motion)
+        const swing = isPad && chapter === 'pirate' ? .18 * beat : 0
+        const turn = clear && chapter === 'ghost' ? Math.PI * .5 * shrink * motion : isPad && !ground ? beat * .18 : 0
+        pose.rotation.set(swing, turn, beat * rocking + (ground ? 0 : shrink * 1.4 * motion))
         pose.scale.set(size * (1 - squat), size * (1 + squat), size)
         kit.shadeUnder(t, size * (isPad ? .69 : 1.06), tall ? .94 : t.kind === 'U' ? .72 : .46)
         draw(t.id)
       }
-      root.setVisibleAt(held, !!g && r.free && chapter !== 'ember')
-      if (!g || !r.free || chapter === 'ember') return
+      if (animate || chapter === 'ember' || chapter === 'egypt') return
+      root.setVisibleAt(held, !!g && r.free)
+      if (!g || !r.free) return
       const { x, z } = state.monkey.pos, loft = chapter === 'lantern', flight = chapter === 'bloom' || chapter === 'frost'
       if (flight) {
         const end = midOf(g.target)
@@ -126,6 +154,14 @@ export function createGadgets(kit: Kit, level: Level) {
         pose.position.set(x + (loft ? -.15 : chapter === 'comet' ? 0 : -.84), heightAt(r.z) + r.up + (loft ? 1.4 : chapter === 'comet' ? 0 : .5), -z - .5)
         pose.scale.setScalar(size)
       }
+      if (chapter === 'dream' || chapter === 'whale') {
+        pose.position.set(r.side + bendOf(r.z) + 1.02, heightAt(r.z) + r.up + .14, -r.z)
+        const flipped = chapter === 'dream' && (r.path - g.path) % 2 !== 0
+        const down = flipped ? g.flow === 1 : g.flow === -1
+        const geometry = ids.get(down ? 'left' : 'pad')!
+        if (geometry !== root.getGeometryIdAt(held)) root.setGeometryIdAt(held, geometry)
+      }
+      if (chapter === 'candy') pose.position.set(r.side + bendOf(r.z) + .2, heightAt(r.z) + r.up - .77, -r.z)
       pose.rotation.set(0, 0, motion * .15 * Math.sin(time * 3))
       draw(held)
     },

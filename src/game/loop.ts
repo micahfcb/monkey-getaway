@@ -22,6 +22,7 @@ export type LoopParts = {
   event(event: GameEvent, state: GameState): void
   /** While true the picture goes on and the rules wait: a level opens. */
   hold?(): boolean
+  speed?(): number
   /** The page was hidden. The loop has stopped: show the pause screen. */
   onHidden?(): void
 }
@@ -37,7 +38,7 @@ export type Loop = {
   dispose(): void
 }
 
-export function createLoop({ state, read, draw, event, hold, onHidden }: LoopParts, clock: Clock = browser): Loop {
+export function createLoop({ state, read, draw, event, hold, speed, onHidden }: LoopParts, clock: Clock = browser): Loop {
   const before = copyOf(state)
   let handle = 0, last = 0, rest = 0, running = false, dead = false, awake = WAKE, stop = 0, slow = 0, stops = true
 
@@ -50,7 +51,7 @@ export function createLoop({ state, read, draw, event, hold, onHidden }: LoopPar
       stop -= held
       const slowly = Math.min(slow, dt - held)
       slow -= slowly
-      rest += (held * STOP_SPEED + slowly * SLOW_SPEED + (dt - held - slowly)) * wake
+      rest += (held * STOP_SPEED + slowly * SLOW_SPEED + (dt - held - slowly)) * wake * (speed?.() ?? 1)
       const steps = Math.min(MOST_STEPS, Math.floor(rest / STEP + 1e-6))
       // What a slow device could not do is forgotten.
       rest = Math.max(0, Math.min(rest - steps * STEP, STEP * 0.999))

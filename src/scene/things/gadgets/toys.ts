@@ -1,6 +1,7 @@
 /** A danger fills the middle of a lane. Thick contrasting embroidery
  * shows the safe move even when a whole row is still a few pixels high. */
 import { lamplit, type Loom } from '../../chapters/loom.ts'
+import { gates } from "./gates.ts"
 
 export type Barrier = 'U' | 'D' | 'B' | 'west' | 'east'
 const red = 0xe73444, coral = 0xff6453, gold = 0xffbb42, cream = 0xffedb5
@@ -133,7 +134,7 @@ function rail(m: Loom, high: boolean) {
   return .78
 }
 
-const shapes = { bloom: flower, silk: clock, lantern, ember: cake, honey: instrument, frost: ice, comet: rail }
+const shapes = { ...gates, bloom: flower, silk: clock, lantern, ember: cake, honey: instrument, frost: ice, comet: rail }
 export function obstacle(m: Loom, sign: Barrier) {
   const high = sign === 'D'
   if (sign !== 'U' && sign !== 'D') {

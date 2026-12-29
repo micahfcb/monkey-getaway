@@ -7,15 +7,12 @@ import type { Run } from '../../../sim/rush/run.ts'
 import { hoop, nozzle, pot, socket, tugTo, valve } from '../../../sim/rush/levels/toys.ts'
 import { toward } from '../../../sim/rush/levels/puzzle.ts'
 import type { Frame } from '../../parts.ts'
+import { keepsake, playthings } from './playthings.ts'
 import { basketball, bowTie, flower } from './bodies.ts'
 import { gold, ink, joint, red, teal, white, type Stitch } from './stitch.ts'
 
 const {sin,cos,PI} = Math
 const purple = 0x9041be, cyan = 0x3adcff, sky = 0x2276eb
-const colors: Record<Chapter,number> = {
-  bloom:purple, silk:red, lantern:0xf36a18, ember:0xfd5288, honey:teal, frost:gold, comet:0x513899,
-}
-
 function star(t: Stitch, b: Bone, c: number) {
   for(let i=0;i<5;i++) {
     const a = PI*(.5+.4*i)
@@ -25,15 +22,15 @@ function star(t: Stitch, b: Bone, c: number) {
 
 function projectiles(t: Stitch, chapter: Chapter) {
   const balls = Array.from({length:5},() => {
-    const b = joint(t.root), color = colors[chapter]
+    const b = joint(t.root)
     switch(chapter) {
       case 'bloom':
-        t.puff(b,color,[0,0,0],[.78,.71,.65])
+        t.puff(b,purple,[0,0,0],[.78,.71,.65])
         t.puff(b,0xc189f7,[.48,.46,0],[.34,.29,.35])
         t.puff(b,0xc189f7,[-.51,-.31,.1],[.36,.29,.29])
         break
       case 'silk':
-        t.pad(b,color,[0,0,0],[1.47,1.05,1.1],.16)
+        t.pad(b,red,[0,0,0],[1.47,1.05,1.1],.16)
         for (const d of [-1,1]) t.puff(b,gold,[d*.32,.51,0],[.22,.18,.22],0,8)
         break
       case 'lantern':
@@ -56,6 +53,8 @@ function projectiles(t: Stitch, chapter: Chapter) {
         t.puff(b,purple,[0,0,0],[.64,.64,.64])
         t.ring(b,gold,[0,0,0],.83,.082,false,'satin',14)
         break
+      default:
+        keepsake(t,b,chapter)
     }
     const warn = joint(t.root)
     t.ring(warn,red,[0,0,0],.89,.14,false,'light',12)
@@ -145,6 +144,8 @@ function props(t: Stitch, b: Bone, chapter: Chapter) {
       star(t,one,gold)
       for(let i=0;i<3;i++) t.puff(two,0x493177,[(i-1)*.89,0,0],[.47,.47,.22])
       break
+    default:
+      return playthings(t,one,two,extra,chapter)
   }
   const lit = chapter === 'comet' ? [-1,0,1].map(i => {
     const lamp = joint(two,i*.89,0,.22)

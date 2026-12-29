@@ -6,6 +6,8 @@ import { bendOf, heightAt } from "../../sim/rush/shape.ts";
 import { thrownAt } from "../../sim/rush/ocean.ts";
 import type { Frame } from "../parts.ts";
 import * as act from "./acts.ts";
+import { ride } from "./riding.ts";
+import { mount } from "../../sim/rush/gadgets.ts";
 import { Alive } from "./alive.ts";
 import { surf } from "./sea-acts.ts";
 import type { Figure } from "./figure.ts";
@@ -49,7 +51,13 @@ export class Hero {
     this.sinceGrab += dt; this.bumped += dt; this.grip.to(onVine ? 1 : 0, 60, 1, dt);
     let turnUp = UP, height = 0, long = 0, hangs = false;
 
-    if (onVine) {
+    const riding = goes && mount(s.level.course?.gadgets, rush);
+    if (riding && riding !== "storm") {
+      this.holdAhead = 0;
+      if (riding === "whale") act.swim(p, time, 2);
+      else ride(p, time, clamp(rush.slip / 10, -1, 1), rush.move === "slide");
+      if (k.eating > 0) act.eat(p, time, k.eating, 1);
+    } else if (onVine) {
       const vine = s.level.vines.find((x) => x.id === k.vine)!; toView(k.pos, v); toView(vine.anchor, w); f.holdL.at.copy(v); f.holdL.up.copy(w).sub(v).normalize();
       // The body hangs in line with the vine, but later than the vine.
       up.copy(f.holdL.up).negate(); if (!this.started || !this.hung) { if (!this.started) this.hang.set(up); else { this.hang.x.copy(this.body).sub(v).normalize(); this.hang.v.set(0, 0, 0).addScaledVector(toView(k.vel as Vec3, w), 0.5); } }

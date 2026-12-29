@@ -35,6 +35,42 @@ export function charm(chapter: Exclude<Chapter, "bloom">, y: number, side: numbe
       bead(.074, .247, 6, 1, .4, .195 * side, .096);
       break;
     case "frost": bead(.171, .269, 4, 1, .4); break;
+    case "dino":
+      bead(.168, .21, 10, 1, .4);
+      if (fine) bead(.058, .07, 6, 1, .45, .061, .062);
+      break;
+    case "pirate":
+      bead(.179, .179, 10, 1, .4);
+      if (fine) bead(.068, .089, 4, 1, .45);
+      break;
+    case "egypt":
+      bead(.187, .229, 4, 1, .4);
+      bead(.141, .07, 6, 1, .45);
+      break;
+    case "candy":
+      bead(.15, .15, 8, 1, .4);
+      for (const d of [-1, 1]) bead(.11, .092, 4, 1, .4, .188 * d);
+      break;
+    case "storm":
+      bead(.13, .165, 4, 1, .4, .042, .098);
+      bead(.13, .165, 4, 1, .4, -.042, -.098);
+      break;
+    case "robot":
+      bead(.192, .192, 6, 1, .4);
+      bead(.08, .08, 6, 1, .45);
+      break;
+    case "ghost":
+      bead(.11, .194, 8, 1, .4);
+      if (fine) bead(.086, .099, 4, 1, .45, 0, .182);
+      break;
+    case "whale":
+      bead(.194, .116, 8, 1, .4);
+      bead(.108, .135, 4, 1, .4, .187 * side);
+      break;
+    case "turbo":
+      for (const d of [-1, 1]) bead(.148, .134, 4, 1, .4, d * .122, d * .09);
+      break;
+    case "dream": bead(.216, .271, 8, .46, .4); break;
     case "comet": bead(.237, .237, 10, .54, .4); break;
   }
   const mesh = new BufferGeometry(), n = positions.length / 3;

@@ -15,7 +15,10 @@ import { bodies } from './bodies.ts'
 import { gold, joint, red, Stitch, white } from './stitch.ts'
 
 const {sin,PI} = Math
-const burst = { bloom:'petal', silk:'spark', lantern:'gold', ember:'cotton', honey:'cotton', frost:'drop', comet:'spark' } as const
+const burst = {
+  dino:'leaf', pirate:'gold', egypt:'cotton', candy:'goo', storm:'drop',
+  robot:'spark', ghost:'cotton', whale:'drop', turbo:'gold', dream:'spark',
+  bloom:'petal', silk:'spark', lantern:'gold', ember:'cotton', honey:'cotton', frost:'drop', comet:'spark' } as const
 
 /** The friend waits in a little flying hamper. The front folds down and the
  * friend bounds forward while the toy bows. */

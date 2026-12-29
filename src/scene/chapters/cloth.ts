@@ -99,6 +99,76 @@ const runway: Record<Chapter, [ground: number, piping: number, print: string]> =
     seam = abs(fract(facet.x * .5) - .5);
     fabric += vec3(.04, .07, .12) * line(abs(prism.y - .5), .025);
   `],
+  dino: [0x65935d, 0xd4e584, `
+    // Alternating tracks with a heel and three small toes.
+    vec2 foot = vec2(fract(x + .5) - .5, fract(z / 3.4) - .5);
+    foot.x -= .13 * sign(sin(z * .924));
+    float toes = length(vec2(abs(foot.x) - .133, foot.y - .107));
+    float printMask = max(line(length(foot), .11), max(line(toes, .048), line(length(foot - vec2(0., .161)), .054)));
+    fabric *= .99 - .17 * printMask;
+    seam = abs(fract(z / 6.8 + .05 * cos(x * 3.14)) - .5);
+  `],
+  pirate: [0x318ba9, 0xffde97, `
+    float swell = z * .47 + .13 * sin(uv.x * 1.6);
+    #ifdef MOVING
+      swell += .18 * animate;
+    #endif
+    seam = abs(fract(swell * .5) - .5);
+    fabric *= .94 + .087 * sin(swell * 6.283);
+    fabric = mix(fabric, trim, .19 * line(abs(fract(swell) - .67), .023));
+  `],
+  egypt: [0xb07848, 0xf8cc72, `
+    vec2 brick = fract(vec2(x + floor(z / 2.) * .5, z / 2.));
+    seam = min(min(brick.x, 1. - brick.x), min(brick.y, 1. - brick.y));
+    fabric *= .96 + .13 * brick.y - .09 * brick.x;
+    fabric = mix(fabric, trim, .49 * line(abs(abs(edge - 6.12) + .6 * abs(brick.y - .5) - .32), .056));
+  `],
+  candy: [0xb65982, 0xffdab6, `
+    vec2 sweet = fract(vec2(x + z * .18, z / 2.6)) - .5;
+    float drop = length(sweet);
+    seam = abs(fract(z * .24 + .12 * cos(x * 3.14)) - .5);
+    fabric *= .91 + .16 * line(drop, .29) + .16 * line(length(sweet + vec2(.1, .1)), .068);
+    fabric = mix(fabric, trim, .58 * line(abs(fract(z * .63 - edge * .65) - .5), .25) * step(5.91, edge));
+  `],
+  storm: [0x575797, 0xffde8f, `
+    float flash = abs(fract(x * .5) - .5);
+    seam = abs(fract(z / 3. + .59 * flash) - .5);
+    fabric = mix(fabric, trim, .18 * line(abs(seam - .06), .024));
+    fabric *= .89 + .18 * smoothstep(.01, .47, seam);
+  `],
+  robot: [0x3c647d, 0x73ebc7, `
+    vec2 panel = abs(fract(vec2(x + .5, z / 2.85)) - .5);
+    seam = .5 - max(panel.x, panel.y);
+    fabric *= .79 + .26 * smoothstep(.01, .07, seam);
+    fabric = mix(fabric, trim, .36 * line(length(panel - vec2(.407)), .027));
+  `],
+  ghost: [0x7d3a6b, 0xf2a378, `
+    vec2 tile = abs(fract(vec2(x + .5, z * .31)) - .5);
+    float rose = length(tile - vec2(.128));
+    seam = abs(tile.x + tile.y - .5);
+    fabric = mix(fabric, trim, .14 * line(abs(rose - .127), .024));
+  `],
+  whale: [0x26778e, 0x97edce, `
+    vec2 ripple = uv;
+    #ifdef MOVING
+      ripple += vec2(.67, .18) * animate;
+    #endif
+    float caustic = sin(ripple.x * 1.7 + sin(ripple.y)) + sin(ripple.y * 1.45 + .72 * cos(ripple.x));
+    fabric *= .95 + .28 * line(abs(caustic), .16);
+    seam = abs(fract(z / 3. - .11 * cos(x * 6.283)) - .5);
+  `],
+  turbo: [0x484f69, 0xfff4d3, `
+    seam = abs(fract(z / 6.) - .5);
+    float kerb = mod(floor((edge - 5.81) * 2.) + floor(z * 1.6), 2.);
+    fabric = mix(fabric, mix(vec3(.11, .09, .18), trim, kerb), .72 * step(5.81, edge));
+    fabric = mix(fabric, trim, .54 * line(lane, .022) * line(abs(fract(z / 3.2) - .5), .31));
+  `],
+  dream: [0x5d529e, 0xffccaa, `
+    vec2 pin = abs(fract(vec2(x, z / 3.27)) - .5);
+    seam = abs(fract(z / 4. + .17 * sin(uv.x * .9)) - .5);
+    float star = max(pin.x, pin.y) + min(pin.x, pin.y) * 2.74;
+    fabric = mix(fabric, trim, .22 * line(star, .23));
+  `],
   comet: [0x343d73, 0x87e5f5, `
     // Sleepers and two narrow silver rails for each train.
     seam = abs(fract(z / 1.65) - .5);
@@ -108,7 +178,11 @@ const runway: Record<Chapter, [ground: number, piping: number, print: string]> =
   `],
 };
 
-export function track(chapter: Chapter, end: number, moving: boolean, animate: { value: number }) {
+// In three arenas the creature is the colour of the course. Lay a
+// contrasting carpet under the puzzle while keeping each stitched motif.
+const carpets: Partial<Record<Chapter, number>> = { dino: 0x387888, egypt: 0x456486, candy: 0x795aa5 };
+
+export function track(chapter: Chapter, end: number, moving: boolean, animate: { value: number }, boss = false) {
   const [base, accent, motif] = runway[chapter];
   const order: number[] = [], pos: number[] = [], coords: number[] = [];
   // Flat in the five paths, then a rolled hem and the skirt of the hanging track.
@@ -131,7 +205,7 @@ export function track(chapter: Chapter, end: number, moving: boolean, animate: {
   geometry.setIndex(order);
   geometry.computeVertexNormals();
   const material = new ShaderMaterial({
-    uniforms: { ...look, ...fallen, ground: { value: new Color(base) }, trim: { value: new Color(accent) }, animate },
+    uniforms: { ...look, ...fallen, ground: { value: new Color(boss ? carpets[chapter] ?? base : base) }, trim: { value: new Color(accent) }, animate },
     vertexShader: `varying vec2 stitch; varying vec3 p, n;
       void main() {
         stitch = uv; p = position; n = normal;
@@ -182,7 +256,7 @@ export function track(chapter: Chapter, end: number, moving: boolean, animate: {
 }
 
 export function dome(chapter: Chapter) {
-  const night = chapter === "comet" || chapter === "frost";
+  const night = chapter === "comet" || chapter === "frost" || chapter === "dream" || chapter === "ghost";
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false, uniforms: { ...look },
     vertexShader: `varying vec3 ray;

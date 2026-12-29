@@ -322,3 +322,8 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 
 /* ---------- Calm: feedback stays, movement goes ---------- */
 .calm *, .calm *::before, .calm *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+.options .comfort {position:absolute;z-index:3;right:2%;top:7%;padding:1.8vmin 2.4vmin;font-size:3vmin;background:#155766;color:white;border:.45vmin dashed #fff1ba;border-radius:6vmin;min-height:44px}
+.comfort-choice {display:grid;justify-items:center;gap:1vmin;width:44%;font-size:4vmin;text-align:center}
+.comfort-choice .pic{width:13vmin}
+.comfort-choice span{background:#763f32;color:white;border-radius:6vmin;padding:.8vmin 3vmin}
+.comfort-choice[aria-checked=true] span{background:#166045}
