@@ -1,5 +1,5 @@
 /**
- * The place of the soccer ball in the rush: his goals with their nets, the crab who keeps one of them shut, the ring on the water that shows where he will come down, the small balls that
+ * The place of the soccer ball in the rush: his goals with their nets, the crab who keeps one of them shut, the shade on the water that shows where he will come down, the small balls that
  * jump out from under him, the stands with their fans on both sides, and the raft with the cage. Everything follows from the state, see src/sim/rush/levels/ball.ts.
  * The models are the beach stadium of art/world/soccer.py in one draw call, and the small balls in another one.
  */
@@ -28,7 +28,7 @@ const SEATS = [[-1.3, 0.58, 0.45], [-0.45, 0.58, 0.45], [0.45, 0.58, 0.45], [1.3
 const CAGE = 1.72, HINGE = [-0.33, 0, 0.58] as const, FINE = { low: 9, middle: 12, high: 18 };
 /** Small balls that the friend throws at most, and the seconds that one flies. */
 const SHOTS = 3, SHOT = 0.8;
-const SMALL = 0.62, RED = new Color("#ff9d86"), FANS = ["#ffffff", "#ffe2a0", "#ffc8d8", "#d8f0c8"].map((c) => new Color(c));
+const SMALL = 0.62, FANS = ["#ffffff", "#ffe2a0", "#ffc8d8", "#d8f0c8"].map((c) => new Color(c));
 type Spring = { at: number; speed: number };
 const spring = (): Spring => ({ at: 0, speed: 0 }), swing = (s: Spring, to: number, dt: number, firm: number, calm: number): number => { for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 0.016) { const h = Math.min(left, 0.016); s.speed += ((to - s.at) * firm * firm - s.speed * calm * firm) * h; s.at += s.speed * h; } return s.at; };
 
@@ -36,13 +36,13 @@ export function createBallDen(kit: Kit): Part {
   const root = new Group(); let build: ReturnType<typeof make> | null = null;
   function make({ level }: Setup, soccer: Model, toys: Model) {
     const skin = movingSkin(kit, soccer), box = createToybox(soccer, skin, 120, FINE[kit.quality]);
-    const goals = Array.from({ length: GOALS }, () => ({ frame: box.make("goal"), net: box.make("net"), press: spring(), flat: 0, id: -1 })), crab = box.make("crab"), float = box.make("float"), mark = box.make("mark", RED);
+    const goals = Array.from({ length: GOALS }, () => ({ frame: box.make("goal"), net: box.make("net"), press: spring(), flat: 0, id: -1 })), crab = box.make("crab"), float = box.make("float");
     const cage = box.make("coop"), door = box.make("coopdoor"), ring = box.make("float"); cage.root.scale.setScalar(CAGE); cage.root.add(door.root); door.root.position.set(...HINGE); ring.root.scale.setScalar(2.5);
     const stands = Array.from({ length: STANDS[kit.quality] }, (_, k) => ({ rig: box.make("stand"), fans: SEATS.filter((_, i) => kit.quality === "high" || i % 2 === k % 2).map((at, i) => ({ at, rig: box.make((i + k) % 3 === 1 ? "octo" : "fan", FANS[(i * 3 + k) % 4]), phase: (i * 0.37 + k * 0.21) % 1 })) }));
     // The small balls come from the same stuff as the big one.
     const form = toys.geometry("ball"); form.computeBoundingSphere(); const size = SMALL / form.boundingSphere!.radius, felt = movingSkin(kit, toys), small = new BatchedMesh(MOST + SHOTS, form.attributes.position.count, form.index!.count, felt), shape = form.clone(); shape.deleteAttribute("skinIndex"); shape.deleteAttribute("skinWeight");
     const id = small.addGeometry(shape), pile = (n: number) => Array.from({ length: n }, () => ({ id: small.addInstance(id), o: new Object3D() })), balls = pile(MOST), shots = pile(SHOTS); shape.dispose(); for (const b of [...balls, ...shots]) { small.setVisibleAt(b.id, false); } small.sortObjects = false; small.frustumCulled = false; throwsShade(small, true);
-    const paper = createConfetti(kit); root.add(box.mesh, small, paper.mesh); return { level, paper, box, skin, felt, small, balls, shots, size, goals, crab, float, mark, cage, door, ring, stands, mood: 0, open: 0, arms: 0, shown: 0, point: 0, wet: new Set<number>() };
+    const paper = createConfetti(kit); root.add(box.mesh, small, paper.mesh); return { level, paper, box, skin, felt, small, balls, shots, size, goals, crab, float, cage, door, ring, stands, mood: 0, open: 0, arms: 0, shown: 0, point: 0, wet: new Set<number>() };
   }
   type Den = ReturnType<typeof make>;
   const at: Vec3 = { x: 0, y: 0, z: 0 }, spot: Vec3 = { x: 0, y: 0, z: 0 }, side = (row: number, path: number) => xOf(path) + bendOf(midOf(row));
@@ -83,10 +83,10 @@ export function createBallDen(kit: Kit): Part {
     parts.eye.forEach((eye) => eye.rotation.set(0.1, clamp((s.monkey.pos.x - x) * 0.12, -0.6, 0.6), 0)); b.float.root.position.set(x, 0.08, -z); b.float.root.rotation.set(0.05 * Math.sin(time * 2), time * 0.3, 0); b.float.root.scale.setScalar(1.7);
   }
 
-  /** The ring on the water goes along with him who is looked at. When it stands still, he is in the air and cannot turn any more. */
-  function aim(b: Den, s: GameState, goal: Goal | null, dt: number, time: number): void {
-    const { foe } = s.rush!, { mode, modeTime } = s.boss!, on = !!goal && (mode === "aim" || foe!.ride >= 0); b.shown += ((on ? 1 : 0) - b.shown) * (1 - Math.exp(-14 * dt)); b.mark.show(b.shown > 0.02); if (b.shown <= 0.02) return;
-    if (goal && on) { spot.z = midOf(goal.row) - 1.6; spot.x = foe!.side + bendOf(spot.z); } const fast = foe!.ride >= 0 ? 26 : 8 + 6 * modeTime; b.mark.root.position.set(spot.x, 0.16, -spot.z); b.mark.root.rotation.y = foe!.ride >= 0 ? 0 : time * 2; b.mark.root.scale.setScalar(Math.max(0.001, b.shown * (foe!.ride >= 0 ? 1.75 : 1.45) * (1 + 0.1 * Math.sin(time * fast))));
+  /** His shade on the water goes along with him who is looked at. When it stands still, he is in the air and cannot turn any more, and it grows. It is dark, so that nobody takes it for a prize. */
+  function aim(b: Den, s: GameState, goal: Goal | null, dt: number): void {
+    const { foe } = s.rush!, { mode } = s.boss!, on = !!goal && (mode === "aim" || foe!.ride >= 0); b.shown += ((on ? 1 : 0) - b.shown) * (1 - Math.exp(-14 * dt)); if (b.shown <= 0.02) return;
+    if (goal && on) { spot.z = midOf(goal.row) - 1.6; spot.x = foe!.side + bendOf(spot.z); } spot.y = 0.1; kit.shadeUnder(spot, b.shown * (1.5 + 0.9 * Math.max(0, foe!.ride)), 1.3);
   }
 
   function fling(b: Den, s: GameState): void {
@@ -98,9 +98,9 @@ export function createBallDen(kit: Kit): Part {
     for (; n < MOST; n++) b.small.setVisibleAt(b.balls[n].id, false);
   }
 
-  /** The stands swim along both banks. All fans hop in one wave, hold their breath when he aims, and go wild when a ball is in a net. */
+  /** The stands swim along both banks. All fans hop in one wave, hold their breath when he aims, and go wild when the monkey has beaten him. When he is stuck by his own fault they only stare. */
   function crowd(b: Den, s: GameState, dt: number, time: number): void {
-    const { mode } = s.boss!, calm = kit.reducedMotion ? 0.3 : 1, glad = mode === "slip" || mode === "dizzy" || mode === "wobble" || mode === "bow" ? 1 : mode === "aim" || mode === "gnaw" ? 0.06 : mode === "laugh" ? 0.12 : 0.3; b.mood += (glad - b.mood) * (1 - Math.exp(-(glad > b.mood ? 14 : 5) * dt));
+    const { mode } = s.boss!, calm = kit.reducedMotion ? 0.3 : 1, glad = mode === "slip" || mode === "dizzy" || mode === "bow" ? 1 : mode === "aim" || mode === "gnaw" ? 0.06 : mode === "laugh" || mode === "wobble" ? 0.12 : 0.3; b.mood += (glad - b.mood) * (1 - Math.exp(-(glad > b.mood ? 14 : 5) * dt));
     const { shore } = s.level, half = shore.length / 2, n = b.stands.length, first = Math.floor((s.rush!.z - 2) / EVERY);
     b.stands.forEach((stand, k) => {
       // Each stand has its own place on the way, and takes a new one ahead when it is behind the lens.
@@ -126,8 +126,8 @@ export function createBallDen(kit: Kit): Part {
   return {
     root,
     async prepare(setup) { const [soccer, toys] = await Promise.all(["soccer", "toys"].map((name) => kit.loadModel(`models/world/${name}`))); build = make(setup, soccer, toys); },
-    frame({ state: s, dt, time, camera }) { const b = build; if (!b || !s.boss || !s.rush?.foe) return; const goal = frameOf(b, s, dt, time); aim(b, s, goal, dt, time); fling(b, s); crowd(b, s, dt, time); tow(b, s, dt, time); point(b, s, goal, dt); b.box.flush(camera.position); },
-    event(e) { const b = build; if (!b) return; if (e.type === "bossHit") b.paper.shoot(e.stage === 3 ? 1 : 0.6); else if (e.type === "bossWon") b.paper.shoot(1); else if (e.type === "tear") b.paper.shoot(0.3); else if (e.type === "restart" || e.type === "bend") b.paper.stop(); },
+    frame({ state: s, dt, time, camera }) { const b = build; if (!b || !s.boss || !s.rush?.foe) return; const goal = frameOf(b, s, dt, time); aim(b, s, goal, dt); fling(b, s); crowd(b, s, dt, time); tow(b, s, dt, time); point(b, s, goal, dt); b.box.flush(camera.position); },
+    event(e) { const b = build; if (!b) return; if (e.type === "bossHit") b.paper.shoot(e.stage === 3 ? 1 : 0.6); else if (e.type === "bossWon") b.paper.shoot(1); else if (e.type === "restart" || e.type === "bend") b.paper.stop(); },
     clear() { const b = build; if (!b) return; build = null; b.box.clear(); b.small.dispose(); b.paper.dispose(); b.skin.dispose(); b.felt.dispose(); root.clear(); },
   };
 }

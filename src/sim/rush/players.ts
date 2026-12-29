@@ -50,9 +50,9 @@ export function person(react: number, wrong: number, seed: number, { sees = 2.2,
     if (r.z < last - 1) row = -1
     last = r.z
     const rules = knows ? level.course!.foe?.rules : undefined, key = rules?.key(s) ?? null
-    if (r.foe && r.foe.ride >= 0) {
+    if (r.foe && r.foe.ride >= 0 && !r.lesson?.waiting) {
       row = -1; const now = rules?.now(s); if (!now) { press = -1; return [] }
-      if (press < 0) press = roll() < wrong * 0.6 ? 9 : react * 0.5 * (0.75 + 0.5 * roll())
+      if (press < 0) press = roll() < wrong * 0.6 ? 9 : react * (0.75 + 0.5 * roll())
       return (press -= dt) < 0 ? [now] : []
     }
     // The way waits for him. He finds the button after a while, or a wrong one.

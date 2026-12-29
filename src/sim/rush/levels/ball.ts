@@ -4,7 +4,8 @@
  * What beats him: he always comes to the path of the monkey, and once in a round he leaps at him. A goal stands on one path, open to his side (`*`).
  * On the ground he still turns after the monkey. In the air he cannot: whoever hangs before the goal then, and leaves now, sees him fly into the net.
  * Too early: he comes along. Not at all: the monkey bumps into the net, and he bounces off. On another path he only makes a big splash.
- * Seen before: at `~` he shows off, does not look, and falls into a goal by himself. The stands cheer.
+ * Seen before: at `~` he shows off, does not look, and falls into a goal by himself. Nobody cheers: it does not count.
+ * In the first round the way waits: before the goal until the monkey hangs there, and in the air until it leaves.
  *
  * `mode`, and what the picture shows:
  *   show   at the start, chest out          run    bounces, high and low         crack  a hard landing: small balls fly
@@ -29,6 +30,8 @@ export const SIT = 0.55, HOP = 0.52, FLY = 0.95
 const STUCK = 1.8, LAUGH = 1.7
 /** Metres before the goal where he takes off to jump over it, and before an act from where he goes to its place. */
 const OVER = 4.2, NEAR = 12
+/** The lesson: this share of his leap is over when the way stands still. */
+const ASKS = 0.3
 /** So far beside the path of the monkey he bounces, as a share of the way to the next path: on the line itself the vines would hide him. */
 const ASIDE = 0.45
 
@@ -146,10 +149,16 @@ function act(s: Run, dt: number, events: GameEvent[]): void {
 }
 
 const rules: FoeRules = {
-  lead: CLOSE, reach: SHOWN, stand: 0,
+  lead: CLOSE, reach: SHOWN, stand: 0, patient: { after: 0.35, slow: 0.3 },
   begin(s) { const r = s.rush, foe = r.foe!; foe.lead = bendAt(s).stage === 0 ? FAR : FACE; foe.z = r.z + foe.lead; foe.side = xOf(r.path + ASIDE * away(r.path)) },
   step(s, dt, events) { act(s, dt, events); stomp(s, events) },
   key(s) { const { key } = s.rush.foe!, m = marksOf(s)[key]; return m ? { row: m.row, path: m.path } : null },
+  // First to the path of the goal, before he sits down to leap. Then away from it, while he hangs in the air.
+  teach(s) {
+    const { rush: r } = s, foe = r.foe!, goal = nextGoal(s); if (!goal || bendAt(s).stage === 0 || s.boss!.mode === 'laugh') return null
+    if (foe.ride >= 0) return foe.ride > ASKS && foe.right && r.path === pathOf(foe.side) ? { wants: r.path >= 2 ? 'left' : 'right', far: 0, step: 1, of: 2 } : null
+    const far = aimZ(s, goal.row) - 0.3 - r.z; return r.path !== goal.path && far < NEAR ? { wants: goal.path < r.path ? 'left' : 'right', far, step: 0, of: 2 } : null
+  },
   now(s) { const foe = s.rush.foe!, { path } = s.rush; return foe.ride >= 0.05 && foe.right && path === pathOf(foe.side) ? { type: 'lane', way: path >= 2 ? -1 : 1 } : null },
 }
 
@@ -169,7 +178,7 @@ export const ball = bossLevel({
 .~... ...o.
 .....
 .....
-ll.ll ..o..
+lll.l ...o.
 .....
 ..... ...o.
 .....
@@ -179,10 +188,10 @@ ll.ll ..o..
 `], [`
 .....
 .....
-.l.l. ..o..
+.lll. .o...
 .....
 .....
-LL.LL ..d..
+.LLL. ..d..
 .....
 .....
 .....
@@ -193,7 +202,7 @@ LL.LL ..d..
 `], [`
 .....
 .....
-ll.ll .u...
+.lll. .u...
 .....
 .....
 L.LLL .d...

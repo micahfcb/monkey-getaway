@@ -265,6 +265,7 @@ LLLLL
 ..... ggg.g
 ..... ggg.g
 ..... ggg.g
+..... ggg.g
 ..L.. ggg.g
 ....% ggg.g
 ....% ggg.g

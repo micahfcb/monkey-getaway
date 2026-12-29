@@ -108,12 +108,14 @@ export class Loop {
 
   /** The rush: he jumps, or sits in the water like in a bath, and in both he shows how much he likes it. */
   private perform(r: Role, { hop }: LuPose, x: Record<keyof typeof FEEL, number>): void {
+    // Open is quite open, and shut is quite shut, so that nobody has to guess.
+    if (r.mode !== "bow") x.shut = 1 - r.open;
     if (r.mode === "bow") { x.frown = -0.8; x.lid = 0.05; x.mouth = 0.6; return; }
     // What the butterfly does to him must be seen from far away.
     if (r.mode === "wobble") { x.sway *= 1.7; x.lean *= 1.3; x.mouth = 0.8; x.round = 0.9; x.swirl = 1; return; }
     if (r.mode !== "still") return; const up = clamp(hop / LU.hop, 0, 1), low = clamp(-hop / LU.sink, 0, 1);
-    if (low > 0.02) { x.shut *= 1 - low; x.upL = x.upR = act.mix(x.upL, 0.9, low); x.frontL = x.frontR = act.mix(0.35, 0.2, low); x.lid = act.mix(0.16, 0.5, low); x.frown = act.mix(0.35, -0.8, low); x.brow = 0.8 * low; x.mouth = 0.35 * low; x.cheeks = 0.4 * low; x.sway *= 1 - 0.6 * low; }
-    else if (up > 0.02) { x.shut *= 0.3; x.tall = act.mix(-0.055, 0.05, act.smooth(0, 0.5, up)); x.upL = x.upR = act.mix(-0.6, 0.9, up); x.frown = -0.1; x.brow = 0.6; x.mouth = 0.5 * up; x.lid = 0.05; }
+    if (low > 0.02) { x.upL = x.upR = act.mix(x.upL, 0.9, low); x.frontL = x.frontR = act.mix(0.35, 0.2, low); x.lid = act.mix(0.16, 0.5, low); x.frown = act.mix(0.35, -0.8, low); x.brow = 0.8 * low; x.mouth = 0.35 * low; x.cheeks = 0.4 * low; x.sway *= 1 - 0.6 * low; }
+    else if (up > 0.02) { x.tall = act.mix(-0.055, 0.05, act.smooth(0, 0.5, up)); x.upL = x.upR = act.mix(-0.6, 0.9, up); x.frown = -0.1; x.brow = 0.6; x.mouth = 0.5 * up; x.lid = 0.05; }
   }
 
   private begin(r: Role): void {

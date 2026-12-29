@@ -9,7 +9,7 @@
  *
  * `mode`, and what the picture shows. How high he is, how deep he sits in the water and where the butterfly is: `luAt`.
  *   show    before the start           turn    he rolls sideways over the paths     snap   he stands there, shut       roll   he rolls ahead along the bank
- *   still   he waits, open: he hops, or he bathes      wobble   the butterfly has flown through him
+ *   still   he waits, open, only here: he hops, or he bathes      wobble   the butterfly has flown through him
  *   laugh   the monkey bounced off     slip    the monkey flew through, he spins    dizzy  he staggers, stars around him      bow   lost
  */
 import type { Command, GameEvent, Vec3 } from '../../types.ts'
@@ -31,6 +31,8 @@ const TEASE = 10
 const FAR = 38, FACE = 7.5
 /** One hop, in seconds. The last one is at its top when the player is there. */
 const HOP = 1
+/** Modes in which his curtain is open. */
+const OPEN = new Set(['still', 'wobble', 'slip', 'dizzy', 'bow'])
 /** What gets him through, for each bend, mirrored ones too: up while he hops, down while he bathes. */
 const HOW = ['up', 'up', 'down', 'down', 'up', 'up', 'down', 'down'] as const
 
@@ -81,10 +83,10 @@ function trick(s: Run, a: Act, left: number): number { return !shown(s, a) ? 1 :
 /** From 0 to 1, `left` seconds before the hop that counts. That one is the highest, and as long as a leap. */
 const hopAt = (left: number) => Math.abs(Math.cos((Math.PI * left) / HOP)) * (left < HOP / 2 ? 1 : 0.6)
 
-/** His curtain. It snaps shut before somebody who comes at a wrong height, and stays shut while he laughs at him. */
+/** His curtain is open only where it counts: while he waits there with his middle free. Everywhere else it is shut. It also snaps shut before somebody who comes at a wrong height. */
 function shut(s: Run, next: Act | null, left: number): boolean {
-  const { mode, modeTime } = s.boss!, foe = s.rush.foe!
-  return mode === 'snap' || mode === 'turn' || (mode === 'laugh' && modeTime < 0.9) || (mode === 'still' && foe.ride >= 0 && left < 0.14 && !fits(s, next!.how) && !foe.right)
+  const { mode } = s.boss!, foe = s.rush.foe!
+  return !OPEN.has(mode) || (mode === 'still' && foe.ride >= 0 && left < 0.14 && !fits(s, next!.how) && !foe.right)
 }
 
 export type LuPose = { /** His feet over the water, below 0 while he bathes. */ hop: number; /** 0 shut, 1 open. */ open: number; /** The butterfly, or null. */ fly: Vec3 | null; /** The middle of him, in the world. */ middle: Vec3; /** The help glows in him. */ glow: boolean }
@@ -123,7 +125,7 @@ export function cageOfLu(s: Run, into: Vec3): Vec3 {
 }
 
 const rules: FoeRules = {
-  lead: 16.5, stand: 0.1,
+  lead: 16.5, stand: 0.1, patient: { after: 0.35, slow: 0.33 },
   begin(s) { const foe = s.rush.foe!, w = wants(s), b = s.boss!; b.parts[1] ??= { id: 'cage', pos: { x: 0, y: 0, z: 0 }, on: true }; tow(s, 1); foe.z = w.z; foe.side = w.side; foe.lead = foe.z - s.rush.z; s.boss!.open = 1; s.boss!.spin = 0 },
   step(s, dt, events) {
     const { rush: r, own } = s, foe = r.foe!, b = s.boss!

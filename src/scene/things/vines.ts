@@ -15,7 +15,7 @@ import { clamp } from "../random.ts";
 export const GRIP = 4.3;
 /** The rush, at a vine that a boss has only half gnawed: so far below its branch is the bite, and so it trembles. Renderer axes, at the hand. */
 export const BITTEN = 2.1;
-/** The vine that beats a boss: it swings widely by itself, thick and golden, so that nobody takes it for one of the others. `near`: metres to the monkey. Right before him it hangs still, or he would miss it. */
+/** The vine that beats a boss: it swings widely by itself, a thick candy cane in red and white without leaves, so that nobody takes it for one of the others. `near`: metres to the monkey. Right before him it hangs still, or he would miss it. */
 export const tremble = (time: number, near = 9): [number, number] => { const wide = 0.15 + 0.85 * clamp((near - 2) / 5); return [wide * (0.75 * Math.sin(time * 4.4) + 0.05 * Math.sin(time * 27)), wide * (0.25 * Math.sin(time * 3.1 + 1) + 0.04 * Math.sin(time * 33))]; };
 /** So much thicker than the others it is. */
 const KEY = 2.1;
@@ -79,7 +79,7 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
   /** x, z: how far the grip is from straight below. vx, vz: its speed. Both in renderer axes. */
   const all = vines.map((vine, i) => ({ vine, top: toView(vine.anchor, new Vector3()), x: 0, z: 0, vx: 0, vz: 0, bx: 0, bz: 0, stretch: 1, held: 0, lit: 0, down: 0, up: 0, grown: 1, phase: i * 2.4, hand: new Vector3() }));
   const m = new Matrix4(), q = new Quaternion(), way = new Vector3(), size = new Vector3(1, 1, 1), hand = new Vector3(), tie = new Vector3(), spot = { x: 0, y: 0, z: 0 };
-  const { course } = setup.level, half = new Map((course?.marks ?? []).flatMap((x, i) => (x.sign === "*" ? [[course!.vine[x.row][x.path]!, i] as const] : [])));
+  const { course } = setup.level, /** Only the beaver gnaws. At another boss `*` is no vine. */ half = new Map((setup.level.boss === "beaver" ? course!.marks : []).flatMap((x, i) => (x.sign === "*" ? [[course!.vine[x.row][x.path]!, i] as const] : [])));
   /** The rivers: vines that slide on ropes, and the handles of zip lines. */
   const slides = new Map((course?.river.slides ?? []).map((x) => [x.vine, x] as const)), zips = new Map((course?.river.zips ?? []).map((x) => [x.vine, x] as const));
   return {

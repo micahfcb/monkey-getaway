@@ -46,8 +46,8 @@ export const CROWN = { near: 1.35, after: 5, gift: 10 }
 export const FRIEND = { all: 4, ahead: 3, most: 3.8, flees: 0.06, closes: 0.27, fall: 1.6, touch: 0.7, past: -0.5, dash: 1.2, gift: 5 }
 /** Bananas are eaten in passing, from so far away. */
 export const FRUIT = { near: 1.2 }
-/** A boss. Seconds: leaves close and open before the lens, the moment after a hit, the walk after the last one. Without a hit, so many seconds until the friend points, the key glows, and words come. */
-export const FOE = { hearts: 3, close: 0.3, open: 0.4, struck: 1.7, bow: 4.2, hints: [25, 50, 75] as const }
+/** A boss. Seconds: leaves close and open before the lens, the moment after a hit, the walk after the last one. Without a hit, so many seconds until the friend points, the key glows, and words come. `drills`: rounds in which the way waits until the player does what beats him, and `patience`: at most so many seconds for each step. */
+export const FOE = { hearts: 3, drills: 2, patience: 10, close: 0.3, open: 0.4, struck: 1.7, bow: 4.2, hints: [25, 50, 75] as const }
 /** What a boss throws: seconds that it is on its way, and how high its middle is when it is low or high. */
 export const THROWN = { time: 2, low: 0.55, high: 3.3, hop: 1.45, touch: 0.45 }
 /** Seconds of the last flight to the friends, and of the first dance. */

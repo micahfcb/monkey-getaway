@@ -5,7 +5,7 @@
  * next one: the same stage again, or the next stage after a hit. A bend is one round, at most 12 seconds.
  * The frame knows the hearts, the bends, the hints and the end. What a boss does and what beats him is in his own file: `FoeRules`.
  */
-import type { BossId, Command, GameEvent, Level, PlaceId } from '../types.ts'
+import type { BossId, Command, GameEvent, Level, Move, PlaceId } from '../types.ts'
 import { mix, smooth } from '../math.ts'
 import { buildCourse, type Mark } from './course.ts'
 import type { Run } from './run.ts'
@@ -30,6 +30,10 @@ export type FoeRules = {
   /** For the scripted players who know the key: where one has to be, or null while nobody can know it yet, and what to press at this moment. */
   key(s: Run): { row: number; path: number; /** And what he does there, if not only being there. */ move?: 'leap' | 'slide' } | null
   now(s: Run): Command | null
+  /** So many seconds after `now` has begun to ask, the way goes on only at this share of its speed until the press comes. So a slow child has 1.8 seconds or more, and a quick one feels nothing. */
+  patient?: { after: number; slow: number }
+  /** Until the first heart is gone: the press that the way waits for, how many metres before it stands still, and which step of the lesson it is. */
+  teach?(s: Run): { wants: Move; far: number; step: number; of: number } | null
   /** For the checker: what is wrong with a bend. Only for a boss whose key is not a place `*`. */
   bad?(level: Level, bend: { from: number; to: number }): string[]
 }
