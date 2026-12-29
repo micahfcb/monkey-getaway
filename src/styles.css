@@ -154,6 +154,7 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .friend.no1 > .pic { animation: refuse1 360ms; }
 /* Under the real monkey: the scene shows him there. */
 .pick > .name { left: 65%; margin-left: calc(var(--s) * -17); top: calc(var(--s) * 74); }
+.pick > .name > span:last-child { font-size: calc(var(--s) * 5); }
 
 /* ---------- Pause, settings ---------- */
 .board { position: relative; }
@@ -241,33 +242,38 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .hud-root { position: absolute; inset: 0; pointer-events: none; }
 .move.called > .pic { animation: call 520ms ease-in-out infinite; }
 .hud-root.away > :not(.display) { display: none; }
-/* The sewn hand beside a big arrow: the thumb comes down, swipes, and lifts. It stands near a lower corner, where a thumb rests. The tip of the thumb lies at 36.4 % and 21 % of its picture. */
-.hand { position: absolute; width: 0; height: 0; opacity: 0; visibility: hidden; transition: opacity 160ms, visibility 160ms, scale 260ms var(--spring); bottom: calc(var(--u) * var(--y) + var(--safe-b)); --y: 23; --x: 33; --turn: -32deg; --side: 1; }
+/* The sewn hand on a big arrow: the finger comes down, goes along the arrow, and lifts. The tip lies at 40.8 % and 19.2 % of its picture, and rests on the middle of the arrow. The hand never lies before the finger, so the point of the arrow stays free.
+   Everything stands in a lower corner, over the bank. What he must dodge or leap over is in the middle. */
+.hand { position: absolute; width: 0; height: 0; opacity: 0; visibility: hidden; transition: opacity 160ms, visibility 160ms, scale 260ms var(--spring); bottom: calc(min(var(--u) * var(--y), var(--y) * .93vh) + var(--safe-b)); --y: 35; --x: 27; --turn: 14deg; --side: 1; --far: 11; }
 .hand.show { opacity: 1; visibility: visible; }
-.hand[data-at="left"] { left: calc(var(--u) * var(--x) + var(--safe-l)); --dx: -1; --dy: 0; --way: 180deg; --turn: 32deg; --side: -1; }
+.hand[data-at="left"] { left: calc(var(--u) * var(--x) + var(--safe-l)); --dx: -1; --dy: 0; --way: 180deg; --turn: -14deg; --side: -1; }
 .hand[data-at="right"] { right: calc(var(--u) * var(--x) + var(--safe-r)); --dx: 1; --dy: 0; --way: 0deg; }
-.hand[data-at="up"] { right: calc(var(--u) * var(--x) + var(--safe-r)); --x: 27; --y: 31; --dx: 0; --dy: -1; --way: -90deg; }
-.hand[data-at="down"] { right: calc(var(--u) * var(--x) + var(--safe-r)); --x: 27; --y: 31; --dx: 0; --dy: 1; --way: 90deg; }
+.hand[data-at="up"], .hand[data-at="down"] { right: calc(min(var(--u) * 24, 14vw) + var(--safe-r)); --y: 34; --dx: 0; --far: 9; }
+.hand[data-at="up"] { --dy: -1; --way: -90deg; --turn: -58deg; }
+.hand[data-at="down"] { --dy: 1; --way: 90deg; --turn: -112deg; }
 .hand.larger { scale: 1.2; }
-.hand .arrow { position: absolute; width: calc(var(--u) * 38); left: calc(var(--u) * -19); top: calc(var(--u) * -24); transform: rotate(var(--way)); }
-.hand:is([data-at="up"], [data-at="down"]) .arrow { left: calc(var(--u) * -40); top: calc(var(--u) * -12); }
+.hand .arrow { position: absolute; width: calc(var(--u) * 38); left: calc(var(--u) * -19); top: calc(var(--u) * -11.9); transform: rotate(var(--way)); }
+.hand:is([data-at="up"], [data-at="down"]) .arrow { width: calc(var(--u) * 33); left: calc(var(--u) * -16.5); top: calc(var(--u) * -10.3); }
 .hand .arrow .pic { filter: drop-shadow(0 0 calc(var(--u) * 1.4) rgb(255 244 194 / .9)); }
 .hand.show .arrow .pic { animation: points 1.5s ease-in-out infinite; }
-@keyframes points { 0%, 100% { transform: translateX(-3%); } 55% { transform: translateX(6%) scale(1.06); } }
-.hand > span { position: absolute; display: block; width: calc(var(--u) * 26); left: calc(var(--u) * -9.5); top: calc(var(--u) * -9.4); transform-origin: 36.4% 21%; }
+@keyframes points { 0%, 100% { transform: translateX(-3%); } 55% { transform: translateX(4%) scale(1.04); } }
+.hand > span { position: absolute; display: block; width: calc(var(--u) * 21); left: calc(var(--u) * -8.6); top: calc(var(--u) * -6.4); transform-origin: 40.8% 19.2%; }
 .hand.show > span { animation: swipes 1.5s infinite; }
-.hand > span > .pic { transform-origin: 36.4% 21%; transform: rotate(var(--turn)) scaleX(var(--side)); }
+.hand > span > .pic { transform-origin: 40.8% 19.2%; transform: rotate(var(--turn)) scaleX(var(--side)); }
 @keyframes swipes {
-  0%, 100% { transform: translate(calc(var(--dx) * var(--u) * -13), calc(var(--dy) * var(--u) * -13)) scale(1.16); }
-  16%, 24% { transform: translate(calc(var(--dx) * var(--u) * -13), calc(var(--dy) * var(--u) * -13)); animation-timing-function: cubic-bezier(.4, 0, .3, 1); }
-  60%, 66% { transform: translate(calc(var(--dx) * var(--u) * 13), calc(var(--dy) * var(--u) * 13)); } 76% { transform: translate(calc(var(--dx) * var(--u) * 13), calc(var(--dy) * var(--u) * 13)) scale(1.16); }
+  0%, 100% { transform: translate(calc(var(--dx) * var(--u) * var(--far) * -1), calc(var(--dy) * var(--u) * var(--far) * -1)) scale(1.16); }
+  16%, 24% { transform: translate(calc(var(--dx) * var(--u) * var(--far) * -1), calc(var(--dy) * var(--u) * var(--far) * -1)); animation-timing-function: cubic-bezier(.4, 0, .3, 1); }
+  60%, 66% { transform: translate(calc(var(--dx) * var(--u) * var(--far)), calc(var(--dy) * var(--u) * var(--far))); } 76% { transform: translate(calc(var(--dx) * var(--u) * var(--far)), calc(var(--dy) * var(--u) * var(--far))) scale(1.16); }
 }
-/* With the buttons on, the thumb presses the real button, and the button sinks with it. */
+/* With the buttons on, the finger presses the real button, and the button sinks with it. */
 .swiped .move { display: none; }
 .pressed .hand .arrow { display: none; }
 .pressed .hand:is([data-at="left"], [data-at="right"]) { --x: 20; --y: 17; }
-.pressed .hand:is([data-at="up"], [data-at="down"]) { --x: 22; --y: 43; }
-.pressed .hand[data-at="down"] { left: calc(var(--u) * var(--x) + var(--safe-l)); right: auto; --turn: 32deg; --side: -1; }
+.pressed .hand[data-at="left"] { --turn: -52deg; }
+.pressed .hand[data-at="right"] { --turn: 52deg; }
+.pressed .hand { bottom: calc(var(--u) * var(--y) + var(--safe-b)); }
+.pressed .hand:is([data-at="up"], [data-at="down"]) { right: calc(var(--u) * var(--x) + var(--safe-r)); --x: 22; --y: 43; --turn: 14deg; }
+.pressed .hand[data-at="down"] { left: calc(var(--u) * var(--x) + var(--safe-l)); right: auto; --turn: -14deg; --side: -1; }
 .pressed .hand.show > span { animation: press-show 1.1s ease-in-out infinite; }
 @keyframes press-show { 0%, 100% { transform: translateY(17%) scale(1.1); } 38%, 58% { transform: none; } }
 .move.shown > .pic { animation: sink 1.1s ease-in-out infinite; }
@@ -279,13 +285,13 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .dash .pic { width: calc(var(--u) * 5.4); margin: calc(var(--u) * -1.35) 0 0 calc(var(--u) * -2.7); }
 .flies-off .pic { width: calc(var(--u) * 17); margin: calc(var(--u) * -5.3) 0 0 calc(var(--u) * -8.5); }
 /* One little button for each time that he has done it. */
-.pips { position: absolute; --high: 48; bottom: calc(var(--u) * var(--high) + var(--safe-b)); display: flex; gap: calc(var(--u) * 1.6); opacity: 0; transition: opacity 200ms; }
+.pips { position: absolute; --high: 49; bottom: calc(min(var(--u) * var(--high), var(--high) * .93vh) + var(--safe-b)); display: flex; gap: calc(var(--u) * 1.6); opacity: 0; transition: opacity 200ms; }
 .pips.show { opacity: 1; }
-/* Right above the hand, or above the button. */
-.pips[data-at="left"] { left: calc(var(--u) * 20 + var(--safe-l)); }
-.pips[data-at="right"] { right: calc(var(--u) * 20 + var(--safe-r)); }
-.pips[data-at="up"], .pips[data-at="down"] { --high: 53; right: calc(var(--u) * 33 + var(--safe-r)); }
-.pressed .pips { --high: 34; }
+/* Right above the arrow, or above the button. */
+.pips[data-at="left"] { left: calc(var(--u) * 13 + var(--safe-l)); }
+.pips[data-at="right"] { right: calc(var(--u) * 13 + var(--safe-r)); }
+.pips[data-at="up"], .pips[data-at="down"] { --high: 54; right: calc(min(var(--u) * 24, 14vw) - var(--u) * 14 + var(--safe-r)); }
+.pressed .pips { --high: 34; bottom: calc(var(--u) * var(--high) + var(--safe-b)); }
 .pressed .pips[data-at="left"], .pressed .pips[data-at="down"] { left: calc(var(--u) * 4 + var(--safe-l)); right: auto; }
 .pressed .pips[data-at="right"], .pressed .pips[data-at="up"] { right: calc(var(--u) * 4 + var(--safe-r)); }
 .pressed .pips:is([data-at="up"], [data-at="down"]) { --high: 57; }

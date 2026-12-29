@@ -91,6 +91,8 @@ test('the practice comes first, and whoever is further already gets it offered o
 })
 test('a lost run helps the next one, and a win ends the help', () => {
   const s = createGame(WAY[1].level); s.stats.resets = 1; const { id } = s.level
+  assert.deepEqual(afterRun(fresh(), s).help[id]?.lost ?? 0, 0, 'whoever only watched gets no help')
+  Object.assign((s as unknown as { own: object }).own, { swipes: 9, asides: 9 })
   let p = afterRun(afterRun(fresh(), s), s); assert.equal(p.help[id].lost, 2); assert.deepEqual(repaired(JSON.parse(JSON.stringify(p))), p)
   s.phase = 'won'; p = afterRun(p, s); assert.deepEqual(p.help, {})
 })

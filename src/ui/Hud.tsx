@@ -1,5 +1,5 @@
 /**
- * The display during play: the drawn parts of ui/rush, and a sewn hand that shows a thumb what it can do. It gets the state in every picture,
+ * The display during play: the drawn parts of ui/rush, and a sewn hand that shows a finger what it can do. It gets the state in every picture,
  * and writes to the page by itself, without React.
  */
 import { memo, useImperativeHandle, useRef, type Ref } from 'react'
@@ -88,7 +88,7 @@ export const Hud = memo(function Hud({ hidden, buttons, crew, onMove, onPause, o
     <div ref={root} className={`hud-root ${buttons ? 'pressed' : 'swiped'} ${hidden ? 'away' : ''}`}>
       <Trail ref={trail} />
       <Display ref={display} hidden={hidden} buttons={buttons} crew={crew} onMove={onMove} onPause={onPause} calm={calm} />
-      <div ref={hand} className="hand" aria-hidden="true"><div className="arrow"><Pic name="swipe" /></div><span><Pic name="thumb" /></span></div>
+      <div ref={hand} className="hand" aria-hidden="true"><div className="arrow"><Pic name="swipe" /></div><span><Pic name="point" /></span></div>
       <div ref={pips} className="pips" aria-hidden="true">{[0, 1, 2].map((i) => <span key={i}><Pic name="pip-on" /></span>)}</div>
       <div ref={point} className="help point"><Label long><span ref={says} /></Label></div>
       {onSkip && !hidden && <Press pic="tag" label={WORDS.skip} className="skip" onTap={onSkip}><span>{WORDS.skip}</span><Pic name="b-right" className="what" /></Press>}

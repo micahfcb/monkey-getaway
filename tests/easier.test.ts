@@ -7,7 +7,7 @@ import { queensFor } from '../src/sim/rush/help.ts'
 import { LEVELS_BY_NAME } from '../src/sim/rush/levels/index.ts'
 import { blind, person, play } from '../src/sim/rush/players.ts'
 import type { Run } from '../src/sim/rush/run.ts'
-import { midOf, zOf } from '../src/sim/rush/shape.ts'
+import { midOf, REACH, zOf } from '../src/sim/rush/shape.ts'
 import { ADAPT, FOE, QUEENS } from '../src/sim/rush/tuning.ts'
 import type { Command, GameEvent, GameState, Level, Move } from '../src/sim/types.ts'
 
@@ -17,6 +17,8 @@ const open = (n: number) => '..... .....\n'.repeat(n)
 function run(s: GameState, done: () => boolean, hand: () => Command[] = () => [], most = 90): GameEvent[] {
   const all: GameEvent[] = []; for (let t = 0; t < most * 60 && !done(); t++) all.push(...step(s, hand())); return all
 }
+/** He has really played: once to each side at the start. Without that a run counts for nothing. */
+const plays = (s: GameState): GameState => { run(s, () => s.phase === 'swing'); step(s, [press('left')]); run(s, () => false, () => [], 0.5); step(s, [press('right')]); return s }
 const falls = (events: GameEvent[]) => events.filter((e) => e.type === 'fall').length
 
 test('nobody can lose the practice, whatever he presses', () => {
@@ -47,7 +49,7 @@ test('a press a little too late still saves him, and one much too late does not'
   assert.equal(pressed('ttttt', 'up', 0.15), 0); assert.equal(pressed('..w..', 'left', 0.15), 0); assert.equal(pressed('ttttt', 'down', 0.15), 1); assert.equal(pressed('ttttt', 'up', 0.5), 1)
 })
 test('slower with each fall, but never below the least, and quick again after a clean stretch', () => {
-  const s = createGame(buildCourse('test', `${open(4)}${`ttttt .....\n${open(3)}`.repeat(3)}${open(60)}`, 1, {})) as Run, paces: number[] = []
+  const s = plays(createGame(buildCourse('test', `${open(4)}${`ttttt .....\n${open(3)}`.repeat(3)}${open(60)}`, 1, {}))) as Run, paces: number[] = []
   run(s, () => s.stats.misses === 3 || s.phase === 'splash', () => { if (paces.at(-1) !== s.own.pace) paces.push(s.own.pace); return [] })
   assert.ok(paces.length >= 2); assert.ok(paces.every((p, i) => p >= ADAPT.least - 1e-9 && (i === 0 || p < paces[i - 1])))
   const low = s.own.pace; run(s, () => false, () => [], ADAPT.rest + 8); assert.ok(s.own.pace > low && s.own.pace <= 1)
@@ -58,15 +60,39 @@ test('where he fell before, the right press glows', () => {
 })
 test('more queens after two lost tries, at most five, and a win takes them away', () => {
   assert.deepEqual([0, 1, 2, 3, 9].map((lost) => queensFor({ lost, falls: [] })), [QUEENS, QUEENS, QUEENS + 1, QUEENS + 2, QUEENS + 2])
-  const s = createGame(buildCourse('test', `${open(4)}${`ttttt .....\n${open(2)}`.repeat(9)}`, 1, {})); let help = NO_HELP; run(s, () => s.phase === 'splash'); run(s, () => false, () => [], 3); help = helpAfter(help, s)
+  const s = plays(createGame(buildCourse('test', `${open(4)}${`ttttt .....\n${open(2)}`.repeat(9)}`, 1, {}))); let help = NO_HELP; run(s, () => s.phase === 'splash'); run(s, () => false, () => [], 3); help = helpAfter(help, s)
   assert.equal(help.lost, 1); assert.ok(help.falls.length > 0 && help.falls.length <= ADAPT.places)
   assert.deepEqual(helpAfter(help, { ...s, phase: 'won' } as GameState), NO_HELP)
 })
 test('a lost run goes on from the last flag', () => {
-  const way = (end: string): Level => buildCourse('test', `${open(8)}..... ..... F\n${open(4)}${`ttttt .....\n${open(2)}`.repeat(6)}${end}`, 1, {}), level = way(open(4)), s = createGame(level)
+  const way = (end: string): Level => buildCourse('test', `${open(8)}..... ..... F\n${open(4)}${`ttttt .....\n${open(2)}`.repeat(6)}${end}`, 1, {}), level = way(open(4)), s = plays(createGame(level))
   assert.ok(run(s, () => s.phase === 'splash').some((e) => e.type === 'flag')); const from = flagOf(s)!; assert.equal(from.flag, 0)
-  const next = createGame(level, 'yaya', { from }); assert.ok(Math.abs(next.rush!.z - zOf(8)) < 2, `${next.rush!.z}`); assert.equal(next.bananas, from.bananas)
+  const next = createGame(level, 'yaya', { from }); assert.ok(next.rush!.z < zOf(8)); assert.equal(next.bananas, from.bananas)
   assert.equal(flagOf(createGame(level)), null)
+})
+test('passing a flag only saves it after two swipes, including one to the side', () => {
+  const level = buildCourse('test', `${open(4)}..... ..... F\n${open(12)}`, 1, {}), s = createGame(level)
+  step(s, [press('up')])
+  const watched = run(s, () => s.rush!.z > zOf(4) + 1)
+  assert.equal(watched.some((e) => e.type === 'flag'), false)
+  assert.equal(flagOf(s), null)
+  step(s, [press('left')])
+  assert.equal(flagOf(s), null)
+  const resumed = step(s, [press('up')])
+  assert.ok(resumed.some((e) => e.type === 'flag' && e.flag === 0))
+  assert.equal(flagOf(s)?.flag, 0)
+})
+test('an idle retry from a flag waits at the next danger without changing saved help', () => {
+  const level = buildCourse('test', `${open(4)}..... ..... F\n${open(4)}ttttt .....\n${open(6)}`, 1, {})
+  const from = { flag: 0, bananas: 6, caught: 1, misses: 3, hearts: 0 }, s = createGame(level, 'yaya', { from })
+  step(s, [press('up')])
+  assert.equal(falls(run(s, () => !!s.rush!.lesson?.waiting)), 0)
+  const z = s.rush!.z
+  assert.equal(s.rush!.lesson?.wants, 'up')
+  assert.equal(falls(run(s, () => false, () => [], 10)), 0)
+  assert.ok(s.rush!.z - z < 1)
+  assert.deepEqual(helpAfter(NO_HELP, s), NO_HELP)
+  assert.deepEqual(flagOf(s), from)
 })
 test('at a boss the lost hearts stay lost', () => {
   const s = createGame(beaver, 'yaya', { from: { flag: -1, bananas: 0, caught: 0, misses: 0, hearts: 1 } }); assert.equal(s.rush!.foe!.hearts, 1)
@@ -85,11 +111,15 @@ test('at the beaver a leap counts at any moment of the flight, and also just bef
 })
 test('each level has one or two flags, with a quiet piece of way behind each, and a run can start there', () => {
   for (const [name, level] of Object.entries(LEVELS_BY_NAME)) {
-    const { flags, rows } = level.course!; if (!(/^(pond|river|ocean)[123]$/.test(name))) { assert.ok(flags.length <= 2, name); continue }
+    const { flags, rows, good } = level.course!; if (level.practice || level.boss || name === 'stretch') { assert.ok(flags.length <= 2, name); continue }
     assert.ok(flags.length === 1 || flags.length === 2, `${name} ${flags.length}`)
     flags.forEach(({ row }, flag) => {
-      for (const r of [row, row + 1]) assert.ok(rows[r].signs.every((x) => x === '.' || x === '#'), `${name} row ${r}`)
-      const s = createGame(level, 'yaya', { from: { flag, bananas: 7, caught: 1, misses: 3, hearts: 3 } }), hand = person(0.35, 0, 2, { shaky: 0 }); assert.equal(falls(run(s, () => s.rush!.z > zOf(row + 5), () => hand(s as Run, 1 / 60))), 0, `${name} flag ${flag}`)
+      const quiet = level.place === 'volcano' ? [row] : [row, row + 1]
+      for (const r of quiet) assert.ok(rows[r].signs.every((x) => x === '.' || x === '#'), `${name} row ${r}`)
+      const s = createGame(level, 'yaya', { from: { flag, bananas: 7, caught: 1, misses: 3, hearts: 3 } }), hand = person(0.35, 0, 2, { shaky: 0 })
+      assert.ok(s.rush!.z < zOf(row) && s.rush!.z >= zOf(row) - REACH, `${name} flag ${flag}`)
+      assert.equal(s.rush!.path, good[row])
+      assert.equal(falls(run(s, () => s.rush!.z > zOf(row + 5), () => hand(s as Run, 1 / 60))), 0, `${name} flag ${flag}`)
       assert.equal(s.rush!.flag, flag); assert.ok(s.bananas >= 7)
     })
   }

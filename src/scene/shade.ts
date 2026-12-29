@@ -56,6 +56,8 @@ export const look = {
   uShadeTint: { value: new Color(0.95, 0.99, 1.08) }, uLightTint: { value: new Color(1.03, 1, 0.95) }, uGrade: { value: new Vector4(1.1, 1.04, 0.16, 1) },
   /** From the camera to the hero: xyz the direction, w the distance. 0 on the pages of the menu. */
   uHero: { value: new Vector4(0, 0, -1, 0) },
+  /** After a rescue and behind a flag: 1 takes everything out of the picture that stands over the water between the lens and the hero. */
+  uClear: { value: 0 },
   /** The same to the landing ring, 0 without one. */
   uGoal: { value: new Vector4(0, 0, -1, 0) },
   /** What else must stay in sight around a boss: he, his last log, and the next vine. Each is a line of two entries, both from the camera: start and radius (0 = off), end and how much of the way before it stays. */
@@ -75,6 +77,7 @@ export const SHADE = /* glsl */ `
 uniform float uTime;
 uniform vec3 uKey, uKeyColor, uFillUp, uFillDown, uFront, uRimColor;
 uniform vec4 uQueen, uQueenColor, uGrade, uHero, uGoal, uShow[6];
+uniform float uClear;
 uniform vec3 uHazeColor, uHazeKey, uHaze, uSkyHigh, uShadeTint, uLightTint;
 uniform vec2 uPixel;
 
@@ -127,6 +130,7 @@ float shadeAlong(vec3 d, float far, vec4 from, vec4 to) {
 /** Leaves and toys fade before the lens. Whatever passes before the hero or the landing ring gets a round window, so neither is ever lost. */
 void shadeWindow(vec3 p) {
   vec3 v = p - cameraPosition; float far = length(v), keep = min(smoothstep(1.2, 3., far), min(shadeHole(v, far, uHero), shadeHole(v, far, uGoal)));
+  if (uClear > 0. && uHero.w > 0. && abs(v.x - uHero.x * uHero.w) < 8.) keep = min(keep, mix(1., smoothstep(-2., -1., dot(v, uHero.xyz) - uHero.w), uClear));
   if (uShow[0].w > 0.) { vec3 d = v / far; keep = min(keep, min(shadeAlong(d, far, uShow[0], uShow[1]), min(shadeAlong(d, far, uShow[2], uShow[3]), shadeAlong(d, far, uShow[4], uShow[5])))); }
   if (keep < shadeGrain(gl_FragCoord.xy) * .98 + .01) discard;
 }

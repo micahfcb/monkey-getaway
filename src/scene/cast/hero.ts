@@ -25,6 +25,8 @@ export class Hero {
   private goal = newPose(); private follow = new Follower(); private alive = new Alive(0.3);
   /** The rush: he went by himself in the last picture. */
   private went = false;
+  /** Has he reached his friends on the land? Behind a boss he never does, so there he hangs on: on this vine, for so many seconds. */
+  private ashore = false; private perch: Vector3 | null = null; private perched = 0;
   private hung = false; private started = false; private body = new Vector3(); private slip = new Spring3(); private hang = new Spring3(); private lean = new Spring3(); private grip = new Spring(); private squeeze = new Spring();
   private bumped = 9; private wet = 0; private shaking = 0; private sinceGrab = 9; private peekIn = 7; private peeking = 0; private glance = 0; private drops = 0; private spin = 0; private landing = new Vector3(); private speed = new Vector3(); private last = new Vector3();
   constructor(figure: Figure, kit: Kit, manner: Manner) { this.figure = figure; this.kit = kit; this.manner = manner; }
@@ -36,16 +38,16 @@ export class Hero {
     if (e.type === "grab") { this.sinceGrab = 0; this.peekIn = 5; this.squeeze.v = 26; p.kick("long", 3.2 * soft); p.kick("footLz", 2.2); p.kick("footRz", 2.6); p.kick("headX", 3); p.kick("ears", 6); p.kick("shrugL", 4); }
     else if (e.type === "bump") { this.bumped = 0; this.spin = 0; p.kick("long", -5); }
     else if (e.type === "splash") { this.wet = 1; }
-    else if (e.type === "restart") { this.shaking = 1; this.started = false; }
+    else if (e.type === "restart") { this.shaking = 1; this.started = this.ashore = false; this.perch = null; }
     else if (e.type === "catch") p.kick("long", -4);
-    else if (e.type === "arrive") { const { x, z } = s.level.goal; this.landing.set(x, this.kit.height(x, z), -z); }
+    else if (e.type === "arrive") { this.ashore = true; const { x, z } = s.level.goal; this.landing.set(x, this.kit.height(x, z), -z); }
   }
 
   frame({ state: s, dt, time }: Frame, queenSeat: (out: Vector3) => Vector3): void {
     const { monkey: k, phase, rush } = s, goes = !!rush?.free, f = this.figure, p = rest(this.goal), { pace, firm } = this.manner, onVine = k.vine !== null && phase !== "fly" && phase !== "caught" && phase !== "splash", calm = this.kit.reducedMotion;
     fwd.set(Math.sin(k.heading), 0, -Math.cos(k.heading)); left.crossVectors(UP, fwd);
     this.sinceGrab += dt; this.bumped += dt; this.grip.to(onVine ? 1 : 0, 60, 1, dt);
-    let turnUp = UP, height = 0, long = 0;
+    let turnUp = UP, height = 0, long = 0, hangs = false;
 
     if (onVine) {
       const vine = s.level.vines.find((x) => x.id === k.vine)!; toView(k.pos, v); toView(vine.anchor, w); f.holdL.at.copy(v); f.holdL.up.copy(w).sub(v).normalize();
@@ -63,6 +65,11 @@ export class Hero {
       turnUp = up.set(0, 1, 0);
     } else if (phase === "splash") {
       const t = s.phaseTime, dip = Math.exp(-t * 4.5) * Math.cos(t * 9); toView(k.pos, w); w.y = 0.02 - 0.75 * Math.max(0, dip) + 0.07 * Math.sin(t * 5); act.swim(p, time, t); this.wet = 1;
+    } else if (phase === "won" && !this.ashore) {
+      // The boss is beaten, and the rules have stopped him between two vines: he flies on to the next one, hangs there and cheers.
+      if (!this.perch) { this.perched = 0; this.perch = this.perchAt(s); } this.perched += dt; const a = act.smooth(0, 0.5, this.perched); toView(k.pos, w);
+      f.under(this.perch, up.set(0, -1, 0), left, this.follow.now.long, v); w.lerp(v, a); w.y += Math.sin(Math.PI * a) * 0.35; f.holdL.at.copy(this.perch); f.holdL.up.set(0, 1, 0); hangs = a > 0.7; if (hangs) this.grip.to(1, 60, 1, dt);
+      if (a < 1) act.fly(p, time, 0.5 - a, a); else act.hang(p, time, 0, 0); act.cheer(p, time);
     } else if (phase === "arrive" || phase === "won" || phase === "bossWon") {
       // A hop down to his friends, and then the banana dance.
       const t = phase === "arrive" ? s.phaseTime : 9, a = act.smooth(0, 0.55, t), ground = this.landing; toView(k.pos, v); w.lerpVectors(v, ground, a); w.y += Math.sin(Math.PI * a) * 0.5 + f.middle * a;
@@ -96,11 +103,17 @@ export class Hero {
     // Over the trees he turns two somersaults.
     const flight = rush ? Math.max(rush.fling, thrownAt(rush.high, rush.z)) : -1; if (flight > 0.2 && !calm) root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), act.smooth(0.2, 0.78, flight) * Math.PI * 4));
     if (this.bumped < 0.9 && !onVine && !calm) { this.spin = act.smooth(0, 0.85, this.bumped) * Math.PI * 2; root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), -this.spin)); }
-    f.holdL.power = clamp(onVine ? Math.max(this.grip.x, 0.55 + this.sinceGrab * 8) : this.holdAhead, 0, 1); f.wet.value = this.wet; f.squeeze = this.squeeze.to(0.45 * f.holdL.power, 22, 0.35, dt);
+    f.holdL.power = clamp(onVine || hangs ? Math.max(this.grip.x, 0.55 + this.sinceGrab * 8) : this.holdAhead, 0, 1); f.wet.value = this.wet; f.squeeze = this.squeeze.to(0.45 * f.holdL.power, 22, 0.35, dt);
     this.food(k.eating);
     this.gaze(s, onVine, time); this.alive.frame(f, dt); f.apply(this.follow.now);
   }
 
+  /** Where his hand ends up when a boss is beaten between two vines: on the next one ahead, best on his own path. In renderer axes. */
+  private perchAt(s: GameState): Vector3 {
+    const { pos } = s.monkey; let best = 9, to: Vec3 = { x: pos.x, y: pos.y + 0.75, z: pos.z };
+    for (const x of s.level.vines) { const dx = Math.abs(x.anchor.x - pos.x), dz = x.anchor.z - pos.z, far = dz + dx * 1.5; if (dz < 0.3 || far > best || x.way === "sky" || s.down?.[x.id]) continue; best = far; to = { x: x.anchor.x, y: x.anchor.y - x.length, z: x.anchor.z }; }
+    return toView(to, new Vector3());
+  }
   private holdAhead = 0; private near = { near: 0, at: new Vector3() };
   /** The vine that he is about to reach. The hand goes to it before he hangs. */
   private nextVine(s: GameState): { near: number; at: Vector3 } {

@@ -144,7 +144,9 @@ export function stepFoe(s: Run, free: boolean, dt: number, events: GameEvent[]):
   if (was < FOE.close && s.own.veil >= FOE.close) {
     const stage = Math.min(3, FOE.hearts - foe.hearts + 1) as 1 | 2 | 3, list = bends.filter((b) => b.stage === stage); foe.round++
     if (stage !== s.boss!.stage) s.boss!.stage = stage
-    next(s, list[foe.round % list.length]); start(s); modeTo(s, 'run', events); events.push({ type: 'bend' })
+    // Whoever has never gone to the side does not find the key on his path by waiting for it.
+    const keyOn = (b: Bend) => marksOf(s).some((m) => m.sign === '*' && m.row >= b.from && m.row < b.to && m.path === s.rush.path), at = foe.round % list.length, bend = s.own.asides === 0 && keyOn(list[at]) ? list.find((b) => !keyOn(b)) ?? list[at] : list[at]
+    next(s, bend); start(s); modeTo(s, 'run', events); events.push({ type: 'bend' })
   }
   foe.veil = s.own.veil < FOE.close ? smooth(0, FOE.close, s.own.veil) : 1 - smooth(FOE.close, FOE.close + FOE.open, s.own.veil)
   if (s.own.veil >= FOE.close + FOE.open) { s.own.veil = -1; foe.veil = 0 }

@@ -35,14 +35,22 @@ export function standingSkin(kit: Kit, m: Model, crown = false): MeshLambertMate
   });
 }
 
-/** Things that move. The colour of a copy dyes only its canvas, so windows and lamps keep theirs. */
-export function movingSkin(kit: Kit, m: Model): MeshLambertMaterial {
+/** Red of the colour of a copy that is a bird. */
+export const BIRD = 1.25;
+/** Things that move. The colour of a copy dyes only its canvas, so windows and lamps keep theirs. `birds`: copies in the colour BIRD get a slate back and a dark edge around, so that they stand out from every sky. */
+export function movingSkin(kit: Kit, m: Model, birds = false): MeshLambertMaterial {
   return finish(new MeshLambertMaterial({ map: m.color, normalMap: m.relief }), {
     kind: "vertex", rim: 1, near: true, fibre: kit.quality === "low" ? 0 : PILE,
-    extra: { name: "moving", change(s) {
+    extra: { name: birds ? "moving bird" : "moving", change(s) {
       s.vertexShader = s.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\nvPaint = vec3(0.);\n#ifdef USE_BATCHING_COLOR\nif (vColor.r > 1.5) { vPaint = vColor.rgb - 2.; vColor = vec4(1.); } else if (abs(aFlag.w * 8. - 4.) > .5) vColor = vec4(1.);\n#endif").replace("void main() {", "varying vec3 vPaint;\nvoid main() {");
       // A colour above 2 repaints all that is red on a toy, and leaves its yellow, glass and wheels.
       s.fragmentShader = s.fragmentShader.replace("void main() {", "varying vec3 vPaint;\nvoid main() {").replace("//@surface", "if (vPaint.r + vPaint.g + vPaint.b > 0.) { float red = smoothstep(.25, .6, (albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, .02)); albedo = mix(albedo, vPaint * (.35 + 1.1 * albedo.r), red); }\n//@surface");
+      if (!birds) return;
+      s.vertexShader = s.vertexShader.replace("void main() {", "varying float vBird;\nvoid main() {").replace("#include <color_vertex>", "#include <color_vertex>\nvBird = 0.;\n#ifdef USE_BATCHING_COLOR\nvec3 dye_ = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb; vBird = dye_.r > 1.1 && dye_.r < 1.5 ? 1. : 0.; if (vBird > .5) vColor = vec4(1.);\n#endif");
+      // Her pale felt turns slate on the back and the wings. Face, beak and eyes keep their colours.
+      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vBird;\nvoid main() {").replace("//@surface", "if (vBird > .5) { float pale_ = smoothstep(.35, .6, min(albedo.r, albedo.b)); vec3 up_ = normalize((vec4(normalize(vNormal), 0.) * viewMatrix).xyz); albedo = mix(albedo, vec3(.075, .11, .24), pale_ * smoothstep(-.1, .45, up_.y)); }\n//@surface")
+        // Right before the lens a thin line is enough.
+        .replace("//@done", "float edge_ = mix(.74, .42, smoothstep(5., 13., length(vViewPosition)));\nif (vBird > .5) outgoingLight = mix(outgoingLight, vec3(.012, .012, .045), smoothstep(edge_, edge_ + .26, 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)))) * (1. - vFlag.z));\n//@done");
     } },
   });
 }

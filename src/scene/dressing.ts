@@ -47,6 +47,6 @@ export function dress(level: Level, land: Land, lay: Lay, amount: number): Place
     for (let i = 0; i < 6; i++) { const z = b.pos.z - r - 0.9, x = b.pos.x - 3 + i * 1.2; if (land.shore(x, z) > 0.6) put("fence", x, z, 1, 0); }
     for (let i = 0; i < 3; i++) { const a = 2.2 + i * 0.5, x = b.pos.x + Math.sin(a) * (r + 1), z = b.pos.z + Math.cos(a) * (r + 1); if (land.shore(x, z) > 0.8) put("hay", x, z, 0.9 + rnd() * 0.3); }
   }
-  for (let i = 0; i < 3; i++) { const z = mix(z0 + 14, z1, (i + 0.5) / 3), side = i % 2 ? 1 : -1; let x = land.middle(z); while (land.shore(x, z) < 4.6 && Math.abs(x) < 70) x += side * 0.5; if (free(x, z, 2, 4) && !near(trees, x, z, 2.4)) put("vehicle", x, z, 1, side * -1.2); }
+  for (let i = 0; i < 3; i++) { const z = mix(z0 + 14, z1, (i + 0.5) / 3), side = i % 2 ? 1 : -1; let x = land.middle(z); while (land.shore(x, z) < 8.5 && Math.abs(x) < 70) x += side * 0.5; if (free(x, z, 2, 4) && !near(trees, x, z, 2.4)) put("vehicle", x, z, 1, side * -1.2); }
   return out;
 }

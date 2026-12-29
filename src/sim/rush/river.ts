@@ -34,7 +34,7 @@ export const SLIDER = { from: 2.8, to: 1.6 }
 /** Metres per second of a jeep on a bridge. */
 export const JEEP = 1.2
 /** Height of the middle of his body on a zip line, and how much faster he goes on it and in the rapids. */
-export const FAST = { zip: 1.22, rapids: 1.15, high: 2.95 }
+export const FAST = { zip: 1.5, rapids: 1.15, high: 2.95 }
 
 /** Seconds that a press on a zip line is kept, for the place where two of them cross. */
 export const ZIP = { wish: 1.1 }

@@ -1,4 +1,4 @@
-/** Toys that only live here: parked vehicles in many colours, and the animals of the farm. They greet him when he passes. */
+/** Toys that only live here: parked vehicles in pale colours, small and far from the water, so that nobody takes them for a danger, and the animals of the farm. They greet him when he passes. */
 import { Color } from "three";
 import type { BlockerKind } from "../../sim/types.ts";
 import { turn, type Kit } from "../kit.ts";
@@ -7,7 +7,9 @@ import { random, smooth } from "../random.ts";
 import { gaze } from "./movers.ts";
 import type { Rig, Toybox } from "./rig.ts";
 
-const PAINT = ["#58b8d8", "#ffb03a", "#8fcf5a", "#f08ab0", "#9a86e0", "#f2efe6"].map((c) => new Color(c)), VEHICLES = ["van", "tractor", "jeep"];
+const PAINT = ["#a9c3cc", "#e0cfa6", "#b7c9a2", "#d9bcc4", "#c0b8d0", "#e6e2d6"].map((c) => new Color(c)), VEHICLES = ["van", "tractor", "jeep"];
+/** 2 above the colour: the skin of the toys repaints the red of a jeep (skin.ts). */
+const PALE = new Color("#d8cbb0").addScalar(2);
 const HERD: Partial<Record<BlockerKind, string[]>> = { farmhouse: ["pig", "cow"], barn: ["horse", "pig"] };
 /** At the rivers red jeeps are a danger, so none is parked there. And the mill has a small yard. */
 const AT_RIVER = { vehicles: ["van", "tractor"], herd: { farmhouse: ["cow"], barn: ["pig"] } as typeof HERD };
@@ -16,7 +18,7 @@ type Toy = { rig: Rig; kind: string; animal: boolean; size: number; y: number; p
 export function createYard(kit: Kit, box: Toybox, setup: Setup) {
   const { level } = setup, vehicles = level.place === "river" ? AT_RIVER.vehicles : VEHICLES, herd = level.place === "river" ? AT_RIVER.herd : HERD, rnd = random(level.seed * 7 + 3), all: Toy[] = [];
   const put = (kind: string, x: number, z: number, yaw: number, size: number, animal: boolean, dye?: Color) => { const rig = box.make(kind, dye), y = kit.height(x, z) - 0.02; rig.root.position.set(x, y, -z); rig.root.rotation.y = turn(yaw); rig.root.scale.setScalar(size); all.push({ rig, kind, animal, size, y, phase: rnd() * 9, hello: 9 }); };
-  let car = 0; for (const p of setup.placements) if (p.kind === "vehicle") { const kind = vehicles[car % vehicles.length]; put(kind, p.x, p.z, p.yaw, p.size, false, kind === "jeep" ? undefined : PAINT[Math.floor(p.mix * 5.99)]); car++; }
+  let car = 0; for (const p of setup.placements) if (p.kind === "vehicle") { const kind = vehicles[car % vehicles.length]; put(kind, p.x, p.z, p.yaw, p.size * 0.75, false, kind === "jeep" ? PALE : PAINT[Math.floor(p.mix * 5.99)]); car++; }
   // Animals stand on the land beside their house, where he can see them, and not below a vine.
   const taken: { x: number; z: number }[] = [];
   for (const b of level.blockers) for (const kind of herd[b.kind] ?? []) {

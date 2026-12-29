@@ -30,16 +30,17 @@ def swipe():
 
 
 LONG = (-1.25, -.8, 1.25, .8)
-THUMB = (-1.1, -1.9, 1.1, 1.9)
+HAND = (-1.2, -1.9, 1.2, 1.9)
 
 
-def thumb():
-    """A left hand as it holds the tablet: the fingers are rolled in, and the thumb goes to the glass. Its tip is at (-.30, 1.35). The page turns it, and mirrors it for the right hand."""
+def point():
+    """A hand with one long finger, like the hand that everybody knows from a screen. The middle of its tip is at (-.22, 1.17), and there it touches the glass. The page turns it."""
     skin, n = "#f2c79a", "#a8683a"; o = dict(res=260)
-    for i, x in enumerate((.60, .66, .62, .52)): Piece(S.stroke([(-.10, -.02 - i * .30), (x, -.04 - i * .30)], .37, smooth=False), THUMB, "felt", skin, puff=.22, seam=.06, thread=n, step=.12, thick=.018, z=.02 + .01 * i, **o)
-    Piece(S.join(S.stroke([(-.42, -.35), (-.52, .30), (-.34, .84), (-.30, 1.08)], .50), S.box(-.38, -.48, .86, 1.10, .34), soft=.10), THUMB, "felt", skin, puff=.34, seam=.07, thread=n, step=.12, thick=.02, z=.14, **o)
-    Piece(S.box(-.30, 1.10, .27, .32, .12), THUMB, "satin", "#ffe9e0", puff=.05, z=.44, **o)
-    Piece(S.box(-.08, -1.27, 1.56, .52, .14), THUMB, "linen", "#3a629a", puff=.16, z=.20, seam=.08, thread=WHITE, step=.13, thick=.02, piping="#e8d8b8", **o)
+    Piece(S.stroke([(-.42, -.92), (-.72, -.48), (-.80, -.14)], .42), HAND, "felt", skin, puff=.22, seam=.06, thread=n, step=.12, thick=.018, z=.02, **o)
+    Piece(S.join(S.stroke([(-.22, -.40), (-.22, 1.16)], .54), S.box(.18, -.66, 1.26, 1.04, .34), soft=.08), HAND, "felt", skin, puff=.30, seam=.07, thread=n, step=.12, thick=.02, z=.08, **o)
+    for i, (x, y) in enumerate(((.22, .08), (.51, 0), (.75, -.15))): Piece(S.stroke([(x, y), (x + .01, y - .46)], .34, smooth=False), HAND, "felt", skin, puff=.22, seam=.055, thread=n, step=.11, thick=.017, z=.20 - .02 * i, **o)
+    Piece(S.box(-.22, 1.17, .29, .32, .12), HAND, "satin", "#ffe9e0", puff=.05, z=.40, **o)
+    Piece(S.box(.14, -1.36, 1.40, .50, .14), HAND, "linen", "#3a629a", puff=.16, z=.20, seam=.08, thread=WHITE, step=.13, thick=.02, piping="#e8d8b8", **o)
 
 
 # ------------------------------------------------------------ the queens
@@ -99,7 +100,7 @@ SITS = {"clavL": (0, 0, 10), "armL": (0, 0, 22), "foreL": (0, 0, 40), "clavR": (
 
 ITEMS = {
     **{f"go-{n}": (420, 420, R, (lambda n=n: move(n))) for n in MOVES},
-    "swipe": (480, 300, 2.5, swipe), "thumb": (330, 570, 2.2, thumb),
+    "swipe": (480, 300, 2.5, swipe), "point": (360, 570, 2.4, point),
     "queen-on": (420, 460, 2.5, queen_on), "queen-off": (420, 460, 2.5, queen_off), "queen-crown": (420, 460, 2.5, lambda: (gold(.1), bead(0, .57, .09, "#e8447a", .32))), "queen-dive": (420, 420, 2.5, queen_dive),
     "splash": (640, 520, 2.75, splash),
 }

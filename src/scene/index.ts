@@ -9,7 +9,7 @@ import { createContact } from "./contact.ts";
 import { createCrown } from "./crown.ts";
 import { dress } from "./dressing.ts";
 import { createFalls } from "./falls.ts";
-import { createFall } from "./fall.ts";
+import { createFall, fallen } from "./fall.ts";
 import { createFibre } from "./fibre.ts";
 import { createFloats } from "./floats.ts";
 import { createGround, type Ground } from "./ground.ts";
@@ -18,9 +18,10 @@ import { createGame } from "../sim/index.ts";
 import { bendOf, midOf, xOf } from "../sim/rush/shape.ts";
 import { createJungle, hides, type Jungle } from "./jungle/index.ts";
 import { jungleInput } from "./jungle/input.ts";
+import { createStumps, type Stumps } from "./jungle/stumps.ts";
 import { expect, fetchParts, makeCast, makeDen, makeThings, type Cast, type Frame, type Part, type Setup, type Things } from "./parts.ts";
 import { createPicture } from "./picture.ts";
-import { LIGHT, between, setLight, type Light } from "./places/light.ts";
+import { LIGHT, beach, between, evening, setLight, type Light } from "./places/light.ts";
 import { LAY } from "./places/lay.ts";
 import { createNight } from "./places/night.ts";
 import { createRocks, type Rocks } from "./rocks.ts";
@@ -41,11 +42,10 @@ function towards(out: Vector4, to: Vector3 | null, eye: Vector3): void { const f
 /** Lets the browser breathe between two pieces of work. It also runs in a hidden tab. */
 const breathe = () => new Promise<void>((done) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); done(); }; c.port2.postMessage(0); });
 
-/** So many places later the light is on the last life. */
-const LATE = 1.6;
 const PLACES = ["pond", "river", "ocean", "volcano"] as const;
+const SHORE = beach(LIGHT.ocean);
 type World = {
-  level: Level; light: Light; land: Land; space: Space; setup: Setup; cast: Cast; things: Things; den: Part | null; follow: ReturnType<typeof createFollow>; clear: ReturnType<typeof createWindow>; opening: Opening; /** Friends whose fine form was drawn once. */ met: number; ground: Ground; rocks: Rocks | null; seaside: Seaside | null; lanterns: ReturnType<typeof createLanterns> | null; jungle: Jungle | null; night: ReturnType<typeof createNight>;
+  level: Level; light: Light; /** The same place on the last life. */ late: Light; /** How late it is now, 0 to 1, and how late it was when the still shade was drawn. */ hour: number; drawn: number; land: Land; space: Space; setup: Setup; cast: Cast; things: Things; den: Part | null; follow: ReturnType<typeof createFollow>; clear: ReturnType<typeof createWindow>; opening: Opening; /** Friends whose fine form was drawn once. */ met: number; ground: Ground; rocks: Rocks | null; seaside: Seaside | null; lanterns: ReturnType<typeof createLanterns> | null; jungle: Jungle | null; stumps: Stumps | null; night: ReturnType<typeof createNight>;
   water: ReturnType<typeof createWater>; sky: ReturnType<typeof createSky>; burst: ReturnType<typeof createBurst>; crown: ReturnType<typeof createCrown>; veil: ReturnType<typeof createVeil> | null;
   bake(): void; /** The shade of the still things once more, in small steps. */ again: () => Generator<void>; baking: Generator<void> | null; /** Shade of moving things around a place, in renderer axes. */ shade(x: number, z: number): void; dispose(): void;
 };
@@ -89,7 +89,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
   }
 
   async function build(level: Level, monkey: MonkeyId, say: (done: number) => Promise<void>): Promise<World> {
-    const light = LIGHT[level.place], trash: { dispose(): void }[] = [], space = new Space(), lay = LAY[level.place], land = createLand(level, lay), stones = lay.sea ? reefsOf(level, land, lay) : stonesOf(level, land, lay), tower = lay.lighthouse; setLight(light); picture.glow = light.glow;
+    const light = LIGHT[level.place], trash: { dispose(): void }[] = [], space = new Space(), lay = LAY[level.place], land = createLand(level, lay), stones = lay.sea ? reefsOf(level, land, lay) : stonesOf(level, land, lay), tower = lay.lighthouse; setLight(light); fallen.uStillPower.value = 1; picture.glow = light.glow;
     const models = new Map<string, Promise<Model & { dispose(): void }>>(); floors.begin(level); let water: World["water"] | null = null, burst: World["burst"] | null = null;
     const kit: Kit = {
       quality, amount: TIERS[quality].amount, get reducedMotion() { return calm; },
@@ -106,7 +106,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     const parts = Promise.all([ready(makeCast(kit)), ready(makeThings(kit)), toys, makeDen(kit, level).then((d) => d && ready(Promise.resolve(d)))]); parts.catch(() => {});
     try {
       await say(0.05); const fibre = createFibre(quality); look.uFibre.value = fibre; trash.push(fibre); const ground = await createGround(land, light, lay, quality, breathe); trash.push(ground); await say(0.4);
-      water = createWater(level, land, light, lay, stones, quality); trash.push(water); const rocks = createRocks(land, stones, lay.flow || lay.sea ? plants : [], level.seed, quality), seaside = lay.sea ? createSeaside(level, land, stones, level.seed, TIERS[quality].amount) : null, lanterns = lay.lanterns ? createLanterns(level, land, lay.lanterns, level.seed, TIERS[quality].amount) : null; for (const x of [createFalls(land, light, level.seed), rocks, seaside, lanterns]) if (x) { trash.push(x); space.add(x.root); } const jungle = level.sections ? await createJungle(jungleInput(level, level.sections, land.middle), kit, breathe) : null; if (jungle) { trash.push(jungle); space.add(jungle.root); } await breathe(); const sky = createSky(light, lay, level.seed, quality); trash.push(sky); await breathe();
+      water = createWater(level, land, light, lay, stones, quality); trash.push(water); const rocks = createRocks(land, stones, lay.flow || lay.sea ? plants : [], level.seed, quality), seaside = lay.sea ? createSeaside(level, land, stones, level.seed, TIERS[quality].amount) : null, lanterns = lay.lanterns ? createLanterns(level, land, lay.lanterns, level.seed, TIERS[quality].amount) : null; for (const x of [createFalls(land, light, level.seed), rocks, seaside, lanterns]) if (x) { trash.push(x); space.add(x.root); } const jungle = level.sections ? await createJungle(jungleInput(level, level.sections, land.middle), kit, breathe) : null; if (jungle) { trash.push(jungle); space.add(jungle.root); } const stumps = createStumps(level, quality); if (stumps) { trash.push(stumps); space.add(stumps.root); } await breathe(); const sky = createSky(light, lay, level.seed, quality); trash.push(sky); await breathe();
       const crown = createCrown(light), fall = createFall(renderer, quality), veil = level.course && level.boss ? createVeil() : null, follow = createFollow(), floats = createFloats(land, water, lay, stones, level.seed, TIERS[quality].amount); burst = createBurst(TIERS[quality].amount); trash.push(floats, burst, crown, fall); if (veil) { trash.push(veil); space.add(veil.root); } await say(0.55);
       const [cast, things, box, den] = await parts; await say(0.85);
       space.add(sky.root, ground.root, water.root, contact.root, burst.root, crown.root, things.root, cast.root, floats.root); if (den) space.add(den.root); floors.join(space, burst.root);
@@ -114,7 +114,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       const { x0, x1, z0, z1 } = land.box, all = () => { for (const x of [rocks, seaside]) x?.root.geometry.setDrawRange(0, Infinity); }, bake = () => { all(); fall.bake(space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34); }, again = () => fall.steps((draw) => { all(); bare(space, draw); }, space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34);
       const opening = createOpening(level, kit, follow, () => cast.friends!());
       follow.resize(width, height); hour = PLACES.indexOf(level.place); follow.rest(viewOf(page, level, level.number));
-      return { level, light, land, space, setup, cast, things, den, follow, clear: createWindow(), opening, met: 0, ground, rocks, seaside, lanterns, jungle, night: createNight(level.course?.ocean, light), water, sky, burst, crown, veil, bake, again, baking: null, shade: (x, z) => (quality === "low" ? fall.rest() : fall.follow(space, x, z)), dispose: free };
+      return { level, light, late: evening(light), hour: 0, drawn: 0, land, space, setup, cast, things, den, follow, clear: createWindow(), opening, met: 0, ground, rocks, seaside, lanterns, jungle, stumps, night: createNight(level.course?.ocean), water, sky, burst, crown, veil, bake, again, baking: null, shade: (x, z) => (quality === "low" ? fall.rest() : fall.follow(space, x, z)), dispose: free };
     } catch (e) { free(); throw e; }
   }
 
@@ -126,11 +126,17 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
   /** Three.js uploads its own things again. Only the pictures that we drew ourselves are gone. */
   function onBack(): void { const w = world; if (!w) { lost = false; return; } picture.resize(width, height, picture.ratio); void warm(w).then(() => { lost = false; }); }
 
-  /** The map shows each stop in its own hour of the day. Everywhere else the light of the level is on. */
+  /** The map shows each stop in its own hour of the day. Where he picks a monkey it is always noon, so that each has the color of his badge. Everywhere else the light of the level is on. */
   function lightOf(w: World, dt: number): void {
-    // On the last life the evening comes early: warmer and lower light.
-    const own = PLACES.indexOf(w.level.place) + (wanted < 0 && last ? LATE : 0), to = wanted < 0 ? Math.min(3, own) : wanted; if (Math.abs(hour - to) < 0.001) return;
-    hour += (to - hour) * (1 - Math.exp(-(last ? 1.4 : 3.5) * dt)); if (Math.abs(hour - to) < 0.001) hour = to; const i = Math.min(2, Math.floor(hour)); setLight(between(LIGHT[PLACES[i]], LIGHT[PLACES[i + 1]], hour - i));
+    const own = PLACES.indexOf(w.level.place), to = wanted < 0 ? own : wanted, moves = Math.abs(hour - to) > 0.001;
+    if (moves) { hour += (to - hour) * (1 - Math.exp(-3.5 * dt)); if (Math.abs(hour - to) < 0.001) hour = to; }
+    if (hour !== own) { const i = Math.min(2, Math.floor(hour)), of = (k: number) => (PLACES[k] === "ocean" && own !== k ? SHORE : LIGHT[PLACES[k]]); setLight(between(of(i), of(i + 1), hour - i)); return; }
+    // On the last life the evening comes early, in the colours of this very place: a low, warm sun and long shade.
+    const late = wanted < 0 && last ? 1 : 0, was = w.hour; w.hour += (late - w.hour) * (1 - Math.exp(-2.2 * dt)); if (Math.abs(w.hour - late) < 0.004) w.hour = late;
+    const day = w.hour === 0 ? w.light : w.hour === 1 ? w.late : between(w.light, w.late, w.hour), dark = !!frame.state?.rush && wanted < 0 && w.night(frame.state.rush.z, day); if (!dark && (moves || was !== w.hour)) setLight(day);
+    // The sun stands elsewhere now: the still shade fades, is drawn once more for its new place, and comes back.
+    const { uStillPower: power } = fallen, stale = w.drawn !== late; if (stale && w.hour === late && !w.baking && power.value < 0.03) { w.baking = w.again(); w.drawn = late; }
+    power.value = Math.max(0, Math.min(1, power.value + (stale || (w.baking && power.value < 0.5) ? -dt / 0.5 : dt / 0.7)));
   }
   function planetOver(w: World, s: GameState): void {
     // Far away over the next vine of the open way, so that following it is always right.
@@ -158,13 +164,13 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     render(before, now, alpha, dt) {
       const w = world; if (!w || lost) return; const start = performance.now(), s = blend(before, now, alpha), step = Math.min(dt, 0.1);
       time += step; look.uTime.value = time; renderer.info.reset();
-      last = !!s.rush?.last && s.phase !== "arrive" && s.phase !== "won"; lightOf(w, step); if (wanted < 0 && !last && s.rush && w.night(s.rush.z)) hour = PLACES.indexOf(w.level.place); w.opening.begin(step); w.follow.frame(step, s, calm); if (s.rush) floors.frame(w.level, s.rush.free ? s.rush.z : s.monkey.pos.z); const { camera } = w.follow; planetOver(w, s); w.sky.frame(time, camera); w.ground.frame(camera); w.water.frame(step, camera); setTide(w.level, s.time); w.rocks?.frame(camera); w.seaside?.frame(camera); w.lanterns?.frame(camera); w.jungle?.frame(camera); w.crown.frame(step); w.veil?.frame(s.rush?.foe?.veil ?? 0, camera.aspect);
+      last = !!s.rush?.last && s.phase !== "arrive" && s.phase !== "won"; frame.state = s; lightOf(w, step); w.opening.begin(step); w.follow.frame(step, s, calm); if (s.rush) floors.frame(w.level, s.rush.free ? s.rush.z : s.monkey.pos.z); const { camera } = w.follow; planetOver(w, s); w.sky.frame(time, camera); w.ground.frame(camera); w.water.frame(step, camera); setTide(w.level, s.time); w.rocks?.frame(camera); w.seaside?.frame(camera); w.lanterns?.frame(camera); w.jungle?.frame(camera); w.stumps?.frame(camera, s); w.crown.frame(step); w.veil?.frame(s.rush?.foe?.veil ?? 0, camera.aspect);
       // Her light follows her, and grows while she sees him.
       queenGlow += ((s.queen.sees || s.queen.catching ? 1 : 0.25) - queenGlow) * (1 - Math.exp(-3 * step)); toView(s.queen.pos, v); look.uQueen.value.set(v.x, v.y, v.z, 8.5); look.uQueenColor.value.w = queenGlow;
       Object.assign(frame, { dt: step, time, state: s, camera, loot: s.rush && s.phase !== "ready" ? w.opening.leader() : null }); w.things.frame(frame); w.den?.frame(frame); w.cast.frame(frame); w.cast.body(v); w.opening.frame(step, time, s, v, camera); meet(w); shades(w, s); contact.flush();
       // While the friends are seen from the front, nothing needs a window.
       const ahead = page === "play" && !w.opening.front(); w.cast.body(v); towards(look.uHero.value, ahead ? v : null, camera.position); w.clear(step, ahead ? s : null, camera.position, look.uShow.value); w.shade(v.x + 1, v.z - 7);
-      picture.draw(w.space, camera); if (w.jungle?.grown()) w.baking = w.again(); if (w.baking?.next().done) w.baking = null; frameMs += (performance.now() - start - frameMs) * 0.05;
+      picture.draw(w.space, camera); if (w.jungle?.grown()) { w.baking?.return(undefined); w.baking = w.again(); } if (w.baking?.next().done) w.baking = null; frameMs += (performance.now() - start - frameMs) * 0.05;
     },
     event(event, state) {
       const w = world; if (!w) return; w.things.event(event, state); w.den?.event(event, state); w.cast.event(event, state); const { pos } = state.monkey;
@@ -196,7 +202,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       return v.z > 1 ? null : { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height };
     },
     screen(name, view) {
-      const w = world, was = page; page = name === "pause" || name === "result" ? page : name; wanted = view?.stop && page === "map" ? Math.floor((Math.max(1, Math.min(12, view.stop)) - 1) / 3) : -1; if (!w) return;
+      const w = world, was = page; page = name === "pause" || name === "result" ? page : name; wanted = view?.stop && page === "map" ? Math.floor((Math.max(1, Math.min(12, view.stop)) - 1) / 3) : page === "pick" ? 0 : -1; if (!w) return;
       if (page !== was || was === "map") w.follow.rest(viewOf(page, w.level, view?.stop ?? w.level.number)); w.cast.pick?.(page === "pick" ? view?.monkey ?? "yaya" : null);
       if (name === "play") { w.opening.start(!opened.has(w.level.id), calm); opened.add(w.level.id); } else if (page === "play") skip(); else w.opening.home();
     },

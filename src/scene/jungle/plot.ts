@@ -8,7 +8,7 @@ export type Row = JungleInput["vines"];
 export const times = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 export const mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 /** The knots that tie the vines, in the colour of their cord (DRESS in things/skin.ts). */
-const KNOT: Record<string, V3> = { river: [0.2, 0.24, 0.03], ocean: [0.72, 0.56, 0.34], volcano: [0.3, 0.19, 0.4] };
+const KNOT: Record<string, V3> = { river: [0.2, 0.24, 0.03], ocean: [0.03, 0.24, 0.13], volcano: [0.62, 0.27, 0.05] };
 /** Pennants: cream, teal, coral and violet. Yellow, red and pink have a meaning. */
 export const FLAGS: V3[] = [[0.78, 0.68, 0.5], [0.05, 0.36, 0.36], [0.78, 0.27, 0.15], [0.3, 0.17, 0.52]];
 

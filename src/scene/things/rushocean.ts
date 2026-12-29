@@ -2,7 +2,7 @@
  * What only the runs over the oceans have (sim/rush/ocean.ts): waves with the board on which he surfs, gulls, jellyfish, the whale, the clouds that hold the upper vines,
  * and by night a lighthouse beside the way, whose light sweeps over the next rows. Everything follows from the state.
  */
-import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, ShaderMaterial, type Object3D } from "three";
+import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, ShaderMaterial, type Object3D } from "three";
 import { CLOUDS, nightAt, thrownOver, WAVE, type High } from "../../sim/rush/ocean.ts";
 import { ALL } from "../../sim/rush/course.ts";
 import { bendOf, heightAt, midOf, slopeOf, xOf, zOf } from "../../sim/rush/shape.ts";
@@ -12,7 +12,7 @@ import type { Frame, Setup } from "../parts.ts";
 import { clamp, smooth } from "../random.ts";
 import { createToybox, type Rig } from "./rig.ts";
 import { sew } from "./sew.ts";
-import { movingSkin, standingSkin } from "./skin.ts";
+import { BIRD, movingSkin, standingSkin } from "./skin.ts";
 import { createWave } from "./wave.ts";
 
 /** Farther away they are not drawn. */
@@ -26,15 +26,15 @@ const TOWER = { lamp: 8.85, size: 0.95, aside: 10.5, reach: 46, /** So much deep
 const beats = (o: Object3D, i: number, up: number): void => { o.rotation.set(0, i ? Math.PI : 0, up); };
 
 export function createRushOcean(kit: Kit, sea: Model, surf: Model, scenery: Model, { level }: Setup) {
-  const root = new Group(), { ocean, rows } = level.course!, skins = [movingSkin(kit, sea), movingSkin(kit, surf), standingSkin(kit, scenery)] as const;
+  const root = new Group(), { ocean, rows } = level.course!, skins = [movingSkin(kit, sea), movingSkin(kit, surf, true), standingSkin(kit, scenery)] as const;
   const sky = level.vines.filter((v) => v.way === "sky"), leaps = level.hazards.filter((h) => h.giant), throws = ocean.highs.filter((h) => h.on === "sky"), waves = ocean.highs.filter((h) => h.on === "wave"), high = (h: High) => (h.whole ? WAVE.giant : WAVE.high);
-  // Gulls fly where somebody is on a wave or in the clouds. Whoever swings below sees them pass over his head.
-  const flock = rows.flatMap((r, row) => ALL.flatMap((path) => { const low = r.signs[path] === "g"; if (!low && r.sky?.[path] !== "g") return []; const wave = waves.find((h) => row > h.row && row <= h.last); return [{ row, path, y: low ? (wave ? high(wave) : WAVE.high) + 0.1 : heightAt(midOf(row)) + CLOUDS.high + 0.1 }]; }));
+  // Gulls fly where somebody is on a wave or in the clouds. If he stays below his wave, they fly up and away: they never come at somebody whom they cannot hit.
+  const flock = rows.flatMap((r, row) => ALL.flatMap((path) => { const low = r.signs[path] === "g"; if (!low && r.sky?.[path] !== "g") return []; const wave = waves.find((h) => row > h.row && row <= h.last); return [{ row, path, wave: low && wave && !wave.whole ? wave : null, y: low ? (wave ? high(wave) : WAVE.high) + 0.1 : heightAt(midOf(row)) + CLOUDS.high + 0.1 }]; }));
   // Clouds on both sides of the upper way, a little below him: they make it a way, and hide the land.
   const banks = rows.flatMap((r, row) => { if (!r.sky) return []; const open = ALL.filter((p) => r.sky![p] !== "#"); return [1, -1].map((way) => ({ x: xOf(way < 0 ? open[0] : open[open.length - 1]) + way * (3 + 0.5 * Math.sin(row * 2.1 + way)), z: midOf(row) + way, row, way })); });
   const live = createToybox(sea, skins[0], throws.reduce((n, h) => n + (h.whole ? 1 : h.paths.length) * 9, 0) + leaps.length * 6 + 1, FINE[kit.quality]), air = createToybox(surf, skins[1], flock.length * 5 + sky.length + banks.length + 2, FINE[kit.quality]);
   root.add(live.mesh, air.mesh);
-  const gulls = flock.map((g) => ({ ...g, rig: air.make("gull") })), clouds = sky.map((v, i) => { const rig = air.make("cloud"); rig.root.position.set(v.anchor.x, v.anchor.y - 0.1, -v.anchor.z); rig.root.rotation.y = 0.5 * Math.sin(i * 2.3); return { rig, z: v.anchor.z, size: 0.86 + 0.16 * Math.sin(i * 1.7) }; }).concat(banks.map((b, i) => { const rig = air.make("cloud"); rig.root.position.set(b.x + bendOf(b.z), CLOUDS.high + 0.7 + 0.4 * Math.sin(i * 1.9), -b.z); rig.root.rotation.y = 1.2 + 0.6 * Math.sin(i * 2.7); return { rig, z: b.z, size: 1.35 + 0.25 * Math.sin(i * 1.3) }; })), board = air.make("board");
+  const gulls = flock.map((g) => ({ ...g, rig: air.make("gull", new Color(BIRD, 1, 1)) })), clouds = sky.map((v, i) => { const rig = air.make("cloud"); rig.root.position.set(v.anchor.x, v.anchor.y - 0.1, -v.anchor.z); rig.root.rotation.y = 0.5 * Math.sin(i * 2.3); return { rig, z: v.anchor.z, size: 0.86 + 0.16 * Math.sin(i * 1.7) }; }).concat(banks.map((b, i) => { const rig = air.make("cloud"); rig.root.position.set(b.x + bendOf(b.z), CLOUDS.high + 0.7 + 0.4 * Math.sin(i * 1.9), -b.z); rig.root.rotation.y = 1.2 + 0.6 * Math.sin(i * 2.7); return { rig, z: b.z, size: 1.35 + 0.25 * Math.sin(i * 1.3) }; })), board = air.make("board");
   const jellies = throws.filter((h) => !h.whole).flatMap((h) => h.paths.map((path) => ({ row: h.row, path, rig: live.make("jelly"), sprung: 9 }))), hosts = throws.filter((h) => h.whole).map((h) => ({ row: h.row, rig: live.make(level.course!.ocean.nights.length ? "jelly" : "whale"), sprung: 9 })), leapers = leaps.map((spec) => ({ spec, rig: live.make("whale"), last: "away" }));
   // Two waves are in sight at most.
   const wide = 11.5, rolls = waves.length ? [createWave(wide), createWave(wide)] : []; for (const w of rolls) root.add(w.mesh);
@@ -77,8 +77,8 @@ export function createRushOcean(kit: Kit, sea: Model, surf: Model, scenery: Mode
       const { state: s, dt, time, camera } = f, eye = -camera.position.z, r = s.rush!, night = nightAt(ocean, r.z), sees = (z: number, far = SEEN) => z - eye < far && z - eye > -3;
       roll(s, night.dark); surfs(s, time);
       for (const g of gulls) {
-        const z = midOf(g.row), on = sees(z); g.rig.show(on); if (!on) continue; const { root: o, parts } = g.rig, beat = time * 7.5 + g.row * 2.1 + g.path * 1.7, flap = Math.sin(beat);
-        o.position.set(xOf(g.path) + bendOf(z) + 0.1 * Math.sin(time * 1.7 + g.path), g.y - 0.07 * Math.cos(beat) + 0.06 * Math.sin(time * 2 + g.row), -z); o.scale.setScalar(1.15); o.rotation.set(0.12, 0.12 * Math.sin(time * 1.1 + g.path * 2), 0.08 * Math.sin(time * 1.6 + g.row)); parts["gull.wing"].forEach((w, i) => { beats(w, i, 0.18 + 0.5 * flap); });
+        const z = midOf(g.row), on = sees(z); g.rig.show(on); if (!on) continue; const { root: o, parts } = g.rig, off = g.wave && r.high?.on !== "wave" ? smooth(0, 9, r.z - midOf(g.wave.row) - WAVE.reach[1]) : 0, beat = time * 7.5 + g.row * 2.1 + g.path * 1.7, flap = Math.sin(beat);
+        o.position.set(xOf(g.path) + bendOf(z) + 0.1 * Math.sin(time * 1.7 + g.path) + (g.path < 2 ? -7 : 7) * off * off, g.y + 6 * off - 0.07 * Math.cos(beat) + 0.06 * Math.sin(time * 2 + g.row), -z); o.scale.setScalar(1.15); o.rotation.set(0.12, 0.12 * Math.sin(time * 1.1 + g.path * 2), 0.08 * Math.sin(time * 1.6 + g.row)); parts["gull.wing"].forEach((w, i) => { beats(w, i, 0.18 + 0.5 * flap); });
       }
       for (const c of clouds) { const on = sees(c.z, 60); c.rig.show(on); if (on) { const born = smooth(60, 48, c.z - eye), k = c.size * (0.3 + 0.7 * born); c.rig.root.scale.set(k * (1 + 0.02 * Math.sin(time * 1.9 + c.z)), k, k); } }
       for (const j of jellies) bounce(j, j.path, s, dt, time, eye); for (const h of hosts) bounce(h, null, s, dt, time, eye);

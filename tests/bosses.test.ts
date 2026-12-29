@@ -1,11 +1,14 @@
 /** What makes a boss fair for a slow child: time for the right press, one lesson, and no win for somebody who only watches. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createGame, step } from '../src/sim/index.ts'
+import { createGame, flagOf, helpAfter, NO_HELP, step } from '../src/sim/index.ts'
 import { LEVELS_BY_NAME } from '../src/sim/rush/levels/index.ts'
 import { luAt } from '../src/sim/rush/levels/loop.ts'
 import { blind, person, play, small } from '../src/sim/rush/players.ts'
 import type { Run } from '../src/sim/rush/run.ts'
+import type { Command } from '../src/sim/types.ts'
+import { bendAt } from '../src/sim/rush/foe.ts'
+import { zOf } from '../src/sim/rush/shape.ts'
 import { FOE } from '../src/sim/rush/tuning.ts'
 
 const { beaver, loop, ball, poop } = LEVELS_BY_NAME
@@ -31,4 +34,26 @@ test('whoever only watches loses at every boss', () => {
 test('the curtain of Lu is open only while he waits there', () => {
   const s = createGame(loop) as Run, hand = person(0.3, 0, 4, { knows: true })
   for (let t = 0; t < 60 * 60 && s.phase !== 'bossWon'; t++) { step(s, hand(s, 1 / 60)); if (['show', 'turn', 'snap', 'roll', 'laugh'].includes(s.boss!.mode)) assert.equal(luAt(s).open, 0, s.boss!.mode) }
+})
+/** Up to five tries, each with what the last one left: help, flag, hearts. The try that wins, or 0. */
+function tries(level: typeof loop, make: (n: number) => ReturnType<typeof blind>): number {
+  let help = NO_HELP, from: ReturnType<typeof flagOf> = null
+  for (let n = 1; n <= 5; n++) { const { done, end } = play(level, make(n), 'yaya', 300, { known: n > 1, help, from }); if (done) return n; help = helpAfter(help, end); from = flagOf(end) }
+  return 0
+}
+test('from pond 2 on nobody gets through without going to the side, however often he tries', () => {
+  for (const [name, level] of Object.entries(LEVELS_BY_NAME)) if (!level.practice && name !== 'pond1' && name !== 'stretch') for (const kind of ['nothing', 'up', 'down', 'up and down'] as const) assert.equal(tries(level, (n) => blind(kind, n)), 0, `${name} ${kind}`)
+})
+test('leaps alone never beat the beaver, in whatever beat', () => {
+  for (let beat = 0.3; beat < 2.5; beat += 0.1) assert.equal(tries(beaver, (n) => { let wait = n * 0.13; return (_, dt) => { wait -= dt; if (wait > 0) return []; wait = beat; return [{ type: 'up' }] } }), 0, `${beat}`)
+})
+test('the strings of the poop leave two seconds to think before each one, in every round', () => {
+  const s = createGame(poop) as Run, won = new Set<number>(), seen = new Set<number>(); let wait = 2, bend = -1
+  for (let t = 0; t < 60 * 120 && s.phase !== 'bossWon'; t++) {
+    s.monkey.safe = 1; const { from, stage } = bendAt(s), c: Command[] = []; if (from !== bend) { bend = from; wait = 2; if (stage > 0) seen.add(from) }
+    wait -= 1 / 60; const next = stage > 0 && wait <= 0 ? s.rush.foe!.strings!.filter((l) => l.taken < 0 && l.over === 'water').sort((a, b) => Math.abs(a.path - s.rush.path) - Math.abs(b.path - s.rush.path))[0] : undefined
+    if (next && next.path !== s.rush.path) { c.push({ type: 'lane', way: next.path < s.rush.path ? -1 : 1 }); wait = 0.45 } else if (next && s.rush.z > zOf(next.from) - 2) { c.push({ type: 'up' }); wait = 0.45 }
+    for (const e of step(s, c)) { if (e.type === 'string') wait = 2; if (e.type === 'bossHit') won.add(bend) }
+  }
+  assert.ok(seen.size >= FOE.hearts); assert.deepEqual([...won], [...seen])
 })

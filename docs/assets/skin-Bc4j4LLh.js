@@ -1,4 +1,4 @@
-import{H as e,ut as t}from"./scene-BPMHTPv5.js";var n=1.35,r=30;function i(e,t,n){e.vertexShader=e.vertexShader.replace(`void main() {`,`varying vec3 vStem;
+import{U as e,dt as t}from"./scene-CYMfu1dH.js";var n=1.35,r=30;function i(e,t,n){e.vertexShader=e.vertexShader.replace(`void main() {`,`varying vec3 vStem;
 void main() {`).replace(`#include <project_vertex>`,`#include <project_vertex>
 ${t}`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying vec3 vStem;
 void main() {`).replace(`shadeWindow(vW);`,`${n} { shadeWindow(vW); shadeWindow(vStem); }`)}function a(r,a,o=!1){let s=r.quality===`low`?``:`vec3 faces = abs((vec4(plain, 0.) * viewMatrix).xyz); vec4 wool = texture2D(uFibre, (faces.y > max(faces.x, faces.z) ? vW.xz : faces.x > faces.z ? vW.zy : vW.xy) * 1.05);
@@ -14,14 +14,23 @@ void main() {`).replace(`#include <begin_vertex>`,`vec3 transformed = position; 
 void main() {`).replace(`#include <normal_fragment_maps>`,`vec3 plain = normal;
 #include <normal_fragment_maps>
 normal = normalize(mix(plain, normal, min(vRelief, 1.)));`).replace(`shadeWindow(vW);`,`if (vRelief < 1.01) shadeWindow(vW);`).replace(`//@surface`,`albedo *= ${n}; ${s}
-//@surface`)}}})}function o(n,i){return e(new t({map:i.color,normalMap:i.relief}),{kind:`vertex`,rim:1,near:!0,fibre:n.quality===`low`?0:r,extra:{name:`moving`,change(e){e.vertexShader=e.vertexShader.replace(`#include <color_vertex>`,`#include <color_vertex>
+//@surface`)}}})}var o=1.25;function s(n,i,a=!1){return e(new t({map:i.color,normalMap:i.relief}),{kind:`vertex`,rim:1,near:!0,fibre:n.quality===`low`?0:r,extra:{name:a?`moving bird`:`moving`,change(e){e.vertexShader=e.vertexShader.replace(`#include <color_vertex>`,`#include <color_vertex>
 vPaint = vec3(0.);
 #ifdef USE_BATCHING_COLOR
 if (vColor.r > 1.5) { vPaint = vColor.rgb - 2.; vColor = vec4(1.); } else if (abs(aFlag.w * 8. - 4.) > .5) vColor = vec4(1.);
 #endif`).replace(`void main() {`,`varying vec3 vPaint;
 void main() {`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying vec3 vPaint;
 void main() {`).replace(`//@surface`,`if (vPaint.r + vPaint.g + vPaint.b > 0.) { float red = smoothstep(.25, .6, (albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, .02)); albedo = mix(albedo, vPaint * (.35 + 1.1 * albedo.r), red); }
-//@surface`)}}})}var s={pond:{hem:`vec3(.006, .035, .012)`},river:{leaves:[`vec3(.58, .17, .035)`,`vec3(.44, .09, .03)`,`vec3(.40, .34, .05)`],hem:`vec3(.012, .03, .006)`},ocean:{cord:`vec3(.03, .30, .14)`,leaves:[`vec3(.02, .36, .28)`,`vec3(.05, .42, .20)`,`vec3(.02, .30, .32)`],flower:`vec3(1., .27, .20)`,hem:`vec3(.002, .022, .022)`,glow:`vec3(.10, .62, .34)`},volcano:{cord:`vec3(1., .50, .09)`,hem:`vec3(.022, .004, .035)`}},c=.36,l=.083;function u(n,i,a,o=`pond`){let{cord:u,leaves:d,flower:f,hem:p,glow:m}=s[o],h=o!==`pond`,g=`vec3(0.)`;return e(new t({map:i.color,normalMap:i.relief}),{kind:`vertex`,rim:1,near:`hero`,fibre:n.quality===`low`?0:r,extra:{name:`vine ${o}`,change(e){e.vertexShader=e.vertexShader.replace(`void main() {`,`attribute vec4 aHang, aMood, aRole; varying float vLit, vRaw, vKey; varying vec3 vCane;
+//@surface`),a&&(e.vertexShader=e.vertexShader.replace(`void main() {`,`varying float vBird;
+void main() {`).replace(`#include <color_vertex>`,`#include <color_vertex>
+vBird = 0.;
+#ifdef USE_BATCHING_COLOR
+vec3 dye_ = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb; vBird = dye_.r > 1.1 && dye_.r < 1.5 ? 1. : 0.; if (vBird > .5) vColor = vec4(1.);
+#endif`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying float vBird;
+void main() {`).replace(`//@surface`,`if (vBird > .5) { float pale_ = smoothstep(.35, .6, min(albedo.r, albedo.b)); vec3 up_ = normalize((vec4(normalize(vNormal), 0.) * viewMatrix).xyz); albedo = mix(albedo, vec3(.075, .11, .24), pale_ * smoothstep(-.1, .45, up_.y)); }
+//@surface`).replace(`//@done`,`float edge_ = mix(.74, .42, smoothstep(5., 13., length(vViewPosition)));
+if (vBird > .5) outgoingLight = mix(outgoingLight, vec3(.012, .012, .045), smoothstep(edge_, edge_ + .26, 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)))) * (1. - vFlag.z));
+//@done`))}}})}var c={pond:{hem:`vec3(.006, .035, .012)`},river:{leaves:[`vec3(.58, .17, .035)`,`vec3(.44, .09, .03)`,`vec3(.40, .34, .05)`],hem:`vec3(.012, .03, .006)`},ocean:{cord:`vec3(.03, .30, .14)`,leaves:[`vec3(.02, .36, .28)`,`vec3(.05, .42, .20)`,`vec3(.02, .30, .32)`],flower:`vec3(1., .27, .20)`,hem:`vec3(.002, .022, .022)`,glow:`vec3(.10, .62, .34)`},volcano:{cord:`vec3(1., .50, .09)`,hem:`vec3(.022, .004, .035)`}},l=.36,u=.083;function d(n,i,a,o=`pond`){let{cord:s,leaves:d,flower:f,hem:p,glow:m}=c[o],h=o!==`pond`,g=`vec3(0.)`;return e(new t({map:i.color,normalMap:i.relief}),{kind:`vertex`,rim:1,near:`hero`,fibre:n.quality===`low`?0:r,extra:{name:`vine ${o}`,change(e){e.vertexShader=e.vertexShader.replace(`void main() {`,`attribute vec4 aHang, aMood, aRole; varying float vLit, vRaw, vKey; varying vec3 vCane;
 void main() {`).replace(`#include <begin_vertex>`,`vec3 transformed = position;
         float open = aRole.w < .5 ? 1. : aRole.w < 1.5 ? aMood.x : 1. - aMood.x;
         if (aRole.w > .5) transformed = aRole.xyz + (transformed - aRole.xyz) * open;
@@ -32,7 +41,7 @@ void main() {`).replace(`#include <begin_vertex>`,`vec3 transformed = position;
         transformed.y += past * past * 3. * length(aHang.zw); vLit = aMood.z; vKey = aMood.w; vCane = position; if (vKey > .5 && aRole.w > .1) transformed = vec3(0.);`),h&&(e.vertexShader=e.vertexShader.replace(`void main() {`,`varying vec4 vDye;
 void main() {
         float one = fract(aRole.y * 3.7);
-        vDye = aRole.w < .1 ? vec4(${u??g}, 0.) : aRole.w < .3 ? vec4(${d?`one < .4 ? ${d[0]} : one < .7 ? ${d[1]} : ${d[2]}`:g}, 0.) : aRole.w < .5 ? vec4(1., .56, .26, 1.) : vec4(${f??g}, -1.);`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying vec4 vDye;
+        vDye = aRole.w < .1 ? vec4(${s??g}, 0.) : aRole.w < .3 ? vec4(${d?`one < .4 ? ${d[0]} : one < .7 ? ${d[1]} : ${d[2]}`:g}, 0.) : aRole.w < .5 ? vec4(1., .56, .26, 1.) : vec4(${f??g}, -1.);`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying vec4 vDye;
 void main() {`).replace(`//@surface`,`if (vDye.x > 0.) { float most = max(albedo.r, max(albedo.g, albedo.b)); albedo = vDye.w > .5 ? vDye.rgb : vDye.w < -.5 ? mix(albedo, vDye.rgb * min(most * 1.25, 1.1), smoothstep(.1, .3, albedo.r - albedo.g) * smoothstep(.02, .1, albedo.b)) : vDye.rgb * clamp(.35 + most * 1.5, .4, 1.35); }
 //@surface`).replace(`//@done`,`if (vDye.w > .5) outgoingLight = mix(outgoingLight, vDye.rgb * (1. + .8 * face * face), .8);
 //@done`)),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying float vLit, vRaw, vKey; varying vec3 vCane;
@@ -40,14 +49,14 @@ void main() {`).replace(`//@surface`,`if (vKey > .5) { float lum = max(albedo.r,
         albedo = mix(albedo, vec3(1., .86, .62), smoothstep(.25, .6, vRaw));
 //@surface`).replace(`//@done`,`outgoingLight += albedo * (vec3(1., .92, .55) * vLit + vKey * .35);
 //@done`),function(e,t,n){e.vertexShader=e.vertexShader.replace(`void main() {`,`varying vec2 vHem;
-void main() {`).replace(`#include <project_vertex>`,`vec3 round_ = vec3(position.x, 0., position.z); bool cord_ = aRole.w < .1; if (cord_) transformed += round_ * ${c};
+void main() {`).replace(`#include <project_vertex>`,`vec3 round_ = vec3(position.x, 0., position.z); bool cord_ = aRole.w < .1; if (cord_) transformed += round_ * ${l};
         #include <project_vertex>
         // Around the cord: 0 where it looks at the lens, 1 and -1 at its two edges.
         mat4 hang_ = modelViewMatrix * instanceMatrix; vec3 along_ = normalize((hang_ * vec4(0., 1., 0., 0.)).xyz), beside_ = normalize(cross(along_, -mvPosition.xyz));
-        vHem = vec2(dot(normalize((hang_ * vec4(round_, 0.)).xyz + 1e-5), beside_) * length(round_) / ${l}, cord_ ? 1. : 0.);`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying vec2 vHem;
+        vHem = vec2(dot(normalize((hang_ * vec4(round_, 0.)).xyz + 1e-5), beside_) * length(round_) / ${u}, cord_ ? 1. : 0.);`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying vec2 vHem;
 void main() {`).replace(`//@done`,`if (vHem.y > .5) {${n?` outgoingLight += ${n} * (.35 + 1.1 * max(albedo.g, albedo.r)) * (1. - smoothstep(.46, 1.2, uKeyColor.r));`:``}
           float wide = smoothstep(9., 24., distance(vW, cameraPosition)), at_ = abs(vHem.x); outgoingLight = mix(outgoingLight, ${t} + outgoingLight * .04, smoothstep(.62 - .14 * wide, .74 - .12 * wide, at_)); }
-//@done`)}(e,p,m)}}})}function d(n,a){return e(new t({map:a.color,normalMap:a.relief}),{kind:`vertex`,rim:.8,near:!0,fibre:n.quality===`low`?0:r*.7,extra:{name:`wood`,change(e){i(e,`#ifdef USE_BATCHING
+//@done`)}(e,p,m)}}})}function f(n,a){return e(new t({map:a.color,normalMap:a.relief}),{kind:`vertex`,rim:.8,near:!0,fibre:n.quality===`low`?0:r*.7,extra:{name:`wood`,change(e){i(e,`#ifdef USE_BATCHING
 vStem = (modelMatrix * batchingMatrix * vec4(0., 2.4, 0., 1.)).xyz;
 #endif`,`if (vSolid < .5)`),e.vertexShader=e.vertexShader.replace(`void main() {`,`attribute vec2 aBite; varying float vBark, vSolid;
 void main() {`).replace(`#include <color_vertex>`,`#include <color_vertex>
@@ -59,4 +68,4 @@ void main() {`).replace(`#include <color_vertex>`,`#include <color_vertex>
         float side = mod(floor(atan(position.z, position.x) * 1.90986 + .5), 12.), late = fract(sin(side * 12.99 + 1.) * 437.58) * .55, got = smoothstep(late, late + .45, bitten);
         transformed.xz *= 1. - got * .76 * pow(aBite.x, .75); vBark = aBite.y * (1. - got);`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying float vBark, vSolid;
 void main() {`).replace(`//@surface`,`albedo *= mix(vec3(1.), vec3(.40, .22, .13), vBark);
-//@surface`)}}})}export{d as a,u as i,o as n,a as r,n as t};
+//@surface`)}}})}export{d as a,a as i,n,f as o,s as r,o as t};

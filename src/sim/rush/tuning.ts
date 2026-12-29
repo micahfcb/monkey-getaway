@@ -32,6 +32,8 @@ export const ROLL = { high: 4, ahead: 24, time: 3.4 }
 export const LESSON = { aside: 2.6, soft: 3.5, near: 11 }
 /** The game adapts, and nobody is told. Each fall makes the way so much slower, down to `least`. After `rest` seconds without a fall it comes back, so much each second. Where he fell before, the way is `slow` for the last `ahead` seconds, and the button glows. `places`: so many are kept. */
 export const ADAPT = { fall: 0.1, least: 0.7, rest: 12, back: 0.01, slow: 0.7, ahead: 2.2, places: 24 }
+/** Whoever plays has swiped at least so often in a run, and so often of that to the side. Less is only watching, or only leaping. */
+export const PLAYS = { swipes: 2, asides: 1 }
 /** Clean play from 0 to 1: what each danger adds, what a close one adds, and how close that is in seconds. A fall costs all of it. */
 export const CLEAN = { pass: 0.07, near: 0.07, close: 0.42 }
 /** The queens are his lives. Seconds: he tumbles, she dives, she carries him on, and then nothing can hurt him for a while. `leave`: she waves and flies off. */

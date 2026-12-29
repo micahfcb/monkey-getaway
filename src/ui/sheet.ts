@@ -2,7 +2,7 @@
 
 export type Sheet = 'play' | 'menu' | 'trip' | 'rush' | 'foe'
 /** Width and height of each sheet. */
-export const SHEETS: Record<Sheet, readonly [number, number]> = { play: [1536, 1520], menu: [2048, 1356], trip: [2048, 1640], rush: [1216, 796], foe: [1340, 568] }
+export const SHEETS: Record<Sheet, readonly [number, number]> = { play: [1536, 1520], menu: [2048, 1356], trip: [2048, 1640], rush: [1216, 812], foe: [1340, 568] }
 /** Sheet, its place there (x, y, width, height), where that lies in the full picture (x, y), and the size of the full picture. */
 export type Cut = readonly [Sheet, number, number, number, number, number, number, number, number]
 export const CUTS = {
@@ -35,8 +35,8 @@ export const CUTS = {
   'face-tiny-off': ['menu', 1190, 706, 264, 264, -4, 10, 270, 270],
   'face-yaya': ['play', 0, 0, 410, 410, -6, 16, 420, 420],
   'face-yaya-off': ['menu', 923, 706, 264, 264, -4, 10, 270, 270],
-  'flag-off': ['rush', 86, 695, 73, 88, 17, 11, 110, 110],
-  'flag-on': ['rush', 0, 695, 83, 99, 10, 2, 110, 110],
+  'flag-off': ['rush', 86, 713, 73, 88, 17, 11, 110, 110],
+  'flag-on': ['rush', 0, 713, 83, 99, 10, 2, 110, 110],
   'fluff': ['foe', 1154, 331, 63, 61, 6, 11, 80, 80],
   'go-again': ['rush', 838, 0, 332, 332, -5, 13, 340, 340],
   'go-down': ['foe', 711, 331, 234, 234, -3, 9, 240, 240],
@@ -73,21 +73,21 @@ export const CUTS = {
   'knob': ['menu', 1326, 1091, 131, 131, 1, 8, 140, 140],
   'needle': ['play', 444, 1372, 187, 72, 1, 45, 200, 107],
   'pip-on': ['play', 634, 1372, 58, 58, 1, 1, 60, 60],
-  'queen-crown': ['rush', 1020, 413, 162, 111, 28, 15, 230, 252],
-  'queen-dive': ['rush', 556, 413, 205, 217, 31, 37, 280, 280],
-  'queen-off': ['rush', 371, 413, 182, 244, 18, 12, 230, 252],
-  'queen-on': ['rush', 176, 413, 192, 255, 13, 6, 230, 252],
+  'point': ['rush', 0, 413, 193, 297, 3, 40, 218, 345],
+  'queen-crown': ['rush', 1040, 413, 162, 111, 28, 15, 230, 252],
+  'queen-dive': ['rush', 576, 413, 205, 217, 31, 37, 280, 280],
+  'queen-off': ['rush', 391, 413, 182, 244, 18, 12, 230, 252],
+  'queen-on': ['rush', 196, 413, 192, 255, 13, 6, 230, 252],
   'ribbon': ['trip', 0, 1460, 741, 177, -28, 4, 720, 160],
   'sewn': ['trip', 1149, 799, 380, 389, -10, 11, 380, 380],
   'slot-off': ['menu', 530, 1091, 260, 153, -7, 5, 260, 149],
   'slot-on': ['menu', 267, 1091, 260, 153, -7, 5, 260, 149],
   'splash': ['rush', 0, 0, 500, 410, 0, 20, 520, 422],
   'stitch': ['play', 695, 1372, 42, 10, 7, 9, 56, 28],
-  'swipe': ['rush', 764, 413, 253, 159, -4, 8, 260, 162],
+  'swipe': ['rush', 784, 413, 253, 159, -4, 8, 260, 162],
   'tablet': ['play', 131, 712, 384, 271, -12, 10, 380, 271],
   'tag': ['play', 0, 1372, 308, 148, -2, 10, 320, 152],
   'tag-long': ['menu', 793, 1091, 530, 143, -19, 11, 520, 137],
-  'thumb': ['rush', 0, 413, 173, 279, 6, 49, 200, 345],
   'title-G2': ['play', 1239, 413, 195, 279, 66, 0, 330, 368],
   'title-M': ['play', 179, 413, 241, 292, 45, 0, 330, 368],
   'title-a2': ['play', 908, 413, 139, 280, 54, 0, 330, 368],

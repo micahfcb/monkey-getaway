@@ -48,7 +48,7 @@ function gate(left: number, right: number): BufferGeometry {
 
 export function createFlags(kit: Kit, { level }: Setup) {
   const time = { value: 0 }, up = { value: 0 }, n = (x: number) => x.toFixed(3);
-  const skin = finish(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), { kind: "felt", extra: { name: "flags", change(s) {
+  const skin = finish(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), { kind: "felt", near: true, extra: { name: "flags", change(s) {
     Object.assign((s as never as { uniforms: object }).uniforms, { uFlagTime: time, uUp: up });
     s.vertexShader = s.vertexShader.replace("void main() {", "attribute vec3 aHang; uniform float uFlagTime, uUp; varying vec3 vCloth;\nvoid main() {").replace("#include <begin_vertex>", `#include <begin_vertex>
       vCloth = vec3(uv, aHang.x);

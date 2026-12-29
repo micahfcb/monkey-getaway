@@ -36,6 +36,17 @@ export function between(a: Light, b: Light, t: number): Light {
   const mix = (x: unknown, y: unknown): unknown => (typeof x === "number" ? x + ((y as number) - x) * t : Array.isArray(x) ? x.map((v, i) => mix(v, (y as unknown[])[i])) : Object.fromEntries(Object.entries(x as object).filter(([k]) => k in (y as object)).map(([k, v]) => [k, mix(v, (y as Record<string, unknown>)[k])])));
   return mix(a, b) as Light;
 }
+/** The sea on the map while another world stands there: its meadows turn into a beach. By the sea itself hardly any grass is seen, so its own green is too dark for a whole land. */
+export const beach = (l: Light): Light => ({ ...l, greens: [[0.5, 0.31, 0.15], [0.62, 0.4, 0.2], [0.4, 0.3, 0.17], [0.68, 0.45, 0.27], [0.3, 0.33, 0.19]], leaf: [1.7, 1.6, 1.5] });
+/** The last life: the same place an hour later. The sun is low and warm, so the shade is long, and the edges of the picture close in a little. The cloth of land and water keeps its colours. */
+export function evening(l: Light): Light {
+  const times = (c: Rgb, k: Rgb): Rgb => [c[0] * k[0], c[1] * k[1], c[2] * k[2]], warm = (c: Rgb, to: Rgb, k: number): Rgb => [c[0] + (to[0] - c[0]) * k, c[1] + (to[1] - c[1]) * k, c[2] + (to[2] - c[2]) * k], [full, sharp, dark, bright] = l.grade;
+  return {
+    ...l, sun: { side: l.sun.side, up: Math.max(9, l.sun.up * 0.55) }, key: times(l.key, [1.12, 0.84, 0.6]), fillUp: times(l.fillUp, [0.9, 0.82, 0.92]), fillDown: times(l.fillDown, [1.05, 0.9, 0.8]), front: times(l.front, [1.15, 1, 0.85]), rim: times(l.rim, [1.25, 0.9, 0.6]),
+    haze: warm(times(l.haze, [0.95, 0.82, 0.8]), [0.78, 0.42, 0.24], 0.26), hazeKey: warm(l.hazeKey, [1.3, 0.62, 0.24], 0.45), skyHigh: times(l.skyHigh, [1.1, 0.8, 0.82]),
+    lightTint: times(l.lightTint, [1.03, 0.99, 0.93]), grade: [full, sharp, dark + 0.14, bright * 0.97],
+  };
+}
 /** Writes the light of a place into `look`, for every material at once. */
 export function setLight(l: Light): void {
   toward(l.sun.side, l.sun.up, look.uKey.value);
