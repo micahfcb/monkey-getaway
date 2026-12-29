@@ -1,7 +1,7 @@
 /** The moments between playing: the result, loading, a turned device, and trouble. */
 import { useContext, useEffect, useState, type CSSProperties } from 'react'
 import type { Best, Prizes } from '../../game/progress.ts'
-import type { Stop } from '../../sim/rush/way.ts'
+import { MONKEYS, type Stop } from '../../sim/rush/way.ts'
 import type { MonkeyId } from '../../sim/types.ts'
 import { Badge, Garland, Hang, Label, Page, Press, prizesOfPlace, Sounds, Unwrap } from '../parts.tsx'
 import { Pic, type PicName } from '../pic.tsx'
@@ -61,6 +61,30 @@ export function Result({ stop, won, best, bananas, record, friends, newFriend, o
       <Hang x={13} side="left" drop={15} size={15} late={0.1}><Press pic="b-map" label={WORDS.map} sound="back" onTap={onMap} /></Hang>
       <Press pic="b-again" label={WORDS.again} className="thumb left" onTap={onAgain} />
       <Press pic="go-next" label={WORDS.next} main className="thumb right on" onTap={onNext} />
+    </Page>
+  )
+}
+
+/** Seconds until the first friend hops, and between two of them. */
+const HOPS = { first: 0.9, next: 0.28 }
+/** The end of the whole way: every monkey hangs from the vine, and behind the page all of them dance. A tap tells what one can do. */
+export function End({ onNext }: { onNext(): void }) {
+  const play = useContext(Sounds), { told, tell, hop } = useTold()
+  useEffect(() => {
+    const clocks = MONKEYS.map((_, i) => setTimeout(() => play('star'), (HOPS.first + i * HOPS.next) * 1000)); clocks.push(setTimeout(() => { play('unlock'); speak(WORDS.allFree, 0, true) }, (HOPS.first + MONKEYS.length * HOPS.next) * 1000))
+    return () => clocks.forEach(clearTimeout)
+  }, [])
+  return (
+    <Page name="result end">
+      <Garland />
+      {MONKEYS.map((m, i) => (
+        <Hang key={m} x={(i - 2) * 25} drop={i % 2 ? 17 : 14} size={21} late={0.08 * i}>
+          <Press pic={`face-${m}`} label={MONKEY_NAMES[m]} className={`free ${hop(m)}`} style={{ '--when': `${HOPS.first + i * HOPS.next}s` } as CSSProperties} onTap={() => tell(m, GIFT_LINES[m])} />
+        </Hang>
+      ))}
+      <p className="ribbon"><Pic name="ribbon" /><span>{WORDS.allFree}</span></p>
+      <Told told={told} />
+      <Press pic="go-next" label={WORDS.map} main className="thumb right on" onTap={onNext} />
     </Page>
   )
 }

@@ -14,6 +14,7 @@ import { diveAt, FAST, quickAt, ZIP, zipAt, zipOf, zipPath } from './river.ts'
 import { bendOf, flingAt, flingFrom, HAND, heightAt, leanAt, leapAt, midOf, REACH, slopeOf, xOf, zOf } from './shape.ts'
 import { GIFTS, SOFT } from './monkeys.ts'
 import { ADAPT, CLEAN, CROWN, END, FALL, FLING, FOE, FRIEND, FRUIT, GOO, KIND, LEAP, LESSON, PATHS, SIDE, SLIDE, SPEED } from './tuning.ts'
+import { BALL, LIFT, liftFrom, ventUnder } from './volcano.ts'
 
 type Own = {
   /** Where the way over to the new path began, and seconds since then. */
@@ -58,7 +59,7 @@ export function createRun(level: Level, id: MonkeyId, quick = false, { known = f
   const { crowns, flags, foe: boss } = level.course!, stage = boss && back ? Math.min(3, FOE.hearts - back.hearts + 1) as 1 | 2 | 3 : 1, flag = !boss && back && flags[back.flag] ? back.flag : -1
   const from = boss && (known || back) ? roundAt(level, stage) + 0.6 - (back ? 0 : zOf(LOOK)) : flag >= 0 ? zOf(flags[flag].row) + 0.6 : START, start = Math.max(0, Math.floor(from / PATHS.row)), path = flag >= 0 ? level.course!.good[start] : 2
   const rush: RushState = {
-    clock: 0, z: from, speed: SPEED.from, clean: 0, path, side: xOf(path), slip: 0, free: true, move: 'swing', since: 0, up: 0, goo: 0, fling: -1, zip: -1, high: null, lift: 0,
+    clock: 0, z: from, speed: SPEED.from, clean: 0, path, side: xOf(path), slip: 0, free: true, move: 'swing', since: 0, up: 0, goo: 0, fling: -1, warm: false, zip: -1, high: null, lift: 0,
     queens: Array.from({ length: queensFor(help) }, () => ({ here: true, pos: vec() })), saver: null, last: false,
     crowns: crowns.map((pos) => ({ pos: { ...pos }, taken: false })), friend: FRIEND.ahead, caught: flag >= 0 ? back!.caught : 0, eaten: level.trail!.map(() => false), lesson: null, glow: null, flag,
   }
@@ -150,10 +151,10 @@ export function stepRun(s: Run, commands: readonly Command[], dt: number): GameE
 function go(s: Run, dt: number, events: GameEvent[]): void {
   const { rush: r, own, monkey } = s, n = rowsOf(s).length, was = r.side
   monkey.safe = Math.max(0, monkey.safe - dt)
-  learn(s, dt, events); adapt(s, dt); r.z += stride(s) * dt; r.since += dt; own.over += dt
-  const pad = r.fling < 0 ? s.level.course!.pads.find((row) => r.z >= flingFrom(row) && r.z < midOf(row)) : undefined
-  if (pad !== undefined) { r.fling = 0; r.move = 'swing'; r.since = 0; own.rest = own.longer = 0; own.keep = null }
-  if (r.fling >= 0) { const before = r.fling; r.fling += (stride(s) * dt) / FLING.far; if (before < FLING.low && r.fling >= FLING.low) events.push({ type: falling(s) ? 'dive' : 'fling' }); if (r.fling >= 1) r.fling = -1 }
+  const before = r.z; learn(s, dt, events); adapt(s, dt); r.z += stride(s) * dt; smash(s, before, events); r.since += dt; own.over += dt
+  const pad = r.fling < 0 ? s.level.course!.pads.find((row) => r.z >= flingFrom(row) && r.z < midOf(row)) : undefined, vent = r.fling < 0 && own.over > 0.1 ? ventUnder(s.level.course!.volcano, r.z, r.path) : undefined
+  if (pad !== undefined || vent) { r.fling = vent ? (r.z - liftFrom(vent.row)) / LIFT.far : 0; r.warm = !!vent; r.move = 'swing'; r.since = 0; own.rest = own.longer = 0; own.keep = null }
+  if (r.fling >= 0) { const before = r.fling; r.fling += (stride(s) * dt) / (r.warm ? LIFT.far : FLING.far); if (before < FLING.low && r.fling >= FLING.low) events.push({ type: r.warm ? 'lift' : falling(s) ? 'dive' : 'fling' }); if (r.fling >= 1) { r.fling = -1; r.warm = false } }
   const k = Math.min(1, own.over / GIFTS[monkey.id].aside); if (r.zip < 0) r.side = mix(own.from, xOf(r.path), 1 - (1 - k) ** 2); carried(s, dt, events); r.slip = (r.side - was) / dt
   if (own.keep && (own.keep.left -= dt) < 0) own.keep = null
   if (r.move !== 'swing') {
@@ -168,7 +169,7 @@ function go(s: Run, dt: number, events: GameEvent[]): void {
   if (slides(s, dt)) { if (monkey.safe === 0 && !(r.foe && busy(s))) { fall(s, null, true, events); return } }
   own.rope += ((r.zip >= 0 ? 1 : 0) - own.rope) * (1 - Math.exp(-14 * dt))
   rises(s, dt, events); own.rest *= Math.exp(-22 * dt)
-  r.up = want + own.rest + r.lift - goo(r) + own.rope * (FAST.high - heightAt(r.z)) + (r.fling < 0 ? 0 : falling(s) ? diveAt(r.fling) : flingAt(r.fling)) + (r.foe ? s.level.course!.foe!.rules.lift?.(s) ?? 0 : 0)
+  r.up = want + own.rest + r.lift - goo(r) + own.rope * (FAST.high - heightAt(r.z)) + (r.fling < 0 ? 0 : r.warm ? LIFT.high * flingAt(r.fling) : falling(s) ? diveAt(r.fling) : flingAt(r.fling)) + (r.foe ? s.level.course!.foe!.rules.lift?.(s) ?? 0 : 0)
   if (!r.foe && r.z > zOf(n) - 0.4) { own.landing = 0; put(own.drop, placeOf(r.z, r.side, heightAt(r.z) + r.up)); monkey.vine = null; monkey.swing = r.slip = 0; enter(s, 'fly'); return }
   show(s, dt, events); if (r.move === 'swing' && own.keep) begin(s, own.keep.move, events)
   eat(s, monkey.vine === null ? monkey.pos : placeOf(r.z, r.side, heightAt(r.z) + r.up), events)
@@ -220,6 +221,12 @@ function slides(s: Run, dt: number): boolean {
   if (!on) { if (r.goo > 0) { own.rest -= goo(r); r.goo = 0 } return false }
   r.goo = Math.min(1, r.goo + (stride(s) * dt) / GOO.far); return r.goo === 1
 }
+/** The great ball ahead of him goes through a wall, or a small one bounces off. */
+function smash(s: Run, before: number, events: GameEvent[]): void {
+  const { rollers, small } = s.level.course!.volcano, reached = (row: number) => before + BALL.ahead < midOf(row) && s.rush.z + BALL.ahead >= midOf(row)
+  for (const w of rollers.flatMap((x) => x.walls)) if (reached(w.row)) events.push({ type: 'smash', great: true, pos: placeOf(midOf(w.row), xOf(w.path), 1.6) })
+  for (const w of small) if (reached(w.row)) events.push({ type: 'smash', great: false, pos: placeOf(midOf(w.row) - 1, xOf(w.path), 0.9) })
+}
 /** On a zip line over rocks he holds on: a press to the side lets go only where he can go on. */
 const letsGo = (s: Run, way: -1 | 1): boolean => { const row = Math.floor((s.rush.z + 1) / PATHS.row); return [row, row + 1].every((i) => !blocked(rowsOf(s)[i]?.signs[s.rush.path + way])) }
 /** Is this flight one down a waterfall? */
@@ -236,7 +243,7 @@ function carried(s: Run, dt: number, events: GameEvent[]): void {
     if (on !== r.zip) { own.from = r.side; own.over = 0 } r.zip = on
     if (on >= 0) { r.path = zipPath(river.zips[on], r.z); r.side = mix(own.from, zipAt(river.zips[on], r.z)!, Math.min(1, own.over / SIDE.time)) }
   }
-  own.quick = r.zip >= 0 ? FAST.zip : quickAt(river, r.z, r.path); if (own.quick === FAST.rapids && was !== FAST.rapids) events.push({ type: 'rapids' })
+  own.quick = r.zip >= 0 ? FAST.zip : r.warm ? LIFT.fast : quickAt(river, r.z, r.path); if (own.quick === FAST.rapids && was !== FAST.rapids) events.push({ type: 'rapids' })
 }
 /** A wave or a jellyfish takes him up, holds him, and sets him down again. */
 function rises(s: Run, dt: number, events: GameEvent[]): void {
@@ -278,7 +285,7 @@ function learn(s: Run, dt: number, events: GameEvent[]): void {
 }
 /** Is there something right before him, or under him, that this move is good for? */
 function needs(s: Run, move: 'leap' | 'slide'): boolean {
-  const { rush: r } = s, rows = rowsOf(s), kind = move === 'leap' ? LOW : HIGH
+  const { rush: r } = s, kind = move === 'leap' ? LOW : HIGH
   for (const i of [Math.floor(r.z / PATHS.row), Math.floor(r.z / PATHS.row) + 1]) {
     const sign = signOf(s, i, r.path), far = (badVine(sign) ? zOf(i) : midOf(i)) - r.z
     if (sign && (kind.has(sign) || sign === 'g' || (badVine(sign) && move === 'leap')) && far > -0.9 && far < KIND.ahead) return true
@@ -355,7 +362,7 @@ function tumble(s: Run, dt: number, events: GameEvent[]): void {
   // The last one in the row dives. From now on her crown is gone.
   r.saver = i; r.queens[i].here = false; own.bye = -1; queen.catching = true; put(queen.pos, r.queens[i].pos)
   put(own.drop, monkey.pos); put(own.dive, queen.pos); put(own.meet, monkey.pos); own.meet.y = Math.max(0.9, monkey.pos.y - 0.9); own.meet.z += 0.6
-  r.zip = -1; if (r.foe) r.foe.ride = -1
+  r.zip = -1; r.warm = false; if (r.foe) r.foe.ride = -1
   const next = haven(s); r.z = next.z; r.path = next.path; r.side = own.from = xOf(next.path); own.rest = 0; r.since = 0; own.over = 9; if (r.high && r.z > r.high.to) r.high = null; r.up = r.lift = r.high ? liftAt(r.high, r.z) : 0; put(own.to, placeOf(r.z, r.side, heightAt(r.z) + r.up))
   enter(s, 'caught')
 }

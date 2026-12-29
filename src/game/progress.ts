@@ -70,6 +70,8 @@ export function onMap(p: Progress, way: readonly Stop[] = WAY, more = MORE): { c
   const all = way.length + (more ? 1 : 0), clear = Math.min(all, openStops(p, way) + (nextStop(p, way) === way.length ? 1 : 0))
   return { clear, last: Math.min(all - 1, clear) }
 }
+/** He has got through the whole way, and every friend is free. */
+export const allFree = (p: Progress, way: readonly Stop[] = WAY, more = MORE): boolean => !more && nextStop(p, way) === way.length && p.monkeys.length === MONKEYS.length
 /** A place where a prize is still missing. He has got through all of them. */
 export const missingStop = (p: Progress, way: readonly Stop[] = WAY): number => Math.max(0, way.findIndex((x) => { const b = p.done[x.level.id]; return !x.level.practice && (!b?.queens || (!x.boss && !b.friends)) }))
 

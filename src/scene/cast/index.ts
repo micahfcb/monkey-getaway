@@ -11,6 +11,7 @@ import { loadPattern, type Pattern } from "./files.ts";
 import { Friend } from "./friends.ts";
 import { Hero, type Manner } from "./hero.ts";
 import { Loop } from "./loop.ts";
+import { Peek } from "./peek.ts";
 import { Poop } from "./poop.ts";
 import { Queen, type Seat } from "./queen.ts";
 import { Show } from "./show.ts";
@@ -36,11 +37,11 @@ const BIG = 1.8;
 
 export function createCast(kit: Kit): Cast {
   const root = new Group(), seat = new Vector3(), middle = new Vector3(), byName = new Map<MonkeyId, Figure>();
-  let patterns: Pattern[] = [], figures: Figure[] = [], hero: Hero | null = null, queen: Queen | null = null, queens: Queen[] = [], friends: Friend[] = [], show: Show | null = null, boss: Beaver | Loop | Poop | Ball | null = null, prepared = 0;
+  let patterns: Pattern[] = [], figures: Figure[] = [], hero: Hero | null = null, queen: Queen | null = null, queens: Queen[] = [], friends: Friend[] = [], show: Show | null = null, boss: Beaver | Loop | Poop | Ball | null = null, peek: Peek | null = null, prepared = 0;
   /** Friends at the goal. Nobody sees them in the first picture, so their files come after it: `coming` are not here yet, `ready` wait for a calm moment. */
   let coming: { name: MonkeyId; place: number }[] = [], ready: { name: MonkeyId; place: number; pattern: Pattern }[] = [], fetching = false, pause = 0, wish: MonkeyId | null = null, due = 0;
   const crew = { get here() { return friends; }, get due() { return due; } };
-  const clear = () => { prepared++; root.clear(); if (boss && !(boss instanceof Beaver)) boss.dispose(); for (const f of figures) f.dispose(); for (const p of patterns) p.dispose(); figures = []; patterns = []; friends = []; coming = []; ready = []; fetching = false; wish = null; hero = queen = show = boss = null; queens = []; byName.clear(); };
+  const clear = () => { prepared++; root.clear(); if (boss && !(boss instanceof Beaver)) boss.dispose(); peek?.dispose(); for (const f of figures) f.dispose(); for (const p of patterns) p.dispose(); figures = []; patterns = []; friends = []; coming = []; ready = []; fetching = false; wish = null; hero = queen = show = boss = peek = null; queens = []; byName.clear(); };
   const pile = kit.quality === "low" ? 0 : PILE, make = (p: Pattern, rim: number, fibre = pile) => { const f = new Figure(p, rim, fibre); figures.push(f); root.add(f.root); return f; };
 
   /** One after the other, the one that somebody wants to see first. */
@@ -70,17 +71,18 @@ export function createCast(kit: Kit): Cast {
     root, pick, clear, friends: () => crew,
     async prepare({ level, monkey }) {
       const mine = prepared, others = ALL.filter((x) => x !== monkey), big = level.boss && level.boss in PRISONER ? level.boss : null, caught = big && (others.find((x) => x === PRISONER[big]) ?? others[0]);
-      const loaded = await Promise.all([monkey, "queen", ...(big && caught ? [big, caught] : [])].map((n) => loadPattern(n, kit.quality))); if (mine !== prepared) { for (const p of loaded) p.dispose(); return; }
+      const loaded = await Promise.all([monkey, "queen", ...(big && caught ? [big, caught] : level.peek ? [level.peek] : [])].map((n) => loadPattern(n, kit.quality))); if (mine !== prepared) { for (const p of loaded) p.dispose(); return; }
       patterns = [...loaded]; const [own, crown, giant, small] = loaded; hero = new Hero(make(own, 2.4), kit, MANNERS[monkey]); byName.set(monkey, hero.figure); queen = new Queen(make(crown, 1.1), kit);
       // In the rush the queens are his lives. They are sewn from one pattern, see `court`.
       if (level.course) { queen.figure.root.name = "queen 0"; queens = [queen]; }
       if (caught) { const captive = make(small, 1); byName.set(caught, captive); boss = big === "loop" ? new Loop(giant, captive, MANNERS[caught], kit, pile * BIG) : big === "poop" ? new Poop(giant, captive, MANNERS[caught], kit, pile * BIG) : big === "soccer" ? new Ball(giant, captive, MANNERS[caught], kit, pile * BIG) : new Beaver(make(giant, 1.1, pile * BIG), captive, MANNERS[caught], kit); root.add(boss.root); }
+      if (level.peek && !big) { peek = new Peek(giant, kit, pile * BIG); root.add(peek.root); }
       // Whoever sits in the cage cannot wait at the goal.
       coming = others.filter((x) => x !== caught).map((name, place) => ({ name, place })); due = coming.length;
     },
     frame(f) {
       if (!hero || !queen) return; const s: GameState = f.state; hero.eye.copy(f.camera.position); if (!fetching) void fetchFriends(); welcome(f);
-      boss?.frame(f); if (s.rush) court(f, s.rush); else queen.frame(f); if (show) { show.frame(f); middle.copy(show.figure.root.position); for (const x of friends) if (x.figure !== show.figure) x.frame(f, s, middle); return; }
+      boss?.frame(f); peek?.frame(f); if (s.rush) court(f, s.rush); else queen.frame(f); if (show) { show.frame(f); middle.copy(show.figure.root.position); for (const x of friends) if (x.figure !== show.figure) x.frame(f, s, middle); return; }
       hero.frame(f, (out) => (queens[s.rush?.saver ?? 0] ?? queen!).seat(out)); hero.middle(middle);
       // On the bank stand only those whom he has caught, as many as the page after it counts. The others are still a secret there.
       const near = s.level.goal.z - s.monkey.pos.z < NEAR; for (const x of friends) { x.figure.root.visible = !near || CREW[s.monkey.id].indexOf(x.name) < (s.rush?.caught ?? 9); if (x.figure.root.visible) x.frame(f, s, middle); }

@@ -50,6 +50,10 @@ export const TELL: Tell = {
   /** Up over the trees: a big spring, a cry of joy, and a run up to the top. */
   zip: (d) => { d.say("release", "action", { rate: 1.25, gain: 1 }); d.say("grab.clean", "action", {}); },
   dive: (d) => { d.hush(4, 1.2); d.say("release", "action", { rate: 0.55, gain: 1.2 }); d.speak("chant", { delay: 0.35 }); [9, 7, 5, 4, 2, 0].forEach((n, i) => d.step("kalimba", n, { gain: 0.8, delay: 0.1 + 0.16 * i })); },
+  /** Warm air: a long soft whoosh, and a run up like that of a lily pad, but lighter. */
+  lift: (d) => { d.hush(4, 0.9); d.say("takeoff", "action", { rate: 0.6, gain: 1.1 }); d.speak("chant", { delay: 0.3 }); [2, 4, 6, 8].forEach((n, i) => d.step("kalimba", n, { gain: 0.8, delay: 0.05 + 0.1 * i })); },
+  /** The great ball goes right through. The small one only makes a silly sound. */
+  smash: (d, e) => { if (e.great) { d.say("beaver.crash", "action", { from: e.pos, gain: 0.8 }); d.step("marimba", 0, { gain: 0.8 }); } else d.say("truck.jump", "action", { from: e.pos, rate: 1.5, gain: 0.8 }); },
   rapids: (d) => { d.say("release", "action", { rate: 0.85, gain: 0.9 }); },
   fling: (d) => { d.hush(4, 1.2); d.say("release", "action", { rate: 0.7, gain: 1.1 }); d.say("grab.clean", "action", { delay: 0.04 }); d.speak("chant", { delay: 0.35 }); [0, 2, 4, 5, 7, 9].forEach((n, i) => d.step("kalimba", n, { gain: 0.9, delay: 0.05 + 0.09 * i })); },
   /** A vine tears and takes him along. Leaves rush past. */

@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createInput, type Input } from './game/input.ts'
 import { createLoop, type Loop } from './game/loop.ts'
-import { afterRun, afterWin, erased, loadProgress, nextStop, offersPractice, onMap, openStops, prizesOf, skipped, saveProgress, type Progress } from './game/progress.ts'
+import { afterRun, afterWin, allFree, erased, loadProgress, nextStop, offersPractice, onMap, openStops, prizesOf, skipped, saveProgress, type Progress } from './game/progress.ts'
 import type { Move } from './game/thumbs.ts'
-import { createGame, NO_HELP } from './sim/index.ts'
+import { createGame, NO_HELP, partyOf } from './sim/index.ts'
 import { queensFor } from './sim/rush/help.ts'
 import { CREW } from './sim/rush/monkeys.ts'
 import { displayOf } from './sim/rush/run.ts'
@@ -16,7 +16,7 @@ import { Hud, type HudHandle } from './ui/Hud.tsx'
 import { hoopOf, Label, Sounds, type UiSound } from './ui/parts.tsx'
 import { loadSheet } from './ui/pic.tsx'
 import { Over } from './ui/rush/Over.tsx'
-import { Broken, Loading, Result, Turn, type ResultProps } from './ui/screens/Moments.tsx'
+import { Broken, End, Loading, Result, Turn, type ResultProps } from './ui/screens/Moments.tsx'
 import { Pick as Picker } from './ui/screens/Pick.tsx'
 import { Options, Pause } from './ui/screens/Rest.tsx'
 import { Title } from './ui/screens/Title.tsx'
@@ -26,7 +26,7 @@ import { allowVoice, hush } from './ui/voice.ts'
 
 export type AppProps = { makeScene(canvas: HTMLCanvasElement, quality: Quality): Promise<SceneApi>; makeAudio(): Promise<AudioApi> }
 type Won = Pick<ResultProps, 'won' | 'bananas' | 'record' | 'friends' | 'newFriend'>
-type View = { at: 'loading'; /** The place is new, and its cover opens. */ opens?: boolean } | { at: 'title' | 'trip' | 'pick' | 'play' | 'pause' | 'broken' } | ({ at: 'result' } & Won) | { at: 'lost'; friends: boolean[] }
+type View = { at: 'loading'; /** The place is new, and its cover opens. */ opens?: boolean } | { at: 'title' | 'trip' | 'pick' | /** Every friend is free. */ 'end' | 'play' | 'pause' | 'broken' } | ({ at: 'result' } & Won) | { at: 'lost'; friends: boolean[] }
 type ScreenName = Parameters<AudioApi['screen']>[0]
 type Start = {
   /** Not the first time in a row: without the opening, and at a boss without the way to him. */ again?: boolean
@@ -48,6 +48,8 @@ const COUNT = 3, BEAT = 0.6
 const END = WAY.length
 /** Seconds on the clock of a level that has no opening: the scene opens it only at zero. */
 const NO_OPENING = 0.001
+/** The place of the last dance, and how many pictures its guests need to get there. */
+const PARTY = WAY.findIndex((x) => x.name === 'pond1'), GUESTS = 12
 /** Which of the four times of the day a place has. */
 const PLACE = { pond: 0, river: 1, ocean: 2, volcano: 3 } as const
 const seconds = (n: number) => new Promise<void>((done) => setTimeout(done, n * 1000))
@@ -172,13 +174,24 @@ export function App({ makeScene, makeAudio }: AppProps) {
     const p = now.current; if (!Object.keys(p.done).length) { void play(0); return }
     if (offersPractice(p)) { keep({ ...p, offered: true }); toTrip(0) } else toTrip(goalOf(p))
   }, [keep, play, toTrip])
-  /** Straight to the next place. Behind the last one the map shows that somebody still sews. */
+  /** The end of the way: at the first pond, where it began, all friends dance together. */
+  const party = useCallback(async () => {
+    const { monkey } = now.current; stopGame(); g.index = PARTY; setAt(PARTY); setView({ at: 'loading' })
+    try { if (!(await build(PARTY, monkey))) return } catch (e) { console.warn('This level could not be built', e); setView({ at: 'broken' }); return }
+    const s = g.idle = partyOf(WAY[PARTY].level, monkey), scene = g.scene!
+    scene.event({ type: 'restart', vine: 0 }, s); scene.event({ type: 'arrive' }, s); tell('result')
+    // Behind the page of the needle his friends come to the bank, one in each picture.
+    for (let i = 0; i < GUESTS; i++) { scene.render(s, s, 1, 0.6); await seconds(0.12) }
+    setView({ at: 'end' })
+  }, [build, g, stopGame, tell])
+  /** Straight to the next place. Behind the last one all friends dance, or the map shows that somebody still sews. */
   const next = useCallback(() => {
     // Whoever only practised again goes back to where he was.
-    const i = g.index + 1; if (i >= END || (WAY[g.index].level.practice && WAY[i].level.id in now.current.done)) { toTrip(goalOf(now.current)); return }
+    const i = g.index + 1; if (i >= END && allFree(now.current)) { void party(); return }
+    if (i >= END || (WAY[g.index].level.practice && WAY[i].level.id in now.current.done)) { toTrip(goalOf(now.current)); return }
     const fresh = i >= seen.current; seen.current = Math.max(seen.current, i + 1)
     void loadSheet(WAY[i].boss ? 'foe' : 'trip').then(() => play(i, { fresh }))
-  }, [g, play, toTrip])
+  }, [g, party, play, toTrip])
 
   const skip = useCallback(() => { const { id } = WAY[g.index].level; stopGame(); keep(skipped(now.current, id)); next() }, [g, keep, next, stopGame])
 
@@ -206,7 +219,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   }, [build, fit, g, makeAudio, makeScene, rest, stopGame, tell])
 
   // Behind the title, the map, and the monkeys the world is alive. In a level the loop draws.
-  const alive = view.at === 'title' || view.at === 'trip' || view.at === 'pick'
+  const alive = view.at === 'title' || view.at === 'trip' || view.at === 'pick' || view.at === 'end'
   useEffect(() => {
     if (!alive) return
     let id = 0, last = performance.now()
@@ -236,7 +249,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   back.current = () => {
     if (options) { setOptions(false); return true }
     if (view.at === 'title' || view.at === 'broken') return false
-    if (view.at === 'play') rest(); else if (view.at === 'pause') goOn(); else if (view.at === 'trip') toTitle(); else if (view.at === 'pick') backToTrip(); else if (view.at !== 'loading') toTrip(g.index)
+    if (view.at === 'play') rest(); else if (view.at === 'pause') goOn(); else if (view.at === 'trip') toTitle(); else if (view.at === 'pick') backToTrip(); else if (view.at !== 'loading') toTrip(view.at === 'end' ? END - 1 : g.index)
     return true
   }
   useEffect(() => {
@@ -266,6 +279,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
       {view.at === 'pick' && <Picker saved={progress.monkeys} monkey={progress.monkey} onLook={(monkey) => { keep({ ...now.current, monkey }); tell('pick', { monkey }) }} onPlay={() => void play(Math.min(at, openStops(progress) - 1))} onBack={backToTrip} />}
       {shown && !options && <Pause queens={shown.queens} friends={boss ? null : shown.friends.filter(Boolean).length} bananas={shown.bananas} onGoOn={goOn} onAgain={again} onMap={map} onSettings={openOptions} />}
       {view.at === 'result' && <Result stop={WAY[g.index]} {...view} best={progress.done[level.id]} onNext={next} onAgain={again} onMap={map} onChoose={(monkey) => keep({ ...now.current, monkey })} />}
+      {view.at === 'end' && <End onNext={() => toTrip(END - 1)} />}
       {view.at === 'lost' && <Over foe={boss} queens={queensFor(progress.help[level.id] ?? NO_HELP)} crew={crew} friends={view.friends} flag={progress.flags[level.id]} onGoOn={() => void play(g.index, { again: true })} onAgain={again} onBack={map} />}
       {options && <Options settings={settings} onChange={(x) => { change(x); ui('tap') }} onErase={() => { keep(erased(now.current)); setAt(0); seen.current = 1 }} onBack={() => setOptions(false)} />}
       {view.at === 'broken' && <Broken onAgain={() => location.reload()} />}

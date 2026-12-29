@@ -183,6 +183,8 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       else if (event.type === "dive" || event.type === "rapids") { w.burst.at("drop", { ...pos, y: 0.4 }, 24); if (!calm) w.follow.kick(0.4); }
       else if (event.type === "stomp") { const { x, z } = event.pos, k = event.power; w.water.ripple(x, z, 0.5 + 1.1 * k); w.burst.at("drop", { x, y: 0.25, z }, Math.round(6 + 16 * k)); if (k === 1) w.crown.at(event.pos, 2.2); if (!calm) w.follow.kick(0.12 + 0.4 * k * k); }
       else if (event.type === "surf" || event.type === "jelly") { if (!calm) w.follow.kick(0.45); }
+      else if (event.type === "lift") { w.burst.at("cotton", { ...pos, y: 1 }, 20); if (!calm) w.follow.kick(0.35); }
+      else if (event.type === "smash") { w.burst.at("cotton", event.pos, event.great ? 20 : 5); if (event.great) { w.burst.at("star", event.pos, 6); if (!calm) w.follow.kick(0.45); } }
       else if (event.type === "lane") w.burst.at("leaf", { ...pos, y: pos.y + 0.5 }, 2);
       else if (event.type === "crown") { w.burst.at("star", pos, 14); w.burst.at("petal", pos, 16); }
       else if (event.type === "tag") { const p = w.opening.leader(); if (p) { w.burst.at("star", p, 6); w.burst.at("banana", p, 8); } if (!calm) w.follow.kick(0.5); }

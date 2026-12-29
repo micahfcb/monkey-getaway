@@ -14,12 +14,12 @@ import { throwsShade, type Kit, type Model } from "../kit.ts";
 import type { Part, Setup } from "../parts.ts";
 import { clamp, mix, smooth } from "../random.ts";
 import { createConfetti } from "./confetti.ts";
-import { freed, raftAt, RAFT } from "./raft.ts";
-import { createToybox, type Rig } from "./rig.ts";
+import { freed, raftAt } from "./raft.ts";
+import { createToybox } from "./rig.ts";
 import { movingSkin } from "./skin.ts";
 
 /** A goal is this much bigger than its model. Its mouth is so far before its foot, and the net reaches back so far. He is stopped `INSIDE` metres behind the mouth. */
-const GOAL = 1.5, MOUTH = 0.7, DEEP = 1.42, INSIDE = 1.6;
+const GOAL = 1.5, MOUTH = 0.7, INSIDE = 1.6;
 /** At most so many goals in one bend, small balls at once, and stands before the lens. Metres between two stands. */
 const GOALS = 3, MOST = 14, STANDS = { low: 4, middle: 6, high: 7 }, EVERY = 12;
 /** Seats of a stand: to the side, up, to the front. */

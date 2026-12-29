@@ -162,13 +162,15 @@ const rules: FoeRules = {
 }
 /** From the moment `SWING` seconds before something until just after it. */
 const inside = (metres: number, speed: number) => metres < SWING * speed && metres > -0.25 * speed
-/** The next place where a leap takes a clean string in time. */
+/** Seconds that somebody slow needs to see a place, go there and leap, and the least that it takes, with more for every path to the side. */
+const EASY = 1.7, LEAST = 0.3, ASIDE = 0.2
+/** The place where a leap takes the next clean string: far enough ahead for somebody slow, or else the last one that is still in time. */
 function goal(s: Run): { row: number; path: number; move: 'leap' } | null {
   const { rush: r } = s, known = planAt(s), { rows } = s.level.course!, end = chooseAt(known) + 5
   const ways = r.foe!.strings!.filter((l) => l.taken < 0 && l.over === 'water').flatMap((l) => {
-    const by = Math.abs(l.path - r.path), soon = r.z + r.speed * (0.3 + 0.2 * by)
-    for (let row = l.from; row < l.to && midOf(row) < end; row++) if (midOf(row) > soon && rows[row].signs[l.path] === '.') return [{ row, path: l.path, move: 'leap' as const, by }]
-    return []
+    const by = Math.abs(l.path - r.path), late = (row: number) => (midOf(row) - r.z) / r.speed, all: number[] = []
+    for (let row = l.from; row < l.to && midOf(row) < end; row++) if (late(row) > LEAST + ASIDE * by && rows[row].signs[l.path] === '.') all.push(row)
+    return all.length ? [{ row: all.find((row) => late(row) > EASY) ?? all[all.length - 1], path: l.path, move: 'leap' as const, by }] : []
   })
   const best = ways.sort((a, b) => a.by - b.by)[0]; return best ? { row: best.row, path: best.path, move: 'leap' } : null
 }
@@ -176,7 +178,7 @@ function goal(s: Run): { row: number; path: number; move: 'leap' } | null {
 const glow = (s: Run): number | null => { const g = goal(s); return g ? s.level.course!.vine[g.row][g.path] ?? null : null }
 
 export const poop = bossLevel({
-  id: 'rush-poop', boss: 'poop', place: 'volcano', number: 12, seed: 77, speed: [7.5, 8.1, 8.7], mirror: true, rules,
+  id: 'rush-poop', boss: 'poop', place: 'volcano', number: 12, seed: 77, speed: [5.8, 6.2, 6.6], mirror: true, rules,
   way: `
 .....
 ..... ..o..
@@ -185,70 +187,90 @@ export const poop = bossLevel({
 .....
 .....
 `,
-  // Paths 1 and 3, then three strings, then four. The puddle lies under another one each time.
+  // One clean string, then two side by side and two further apart, then two far apart and three. The puddle lies under another one each time. Every round ends with a throw over all paths.
   stages: [[`
 .....
-.....
-.....
 ..&.. ..g..
-..... .g.g.
-..l.. .g.g.
-..... .g.g.
-.L.L. .g.g.
-..... .g.g.
-...%. .g.g.
-...%. .g.g.
-...%. .g.g.
 .....
+..... .g.g.
+..... .g.g.
+..... .g.g.
+L.l.L .g.g.
+..... .g.g.
+..... .g.g.
+...%. .g.g.
+...%. .g.g.
+L.L%L .g.g.
+.....
+lllll
 .....
 `], [`
 .....
 .....
+..... gg.g.
+..... gg.g.
+..... gg.g.
+..l.L gg.g.
+..... gg.g.
+..... gg.g.
+..... gg.g.
+..l.. gg.g.
+...%. gg.g.
+...%. gg.g.
+.ll%l gg.g.
 .....
-..... g.g.g
-..... g.g.g
-.s.s. g.g.g
-..... g.g.g
-..... g.g.g
-L.L.L g.g.g
-..... g.g.g
-..%.. g.g.g
-..%.. g.g.g
-ll%ll g.g.g
-.....
+LLLLL
 .....
 `, `
 .....
 .....
+..... .ggg.
+..... .ggg.
+..... .ggg.
+..... .ggg.
+..... .ggg.
+..... .ggg.
+..... .ggg.
+l...l .ggg.
+..%.. .ggg.
+..%.. .ggg.
+ll%ll .ggg.
 .....
-..... gg.g.
-..... gg.g.
-..s.s gg.g.
-..... gg.g.
-..... gg.g.
-LL.L. gg.g.
-..... gg.g.
-%.... gg.g.
-%.... gg.g.
-%llll gg.g.
-.....
+lllll
 .....
 `], [`
 .....
 .....
+..... gg..g
+..... gg..g
+..s.. gg..g
+..... gg..g
+..lL. gg..g
+..... gg..g
+..... gg..g
+..LL. gg..g
+....% gg..g
+....% gg..g
+.lll% gg..g
 .....
-..... gg.gg
-..... gg.gg
-..s.. gg.gg
-..... gg.gg
-LL.LL gg.gg
-..... gg.gg
-..s.. gg.gg
-..... gg.gg
-.%... gg.gg
-.%... gg.gg
-l%.ll gg.gg
+LLLLL
 .....
+`, `
+.....
+.....
+..... ggg.g
+..... ggg.g
+..... ggg.g
+..... ggg.g
+..... ggg.g
+..... ggg.g
+..... ggg.g
+..L.. ggg.g
+....% ggg.g
+....% ggg.g
+l.ll% ggg.g
+.....
+lllll
 .....
 `]],
 })

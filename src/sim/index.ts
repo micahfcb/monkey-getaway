@@ -11,6 +11,7 @@ export { anchorAt } from './drift.ts'
 /** Seconds of one step. */
 export const STEP = 1 / 60
 
+export { partyOf } from './rush/party.ts'
 export { flagOf, helpAfter, NO_HELP, type Flag, type Help, type Start } from './rush/help.ts'
 /** He goes by himself: nothing waits for a first touch. `start`: what the shell knows from the tries before, see rush/help.ts. `true` is short for `{ known: true }`: a boss begins right at his first round. */
 export const createGame = (level: Level, monkey: MonkeyId = 'yaya', start: boolean | Start = {}): GameState => createRun(level, monkey, true, typeof start === 'boolean' ? { known: start } : start)

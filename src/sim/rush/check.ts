@@ -9,6 +9,7 @@ import { badRiver } from './river.ts'
 import { ALL, HIGH, LOW, badVine, blocked } from './course.ts'
 import { ALL_MOVES } from './help.ts'
 import { SPEED, PATHS } from './tuning.ts'
+import { badVolcano } from './volcano.ts'
 
 export type Plan = { path: number; move: 'swing' | 'leap' | 'slide' }
 /** The way that everybody is on in this row. */
@@ -36,8 +37,8 @@ function leads(level: Level, r: number, steps: number, then: boolean[], h?: High
 }
 /** On a way as slow as this he can change two paths when the two rows before are free. */
 const CALM = 6
-/** A hay roll is seen for more than three seconds, and nothing else stands before it: so there he can change two paths within a row. The same on the way down a waterfall, from where he sees what is below. */
-const stepsAt = (level: Level, row: number, steps: number) => (level.course!.rows[row]?.lesson || (level.course!.speed?.[1] ?? 9) <= CALM && [1, 2].every((k) => level.course!.rows[row - k]?.signs.every((x) => x === '.' || x === '#')) || [0, 1, 2].some((k) => level.course!.rows[row + k]?.signs.includes('H')) || level.course!.river.falls.some((r) => row > r && row <= r + 5) ? Math.max(2, steps) : steps)
+/** A hay roll is seen for more than three seconds, and nothing else stands before it: so there he can change two paths within a row. The same on the way down a waterfall, from where he sees what is below, and before a wall of the volcano, because the great ball shows its path from the wall before. */
+const stepsAt = (level: Level, row: number, steps: number) => (level.course!.rows[row]?.lesson || level.course!.volcano.walls.some((w) => row <= w.row && row > w.row - 3) || (level.course!.speed?.[1] ?? 9) <= CALM && [1, 2].every((k) => level.course!.rows[row - k]?.signs.every((x) => x === '.' || x === '#')) || [0, 1, 2].some((k) => level.course!.rows[row + k]?.signs.includes('H')) || level.course!.river.falls.some((r) => row > r && row <= r + 5) ? Math.max(2, steps) : steps)
 /** On the way over no rock may stand between the two paths, and he cannot stop. */
 const between = (level: Level, row: number, a: number, b: number) => ALL.every((p) => p <= Math.min(a, b) || p >= Math.max(a, b) || !blocked(signAt(level, row, p)))
 /** Up and up again, or down and down again, within one row is too much for a child. */
@@ -65,6 +66,7 @@ export function traps(level: Level, steps = 1): string[] {
     for (let r = h.row + 1; r <= h.last; r++) { now = ALL.filter((q) => moveFor(level, r, q, h.on) !== null && now.some((p) => Math.abs(p - q) <= steps)); for (const p of now) if (!way.get(r)![p]) out.push(`row ${r}, path ${p}, ${h.on}: nothing leads on`) }
   }
   out.push(...badRiver(level.course!.marks, (r) => rows[r]?.signs))
+  out.push(...badVolcano(level.course!.volcano, rows))
   let here = ALL.filter((p) => moveFor(level, 0, p) !== null)
   for (let r = 1; r < rows.length; r++) {
     const now = ALL.filter((q) => moveFor(level, r, q) !== null && here.some((p) => Math.abs(p - q) <= stepsAt(level, r, steps) && between(level, r, p, q) && !tooSoon(level, r - 1, p, q)))

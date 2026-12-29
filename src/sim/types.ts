@@ -104,6 +104,8 @@ export type Level = {
   queenPath: Vec3[]      // she glides along it, level with the player's progress
   goal: Vec3             // where the friends wait
   boss?: BossId
+  /** The rush: this boss peeps out from behind the goal, far away and only for fun. */
+  peek?: BossId
   /** The ring of vines around the boss, after the last vine of the way. `first`: id of the vine where he comes in. */
   arena?: { center: Vec3; radius: number; first: number; count: number }
   bananaGoal: number     // for the second picture goal
@@ -175,8 +177,10 @@ export type RushState = {
   move: 'swing' | 'leap' | 'slide'; since: number; up: number
   /** How far a slippery vine has let him down, 0 to 1. At 1 he falls off its end. */
   goo: number
-  /** He flies high from a lily pad: the share of the flight, or below 0. */
+  /** He flies high from a lily pad or a vent: the share of the flight, or below 0. */
   fling: number
+  /** It is the warm breath of a vent that carries him on this flight. */
+  warm: boolean
   /** The zip line of the rivers that carries him, or below 0. */
   zip: number
   /** Only in the oceans (rush/ocean.ts): the wave that he rides, or his way in the clouds, and metres that it lifts him. */
@@ -276,6 +280,9 @@ export type GameEvent =
   | { type: 'surf'; giant: boolean } | { type: 'foam' } | { type: 'jelly'; whale: boolean }
   /** The lighthouse shows the next rows. */
   | { type: 'beam' }
+  /** The volcano: a vent lifts him, and the great ball ahead breaks a wall, or a small one bounces off. */
+  | { type: 'lift' }
+  | { type: 'smash'; great: boolean; pos: Vec3 }
   /** He has caught up with a friend: which one of the four. */
   | { type: 'tag'; friend: number }
   /** A golden crown: a queen comes back, or all are still here and he gets bananas. The last queen has gone. The level is lost and begins again. */

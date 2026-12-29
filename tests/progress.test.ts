@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { afterRun, afterWin, erased, fresh, missingStop, nextStop, offersPractice, onMap, openStops, openStore, prizesOf, repaired, skipped, type Progress } from '../src/game/progress.ts'
-import { createGame } from '../src/sim/index.ts'
+import { afterRun, afterWin, allFree, erased, fresh, missingStop, nextStop, offersPractice, onMap, openStops, openStore, prizesOf, repaired, skipped, type Progress } from '../src/game/progress.ts'
+import { createGame, partyOf } from '../src/sim/index.ts'
 import { LEVELS_BY_NAME } from '../src/sim/rush/levels/index.ts'
-import { PLACES, stopsOf, WAY, type Stop } from '../src/sim/rush/way.ts'
+import { MONKEYS, PLACES, stopsOf, WAY, type Stop } from '../src/sim/rush/way.ts'
 import type { Level } from '../src/sim/types.ts'
 import { STORAGE_KEY } from '../src/store.js'
 
@@ -100,4 +100,10 @@ test('he goes on from his last flag, and a win or a new start takes it away', ()
   assert.deepEqual(p.flags, { [id]: { ...at, misses: 4 } }); assert.deepEqual(repaired(JSON.parse(JSON.stringify(p))), p)
   assert.deepEqual(afterRun(p, createGame(WAY[1].level)).flags, {}, 'he began from the start')
   s.phase = 'won'; assert.deepEqual(afterRun(p, s).flags, {})
+})
+test('behind the last place, with every friend free, all of them dance at the first pond', () => {
+  let p = fresh(); assert.equal(allFree(p), false)
+  for (const stop of WAY) p = won(p, stop)
+  assert.equal(allFree(p), true); assert.equal(allFree({ ...p, monkeys: ['yaya'] }), false); assert.equal(allFree(p, WAY, true), false)
+  for (const monkey of MONKEYS) { const s = partyOf(LEVELS_BY_NAME.pond1, monkey); assert.equal(s.phase, 'won', monkey); assert.equal(s.rush.caught, 4); assert.equal(s.stats.misses, 0) }
 })

@@ -17,7 +17,7 @@ export const WORDS = {
   play: 'Play', next: 'Next', again: 'Again', back: 'Back', map: 'Map', pause: 'Pause', settings: 'Settings', goOn: 'Go on',
   music: 'Music', sound: 'Sound', calm: 'Calm', buttons: 'Buttons', startOver: 'Start over', reallyStartOver: 'Lose all badges?', keep: 'Keep',
   monkeys: 'Monkeys', previous: 'Before', following: 'After', newFriend: 'New friend!', notYet: 'Not yet', secret: 'A secret!', broken: 'Oh no! Again?', turn: 'Turn me sideways',
-  sewn: 'More is coming!', prizes: 'Find more prizes', stillSewing: 'Somebody is still sewing here. Come back soon!',
+  sewn: 'More is coming!', allFree: 'All friends are free!', prizes: 'Find more prizes', stillSewing: 'Somebody is still sewing here. Come back soon!',
   up: 'Swipe up!', down: 'Swipe down!', left: 'Swipe left!', right: 'Swipe right!', key: 'Grab that vine!', hole: 'Go through his middle!', goal: 'Wait at the goal!', string: 'Jump for his bananas!', way: 'Someone is in the way!', learned: 'You can do it!', skip: 'Skip', flag: 'A flag! You go on from here.', fromFlag: 'Go on from the flag',
   queens: 'Queens', careful: 'The queens are gone. Be careful!', queenBack: 'A queen is back!', bananas: 'Bananas', friends: 'Friends', loading: 'Loading',
 } as const

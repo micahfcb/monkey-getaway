@@ -15,6 +15,8 @@ import { swings } from './swings.ts'
 import { river1 } from './river1.ts'
 import { river2 } from './river2.ts'
 import { river3 } from './river3.ts'
+import { volcano1 } from './volcano1.ts'
+import { volcano2 } from './volcano2.ts'
 
 export const LEVELS_BY_NAME: Record<string, Level> = {
   stretch,
@@ -32,4 +34,6 @@ export const LEVELS_BY_NAME: Record<string, Level> = {
   ocean1,
   ocean2,
   ocean3,
+  volcano1,
+  volcano2,
 }

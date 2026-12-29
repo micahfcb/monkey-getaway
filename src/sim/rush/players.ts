@@ -7,6 +7,7 @@ import { bendOf, midOf, xOf, zOf } from './shape.ts'
 import type { Start } from './help.ts'
 import { createRun, livesOf, stepRun, type Run } from './run.ts'
 import { LEAP, PATHS, QUEENS, SLIDE } from './tuning.ts'
+import { downAt } from './volcano.ts'
 
 export type Player = (s: Run, dt: number) => Command[]
 /** The same seed gives the same player. */
@@ -38,9 +39,9 @@ export function person(react: number, wrong: number, seed: number, { sees = 2.2,
   const roll = dice(seed), bell = () => (roll() + roll() + roll() - 1.5) / 1.5
   let row = -1, last = 0, asked = 0, press = -1, wait = 0, again: Plan | null = null, look = 0, plan: Plan = { path: 2, move: 'swing' }, off = 0, moved = true, pause = 0, saw = -1
   return (s, dt) => {
-    const { rush: r, level } = s, { rows, ocean } = level.course!, on = (row: number) => wayAt(ocean, r.high, row), way = r.high && !r.high.whole ? ocean.highs.find((h) => h.row === r.high!.row) : undefined
+    const { rush: r, level } = s, { rows, ocean, volcano: { vents } } = level.course!, on = (row: number) => wayAt(ocean, r.high, row), way = r.high && !r.high.whole ? ocean.highs.find((h) => h.row === r.high!.row) : undefined
     const open = (row: number) => (way && on(row) === way.on ? openUp(level, way).get(row)! : openOf(level)[row]), lifts = (row: number) => ocean.highs.find((h) => h.row === row && !h.whole)
-    const danger = (row: number) => key?.row === row || (rows[row] !== undefined && (ALL.some((p) => !['.', '#'].includes(signAt(level, row, p, on(row))!)) || (lifts(row) !== undefined && on(row) !== 'sky')))
+    const danger = (row: number) => key?.row === row || vents.some((v) => v.row === row) || (rows[row] !== undefined && (ALL.some((p) => !['.', '#'].includes(signAt(level, row, p, on(row))!)) || (lifts(row) !== undefined && on(row) !== 'sky')))
     // He wants a crown when a queen is missing, and goes a little out of his way for it.
     const crown = livesOf(r) < QUEENS ? r.crowns.find((c) => !c.taken && c.pos.z > r.z) : undefined, gold = (row: number, p: number) => (key?.row === row && key.path === p) || crown !== undefined && Math.floor(crown.pos.z / PATHS.row) === row && Math.abs(crown.pos.x - bendOf(crown.pos.z) - xOf(p)) < 1
     if (s.phase === 'ready') return s.time > 1 ? [{ type: 'up' }] : []
@@ -61,16 +62,20 @@ export function person(react: number, wrong: number, seed: number, { sees = 2.2,
       return [press4(roll() < wrong ? (['left', 'right', 'up', 'down'] as const)[Math.floor(roll() * 4)] : r.lesson.wants)]
     }
     asked = 0
+    // High on warm air he looks where he comes down.
+    if (r.warm && r.fling < 0.5) { row = -1; return [] }
     // By night he sees little, and remembers what the light has shown him.
     const { dark, shows } = nightAt(ocean, r.z); if (shows > 0.5) saw = Math.max(saw, Math.floor(r.z / PATHS.row) + NIGHT.rows)
     // The next row that is not free for him.
-    let next = row < 0 ? Math.max(0, Math.floor((r.z + 2.9) / PATHS.row)) : row + 1
+    let next = row < 0 ? Math.max(0, Math.floor(((r.warm ? downAt(r.z, r.fling) : r.z) + 2.9) / PATHS.row)) : row + 1
     if (row < 0 || r.z > (badVine(signAt(level, row, plan.path, on(row))) ? zOf(row) : midOf(row)) + 0.6) {
       // Bananas and crowns only draw his eye when no danger comes right after them, and never away from what beats a boss.
       while (next < rows.length && !danger(next) && ((key !== null && next < key.row) || danger(next + 1) || (!rows[next].fruit.some((f) => f !== '.') && !ALL.some((p) => gold(next, p))))) next++
       if (next >= rows.length || (dark > 0.5 && next > saw && (midOf(next) - r.z) / r.speed > NIGHT.sees) || (view ? midOf(next) - r.z > view : (midOf(next) - r.z) / r.speed > sees)) return []
       const pair = danger(next + 1) || next === row + 1; row = next; wait = (pair ? two : react) * (0.75 + 0.5 * roll()); off = bell() * shaky; moved = false
-      const here = on(row), lift = here !== 'sky' ? lifts(row) : undefined, ways = ALL.filter((p) => moveFor(level, row, p, here) !== null && open(row)?.[p] !== false && !ALL.some((q) => rows[row].signs[q] === '#' && (q - p) * (q - r.path) < 0)).map((p) => ({ path: p, move: key?.row === row && key.path === p && key.move ? key.move : moveFor(level, row, p, here)!, cost: Math.abs(p - r.path) * 1 + (moveFor(level, row, p, here) === 'swing' ? 0 : 0.9) - (rows[row].fruit[p] === '.' ? 0 : greedy) - (gold(row, p) ? (key?.row === row ? 9 : 3) : 0) + 0.3 * roll() })).sort((a, b) => a.cost - b.cost)
+      // Which vent swells? Nobody reads that right every time.
+      const fooled = vents.some((v) => v.row === row) && roll() < wrong * 0.8, warm = (p: number) => vents.some((v) => v.row === row && v.path === p && v.wakes !== fooled)
+      const here = on(row), lift = here !== 'sky' ? lifts(row) : undefined, ways = ALL.filter((p) => moveFor(level, row, p, here) !== null && open(row)?.[p] !== false && !ALL.some((q) => rows[row].signs[q] === '#' && (q - p) * (q - r.path) < 0)).map((p) => ({ path: p, move: key?.row === row && key.path === p && key.move ? key.move : moveFor(level, row, p, here)!, cost: Math.abs(p - r.path) * 1 + (moveFor(level, row, p, here) === 'swing' ? 0 : 0.9) - (rows[row].fruit[p] === '.' ? 0 : greedy) - (warm(p) ? 1.2 + greedy : 0) - (gold(row, p) ? (key?.row === row ? 9 : 3) : 0) + 0.3 * roll() })).sort((a, b) => a.cost - b.cost)
       const best = ways[0] ?? { path: r.path, move: 'swing' as const }; plan = { path: best.path, move: best.move }; again = null
       // A wave or a jellyfish: is it better up there or below? Close calls go either way.
       if (lift) {
