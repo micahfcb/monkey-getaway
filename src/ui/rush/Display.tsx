@@ -24,6 +24,7 @@ export type RushView = {
   /** Flags on this way, and how many of them he has passed. */
   flags: number; passed: number
   /** The boss of this level and the hearts that he still has. Then there are no friends to catch. */
+  chapter?: import('../../sim/rush/chapters.ts').Chapter
   foe: { who: BossId; hearts: number } | null
 }
 export type DisplayHandle = {
@@ -106,7 +107,7 @@ export const Display = memo(function Display({ ref, hidden, buttons: pressed, cr
       }
       queens.current!.setAttribute('aria-label', `${WORDS.queens}: ${v.queens}`)
     }
-    foe.current!.show(v.foe?.who ?? null, v.foe?.hearts ?? 3, fresh); if (fresh) friends.current!.hidden = !!v.foe
+    foe.current!.show(v.foe?.who ?? null, v.foe?.hearts ?? 3, fresh, v.chapter); if (fresh) friends.current!.hidden = !!v.foe
     if (v.last !== now.last) { now.last = v.last; root.current!.classList.toggle('last', v.last); if (v.last && !fresh) speak(WORDS.careful, 0, true) }
     if (v.bananas !== now.bananas) { const more = v.bananas > now.bananas; now.bananas = v.bananas; number.current!.textContent = String(v.bananas); if (more && !fresh) hop(count.current!) }
     for (let i = 0; i < now.friends.length; i++) if (v.friends[i] !== now.friends[i]) { const got = now.friends[i] = !!v.friends[i], el = friends.current!.children[i] as HTMLElement; el.classList.toggle('on', got); if (got && !fresh) hop(el) }

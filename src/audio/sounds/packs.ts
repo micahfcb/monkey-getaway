@@ -1,3 +1,4 @@
+import { toys, characterSounds } from "./adventure.ts";
 import type { PlaceId } from "../../sim/types.ts";
 import type { Recipe } from "../render/recipe.ts";
 import { band, beaverBand } from "./band.ts";
@@ -12,9 +13,9 @@ export type PackId = "title" | "play" | `place.${Exclude<PlaceId, "pond">}` | "b
 /** What is made when: `title` and `play` at once, the others when a level asks for them. */
 export const PACKS: Record<PackId, Recipe[]> = {
   title: [...screens, ...band, ...pondAir],
-  play: [...swing, ...throats, ...dangers],
+  play: [...toys, ...swing, ...throats, ...dangers],
   "place.river": riverAir,
   "place.ocean": oceanAir,
   "place.volcano": volcanoAir,
-  boss: [...beaverBand, ...beaverSounds],
+  boss: [...characterSounds, ...beaverBand, ...beaverSounds],
 };

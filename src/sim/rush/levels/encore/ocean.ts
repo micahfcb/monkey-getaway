@@ -1,81 +1,50 @@
 import { encoreCourse } from './course.ts'
 
-/** Lantern goes from anchored boats to lit corridors at the edge of the reef. */
+/** Sky Fair. Take the balloon, steer among high treats. Down drops it early. */
 export const lantern = {
-  lantern1: encoreCourse('lantern', 1, {
-    speed: [6.1, 6.4], chase: 4.6, parts: [
-      ['masts', '3 24 4 o.o..:.o.oo:! 3 . bbbbb:ddddd 24 .'],
-      ['kelp', 'w.w.w:.o.o. 24 . hhhhh:uuuuu 4 . rrrrr:ddddd 24 F'],
-      ['palms', '24 WWWWW:.....|.ooo. .....:..o.. g.g.g:.o.o.|o.o.o t..tt:.oo..|.o.o. 235 3'],
-      ['masts', '.....:.....:night:look . jJjJj:uuuuu 24 . ...w.:.oo.o .....:.....:look 3 rrrrr:ddddd 24 F'],
-      ['open', '.....:.....:day 3 24 MMMMM:ddddd 4 . tt.tt:..o.. 3 234 234'],
-    ],
-  }),
-  lantern2: encoreCourse('lantern', 2, {
-    speed: [6.15, 6.45], chase: 4.6, parts: [
-      ['open', '3 24 2 ..b.b:.o.o.:! 3 . hhhhh:uuuuu 2 .'],
-      ['masts', 'rrrrr:ddddd 3 .....:.....:night:look .w..w:o.oo. 4 3 .....:.....:look bbbbb:ddddd 24 F'],
-      ['palms', '.....:.....:day 24 ..Q.. ..... ..... .....|.....:..o..|..o.. .....|.g.g.:..o..|o.o.o .....|.....:.....|..C.. 24 . . 4'],
-      ['kelp', 'jjJJj:uuuuu 35 . w.w.w:.o.o. 24 . MMMMM:ddddd 5 F'],
-      ['masts', 't.t.t:.o.o. 4 . oOoOo:ddddd 3 . w...w:.ooo. 3 234 234'],
-    ],
-  }),
-  lantern3: encoreCourse('lantern', 3, {
-    speed: [5.41, 5.72], chase: 3.4, parts: [
-      ['masts', '3 24 4 ttttt:uuuuu 3 . b.b.b:dodod 24 .'],
-      ['kelp', 'w.w.w:.o.o. 4 .....:.....:night:look rrrrr:ddddd 4 . .....:.....:look hhhhh:uuuuu 3 F'],
-      ['open', '.....:.....:day 24 GGGGG:.....|.o.o. .....|:.....|..o.. ttttt|:.....|.ooo. .....|:.....|.o.o. g.g.g|:.....|.o.o. .....|:.....|..C.. 24 3'],
-      ['palms', 'jjJJj:uuuuu 24 . .w.w.:o.o.o 3 . MMMMM:ddddd 24 F'],
-      ['masts', '..w..:.o.o. 4 . hhhhh:uuuuu 24 . rr.rr:ddodd 3 234 234'],
-    ],
-  }),
-  lantern4: encoreCourse('lantern', 4, {
-    speed: [6.2, 6.55], chase: 4, parts: [
-      ['masts', '3 24 2 .w...:o.ooo 3 . hhhhh:uuuuu 24 .'],
-      ['kelp', 'oOoOo:ddddd 24 . w.w.w:.o.o. 4 .....:.....:night:look ttttt:uuuuu 4 F'],
-      ['open', '.....:.....:look WWWWW:.....|.o.o. .....:..o.. ttttt:.....|.ooo. .ggg.:o...o|o...o 15 .....:.....:day 3'],
-      ['palms', 'rrrrr:ddddd 3 . ...w.:.oo.o 3 . hhhhh:uuuuu 24 F'],
-      ['masts', 'bbb.b:...o. 4 . w.w.w:.o.o. 24 . jJjJj:uuuuu 3 234 234'],
-    ],
-  }),
+  // First a free ride. Then find one on either side.
+  lantern1: encoreCourse('lantern', 1, [5.5, 5.9], 3.5, `
+    3 @3 A3 A3 U 24 3 . D 24 4 . B.B.B! 24 @24 A24 A3 U 3 . D
+    3 F 3 2 U 3 . D 4 35 . U 35 C5 . .B.B.
+    F3 @13 A13 A3 U 3 . D 3 24 . U 3 2 . D 24 3 234`),
+  // Let go early to slide under the high lanterns.
+  lantern2: encoreCourse('lantern', 2, [5.6, 6.05], 3.4, `
+    3 24 2 ..B..! 2 @24 A24 A3 D 3 . U 4 35 . D.D.D 4 @4 A4 A3 U
+    3 F 3 2 D 13 2 . U 3 @13 A13 A3 D 35 C3 4 B.B.B
+    F24 3 . U 4 24 . D 3 @35 A35 A3 D 3 . U 3 24 . D 3 24 3`),
+  // Choose the longer trip over the stalls or duck under the outer ones.
+  lantern3: encoreCourse('lantern', 3, [5.7, 6.1], 3.4, `
+    3 24 4 .BB..! 4 @4 A4 A3 A3 DUUUD 3 . D 4 . ..U.. 3 2 . D
+    3 F 3 24 U.U.U 3 24 . B.B.B 24 @24 A24 A15 A15 UDDDU 15 C1 . U
+    F3 24 . D 3 @3 A3 A24 A24 DUDUD 3 . UU.UU 24 3 .D.D. 2 3 . U 3 24 3`),
+  // Climb along the diagonal archways and change sides on the way down.
+  lantern4: encoreCourse('lantern', 4, [5.85, 6.35], 3.4, `
+    3 24 2 ..B..! 24 . U 24 @2 A2 A3 A4 DDDUU 4 3 . D 3 24 ..U..
+    3 F 3 24 D 4 @4 A4 A3 A2 UUDDD 2 C2 13 . B.B.B 2 24 . U.U.U
+    3 F 3 4 D.D.D 4 3 U 3 @24 A24 A3 A3 D 3 . UU.UU 3 24 . D 3 24 3`),
 }
 
-/** Comet follows the beam out across the open sea and into the cloud lanes. */
+/** Star Rail. Switch rails with up or down inside the magnets. The current
+ * height holds even when changing lanes. Outside them gravity comes back. */
 export const comet = {
-  comet1: encoreCourse('comet', 1, {
-    speed: [5.6, 5.92], chase: 4.6, parts: [
-      ['open', '3 15 5 .r.r.:o.o.o 3 . t.ttt:uouuu 24 .'],
-      ['masts', 'w.w.w:.o.o. 24 . bbbbb:ddddd 24 . hhhhh:uuuuu 4 F'],
-      ['open', '.....:.....:night:look QQQQQ ..... ..... .....|.....:.....|.o.o. .....|g.g.g:.....|.o.o. .....|.....:.....|..C.. 24 . . 3'],
-      ['palms', '.....:.....:day .w.w.:o.o.o 3 . MMMMM:ddddd 24 . jJjJj:uuuuu 24 F'],
-      ['masts', '..w..:oo.oo 2 . rrrrr:ddddd 24 . ttttt:uuuuu 3 234 234'],
-    ],
-  }),
-  comet2: encoreCourse('comet', 2, {
-    speed: [6.2, 6.55], chase: 4.6, parts: [
-      ['open', '3 24 2 .bb..:o..oo:! 4 . ttttt:uuuuu 35 .'],
-      ['palms', 'rrrrr:ddddd 4 . .w.w.:o.o.o 3 . hhhhh:uuuuu 24 F'],
-      ['open', '.....:.....:night:look 24 GGGGG:.....|.o.o. .....|:.....|.o.o. ttttt|:.....|..o.. g.g.g|:.....|.o.o. .....|:.....|..C.. 35 4 .....:.....:look'],
-      ['masts', 'bbbbb:ddddd 35 . .....:.....:day w.w.w:.o.o. 24 . jjJJj:uuuuu 3 F'],
-      ['kelp', '.....:...C. b.b.b:.o.o. 4 . NNNNN:ddddd 24 . hhhhh:uuuuu 3 234 234'],
-    ],
-  }),
-  comet3: encoreCourse('comet', 3, {
-    speed: [6.25, 6.6], chase: 4.6, parts: [
-      ['open', '3 24 2 ..h.h:.o.o.:! 2 . bbbbb:ddddd 24 .'],
-      ['kelp', 'ttttt:uuuuu 24 . rrrrr:ddddd 24 . w.w.w:.o.o. 24 F'],
-      ['masts', '3 WWWWW:.....|..o.. .....:..o.. t..tt:.oo..|o..oo .....:.....|..C.. 24 3'],
-      ['open', '.....:.....:night:look 24 .QQQ. ..... ..... .....|.....:..o..|.o.o. .....|.g.g.:..o..|o.o.o .....|.....:.....|..C.. 24 . . 3 F'],
-      ['palms', '.....:.....:look w.w.w:.o.o. 24 . .....:.....:day hhhhh:uuuuu 24 . MMMMM:ddddd 3 234 234'],
-    ],
-  }),
-  comet4: encoreCourse('comet', 4, {
-    speed: [6.25, 6.6], chase: 4.6, parts: [
-      ['open', '3 24 4 w.w..:.o.oo 35 . hhhhh:uuuuu 3 .'],
-      ['masts', 'rrrrr:ddddd 24 . .ww..:o..oo 45 . ttttt:uuuuu 24 F'],
-      ['kelp', '.....:.....:night:look 24 rr.rr:ddodd 24 . .....:.....:look ttttt:uuuuu 3 .'],
-      ['open', 'QQQQQ ..... ..... .....|.....:.....|.o.o. .....|.g.g.:.....|o.o.o .....|.....:.....|.ooo. .....|g...g:.....|.ooo. .....|.....:.....|..C.. 24 . . F'],
-      ['palms', '.....:.....:day bbbbb:ddddd 24 . w.w.w:.o.o. 4 . ttttt:uuuuu 3 234 234'],
-    ],
-  }),
+  // Single high and low crossings with ordinary swings in between.
+  comet1: encoreCourse('comet', 1, [5.6, 6.05], 3.5, `
+    3 @3 A3 A3 U! 24 3 . .D.D. 3 24 . ..B.. 24 @24 . . D 3 . U
+    3 F 3 24 D 2 3 . .U.U. 3 24 . B.B.B 24 C4 3 . D
+    F4 @24 A24 A3 U 3 . D 3 . U 3 @3 . . D 3 24 . U.U.U 3 24 3`),
+  // Pick a high or a low ticket. Both sides lead to the same turn.
+  comet2: encoreCourse('comet', 2, [5.7, 6.15], 3.5, `
+    3 24 2 B.B.B! 24 @24 A2 A2 UUBDD 24 . D 3 . ..U.. 3 24 . D
+    3 F 24 @24 A4 A4 DDBUU 4 . U..U. 4 3 . .D.D. 24 C2 4 . B.B.B
+    F24 @24 A2 A2 UUDDD 3 . D 3 . U.U.U 3 . D 3 4 . .U.U. 3 24 3`),
+  // Ride above the track, change lanes to follow a travelling string of fruit.
+  comet3: encoreCourse('comet', 3, [5.85, 6.3], 3.4, `
+    3 24 4 ..B..! 24 @24 A24 A3 A4 U 3 . D 4 3 . U.U.U 24 3 . D
+    3 F 3 2 ..U.. 4 @4 A4 A3 A2 UUBDD 2 C2 3 . D 4 35 . B.B.B
+    F24 @24 A24 A3 A24 U 3 . D 24 . U..UU 3 2 D.D.D 24 3 . U 3 24 3`),
+  // Thread a pair of magnet tunnels in each direction, then one long descent.
+  comet4: encoreCourse('comet', 4, [5.9, 6.4], 3.5, `
+    3 24 4 B.B.B! 4 @24 A4 A3 U 24 @24 . . D 3 4 . .U.U. 24 3 D
+    3 F 24 3 U.U.U 24 @24 . . D 3 @3 A3 A24 A24 DUDUD 24 C4 3 . .D.D.
+    3 F 24 3 U 3 . D..D. 3 @3 A3 A24 A15 A15 D 3 . UU..U 3 . D 3 24 3`),
 }

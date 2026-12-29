@@ -29,12 +29,14 @@ import { diveAt, readRiver, type Rapid, type RiverCourse } from './river.ts'
 import { DANGER, FLING, LEAP, PATHS, ROLL, SLIDE, SPEED, STRING } from './tuning.ts'
 import { LIFT, liftFrom, readVolcano, type VolcanoCourse } from './volcano.ts'
 
-export type Sign = '.' | '#' | '-' | 'w' | 't' | 'h' | 'j' | 'J' | 'b' | 'o' | 'O' | 'r' | 'l' | 'L' | 'M' | 'N' | 'H' | 's' | '=' | 'x' | 'g' | 'k'
+/** U, D, B: chapter toys. Go up, down or sideways respectively. */
+export type Sign = 'U' | 'D' | 'B' | '.' | '#' | '-' | 'w' | 't' | 'h' | 'j' | 'J' | 'b' | 'o' | 'O' | 'r' | 'l' | 'L' | 'M' | 'N' | 'H' | 's' | '=' | 'x' | 'g' | 'k'
 /** A lily pad, something of the rivers or the oceans or the volcano, or a place where only the boss knows what happens. */
 export type Mark = { row: number; path: number; sign: '*' | '~' | '^' | '%' | '&' | 'V' | '<' | '>' | '\\' | '/' | 'X' | 'W' | 'G' | 'Q' | 'v' | 'z' | 'K' | 'q' }
 export type Row = { signs: Sign[]; fruit: string[]; marks?: Mark[]; /** He is taught this move here, or whatever helps. */ lesson?: Move | 'any'; flag?: true; /** The oceans: the vines of the clouds in this row, or it still lies on the giant wave, and what there is to get up there. */ sky?: Sign[]; crest?: boolean; above?: string[]; /** By night: it begins or ends here, or the lighthouse shows what comes. */ light?: ('night' | 'look' | 'day')[] }
 export type Course = {
   rows: Row[]
+  gadgets?: import('./gadgets.ts').Gadgets
   /** Id of the vine, by row and path. */
   vine: (number | null)[][]
   /** Which row a moving danger belongs to, and on which path it is. */
@@ -61,7 +63,7 @@ export type Course = {
 
 /** The four friends, in the order in which he catches them. */
 export const FRIENDS: MonkeyId[] = ['tiny', 'bouncy', 'long', 'heavy']
-export const LOW = new Set<Sign>(['t', 'h', 'j', 'J', 'l', '=']), HIGH = new Set<Sign>(['b', 'o', 'O', 'r', 'L', 'M', 'N'])
+export const LOW = new Set<Sign>(['U', 't', 'h', 'j', 'J', 'l', '=']), HIGH = new Set<Sign>(['D', 'b', 'o', 'O', 'r', 'L', 'M', 'N'])
 export const ALL = [0, 1, 2, 3, 4]
 /** What is wrong here is the vine itself, half a row nearer than every other danger. */
 export const badVine = (s: Sign | undefined) => s === '-' || s === 's'
@@ -70,7 +72,7 @@ const MARKS = '*~^%&V<>\\/XWGQvzKq'
 export function readCourse(notes: string): Row[] {
   const rows = notes.trim().split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('//')).map((line) => {
     const [first, ...more] = line.split(/\s+/), [signs, sky] = first.split('|'), word = more[more.length - 1], says = more.filter((w): w is 'night' | 'look' | 'day' => w === 'night' || w === 'look' || w === 'day'), lesson = word?.startsWith('!') ? ((word.slice(1) || 'any') as Move | 'any') : undefined, flag = word === 'F', [fruit, above = '.....'] = (more[0] && /^.{5}(\|.{5})?$/.test(more[0]) && !more[0].startsWith('!') ? more[0] : '.....').split('|')
-    if (!/^[.#\-wthjJboOrlLMNH*~^s%&V<>\\/X=xWGQgvzkKq]{5}$/.test(signs) || !/^[.oudACg]{5}$/.test(fruit) || !/^([.#\-g]{5})?$/.test(sky ?? '') || !/^[.ouC]{5}$/.test(above)) throw new Error(`Cannot read the row "${line}"`)
+    if (!/^[.#\-wthjJboOrlLMNH*~^s%&V<>\\/X=xWGQgvzkKqUDB]{5}$/.test(signs) || !/^[.oudACg]{5}$/.test(fruit) || !/^([.#\-g]{5})?$/.test(sky ?? '') || !/^[.ouC]{5}$/.test(above)) throw new Error(`Cannot read the row "${line}"`)
     return { signs: [...signs].map((s) => (s === '~' ? '-' : s === 'q' ? 'k' : MARKS.includes(s) ? '.' : s)) as Sign[], fruit: [...fruit], marks: [...signs].flatMap((sign, path) => (MARKS.includes(sign) ? [{ row: 0, path, sign } as Mark] : [])), ...(lesson && { lesson }), ...(flag && { flag }), ...(says.length && { light: says }), ...(sky && { sky: [...sky] as Sign[] }), ...(sky === '' && { crest: true }), above: [...above] } as Row
   })
   rows.forEach((r, i) => r.marks!.forEach((m) => { m.row = i }))
@@ -80,7 +82,7 @@ export function readCourse(notes: string): Row[] {
 }
 /** What an input costs that follows the way: a leap, a slide, a change of the path. Bananas pull a little. */
 const COST = { move: 1, side: 0.8, near: 0.15, fruit: -0.5 }
-export const blocked = (s: Sign | undefined) => s === undefined || s === '#' || s === 'w' || s === 'H' || s === 'x' || s === 'k'
+export const blocked = (s: Sign | undefined) => s === undefined || s === '#' || s === 'B' || s === 'w' || s === 'H' || s === 'x' || s === 'k'
 /** Can he change from the path `from` in row `r - 1` to `to` in row `r`? One path for each row, because that is what a child can do. */
 function follow(rows: Row[]): number[] {
   const n = rows.length, cost = rows.map(() => [0, 0, 0, 0, 0]), then = rows.map(() => [0, 0, 0, 0, 0])
@@ -149,7 +151,7 @@ export function buildCourse(id: string, notes: string, seed: number, { speed: pa
       if (sign === 'w') { blockers.push({ kind: 'cliff', pos: at(x, 0, z), size: at(2.2, o.marks?.some((m) => '\\/X'.includes(m.sign)) ? 4.3 : 6.2, 2), yaw: 0.3 * Math.sin(r + p) }); islands.push(oval(x, z, 3.2, 3.2)) }
       else if (sign === 'r') blockers.push({ kind: 'branch', pos: at(x, 0, z), size: at(PATHS.wide + 0.5, 3.4, 0.8), yaw: 0.12 * Math.sin(r * 2 + p) })
       else if ((sign === 'M' || sign === 'N' || sign === 'H') && o.signs[p - 1] === sign) continue // one for all of them
-      else if (sign !== '.' && !badVine(sign) && sign !== '#' && sign !== '=' && sign !== 'g' && sign !== 'k') {
+      else if (sign !== '.' && !badVine(sign) && sign !== '#' && sign !== '=' && sign !== 'g' && sign !== 'k' && sign !== 'U' && sign !== 'D' && sign !== 'B') {
         const base = { id: hazards.length, height: 2, sign: DANGER.sign - DANGER.leap, active: 2 * DANGER.leap, away: 1, offset: 0, radius: 1.2 }, side = sign === 'J' || sign === 'O' ? -1 : 1, bank = (way: 1 | -1) => at(edge(z, way) + way * BANK, 0, z), ball = sign === 'o' || sign === 'O'
         if (sign === 't') { hazards.push({ ...base, kind: 'truck', parks: Infinity, from: at(x, 1.05, z), to: at(x + (r % 2 ? 2 : -2), 1.05, z) }); blockers.push({ kind: 'crates', pos: at(x, 0, z), size: at(2.5, 1.3, 1.8), yaw: 0 }); islands.push(oval(x, z, 3.4, 2.8)) }
         else if (sign === 'H') { let last = p; while (o.signs[last + 1] === 'H') last++; const mid = xOf((p + last) / 2) + bendOf(z), wide = (last - p + 1) * PATHS.wide - 0.5; hazards.push({ ...base, kind: 'rock', rolls: wide, radius: ROLL.high / 2, from: at(mid, 0, z + ROLL.ahead), to: at(mid, 0, z), still: true }) }

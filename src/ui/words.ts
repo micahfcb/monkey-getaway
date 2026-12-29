@@ -1,5 +1,6 @@
 /** Every word that the player sees or hears. At most four words in a line, and always beside a picture. Only the answers to a tap are longer: the voice reads them out. */
 import type { Best } from '../game/progress.ts'
+import { titles } from '../sim/rush/chapters.ts'
 import type { Stop } from '../sim/rush/way.ts'
 import type { BossId, MonkeyId } from '../sim/types.ts'
 
@@ -11,7 +12,7 @@ export const GIFT_LINES: Record<MonkeyId, string> = {
 }
 export const BOSS_NAMES: Record<BossId, string> = { beaver: 'Beaver', loop: 'Lu the Loop', soccer: 'Soccer Ball', poop: 'Giant Poop' }
 export const PLACE_NAMES = { pond: 'Pond', river: 'River', ocean: 'Ocean', volcano: 'Volcano' } as const
-export const nameOf = (stop: Stop): string => stop.chapter ? `${stop.chapter} ${stop.boss ? 'Boss' : stop.number}` : (stop.level.practice ? 'First swings' : stop.boss ? BOSS_NAMES[stop.boss] : `${PLACE_NAMES[stop.place]} ${stop.number}`)
+export const nameOf = (stop: Stop): string => stop.chapter ? (stop.boss ? titles[stop.chapter].boss : `${titles[stop.chapter].world} ${stop.number}`) : (stop.level.practice ? 'First swings' : stop.boss ? BOSS_NAMES[stop.boss] : `${PLACE_NAMES[stop.place]} ${stop.number}`)
 
 export const WORDS = {
   play: 'Play', next: 'Next', again: 'Again', back: 'Back', map: 'Map', pause: 'Pause', settings: 'Settings', goOn: 'Go on',
@@ -28,9 +29,11 @@ export const PRESSES = { up: 'Jump up!', down: 'Slide down!', left: 'Go left!', 
 const bananas = (n: number): string => `${n} ${n === 1 ? 'banana' : 'bananas'}`
 export type Prize = 'through' | 'friends' | 'queens'
 /** What a prize is for. `best`: what he has done there so far. */
-export function prizeLine(kind: Prize, best: Best | undefined, boss?: BossId): string {
+export function prizeLine(kind: Prize, best: Best | undefined, stop: Stop): string {
   if (kind === 'friends') return best?.friends ? 'You did it! You caught all four friends.' : 'Catch all four friends on one way!'
   if (kind === 'queens') return best?.queens ? 'You did it! No queen had to catch you.' : 'Get through, and no queen has to catch you!'
+  const { boss, chapter } = stop
+  if (boss && chapter) return best ? `You beat ${titles[chapter].boss}!` : 'Win here!'
   if (boss) return best ? `You did it! You beat ${boss === 'loop' ? '' : 'the '}${BOSS_NAMES[boss]}.` : 'Win here!'
   return best ? `You got through! Your most: ${bananas(best.bananas)}.` : 'Get through to the end!'
 }

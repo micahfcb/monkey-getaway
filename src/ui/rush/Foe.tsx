@@ -1,9 +1,10 @@
 /** The boss and his hearts, at the top middle. One bursts with each good hit, so everybody sees how far the fight is. */
 import { useImperativeHandle, useRef, type Ref } from 'react'
 import type { BossId } from '../../sim/types.ts'
-import { Pic, type PicName } from '../pic.tsx'
+import type { Chapter } from '../../sim/rush/chapters.ts'
+import { Pic, patchUrl, type PicName } from '../pic.tsx'
 
-export type FoeHandle = { /** `hearts`: how many he still has. `fresh`: without a movement. */ show(who: BossId | null, hearts: number, fresh: boolean): void }
+export type FoeHandle = { /** `hearts`: how many he still has. `fresh`: without a movement. */ show(who: BossId | null, hearts: number, fresh: boolean, chapter?: Chapter): void }
 
 export function Foe({ ref, calm }: { ref: Ref<FoeHandle>; calm(): boolean }) {
   const root = useRef<HTMLDivElement>(null), fluff = useRef<HTMLSpanElement>(null), face = useRef<HTMLSpanElement>(null), now = useRef({ who: null as BossId | null, left: 3 }).current
@@ -20,10 +21,14 @@ export function Foe({ ref, calm }: { ref: Ref<FoeHandle>; calm(): boolean }) {
     })
   }
   useImperativeHandle(ref, (): FoeHandle => ({
-    show(who, left, fresh) {
-      if (who !== now.who) {
+    show(who, left, fresh, chapter) {
+      if (fresh || who !== now.who) {
         now.who = who; root.current!.classList.toggle('show', !!who)
-        if (who) for (const x of face.current!.children) (x as HTMLElement).hidden = (x as HTMLElement).dataset.who !== who
+        if (who) for (const child of face.current!.children) {
+          const el = child as HTMLElement
+          el.hidden = el.dataset.who !== (chapter ? 'adventure' : who)
+          if (!el.hidden && chapter) el.querySelector('i')!.style.backgroundImage = `url("${patchUrl(chapter + '-0')}")`
+        }
       }
       if (left === now.left) return
       const lost = left < now.left; now.left = left
@@ -34,7 +39,7 @@ export function Foe({ ref, calm }: { ref: Ref<FoeHandle>; calm(): boolean }) {
   return (
     <div ref={root} className="foe" role="status">
       <Pic name="tag" className="cloth" />
-      <span ref={face}>{(['beaver', 'loop', 'soccer', 'poop'] as const).map((who) => <span key={who} data-who={who} hidden><Pic name={`hoop-${who}` as PicName} className="face" /></span>)}</span>
+      <span ref={face}><span data-who="adventure" hidden><span className="pic face" style={{aspectRatio: 1}}><i style={{inset: 0, backgroundSize: 'contain'}} /></span></span>{(['beaver', 'loop', 'soccer', 'poop'] as const).map((who) => <span key={who} data-who={who} hidden><Pic name={`hoop-${who}` as PicName} className="face" /></span>)}</span>
       <span className="hearts">{[0, 1, 2].map((i) => <span key={i} className="heart"><Pic name="heart-off" /><Pic name="heart" /></span>)}</span>
       <span ref={fluff} className="fluff">{[0, 1, 2, 3, 4, 5, 6].map((i) => <Pic key={i} name="fluff" />)}</span>
     </div>

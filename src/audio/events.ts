@@ -3,6 +3,7 @@
  * Success sings a note of the music, an attempt never does.
  */
 import type { GameEvent, GameState } from "../sim/types.ts";
+import { chapterOf } from "../sim/rush/chapters.ts";
 import { BOSSES, bossMode } from "./boss.ts";
 import type { Desk } from "./desk.ts";
 import type { Hazards } from "./hazards.ts";
@@ -19,6 +20,7 @@ type Of<T extends GameEvent["type"]> = Extract<GameEvent, { type: T }>;
 type Tell = { [T in GameEvent["type"]]: (d: Desk, e: Of<T>, s: GameState, m: Memory) => void };
 
 export const TELL: Tell = {
+  gadget: (d, e) => { if (d.seldom(e.chapter, .25)) d.say(`toy.${e.chapter}`, "action"); },
   // ------------------------------------------------ the vines
   /** He takes a vine more than once in a second: a soft pattern below the music, and no climb without an end. */
   grab: (d, e, _s, m) => {
@@ -75,9 +77,17 @@ export const TELL: Tell = {
   arrive: (d) => { d.hush(4, 1); d.say("grab.clean", "action"); d.say("pals.cheer", "voice", { delay: 0.05 }); d.speak("chant", { delay: 1.35 }); d.player.change(dance, "beat"); },
   won: (d) => { d.player.change(win, "beat"); },
   // ------------------------------------------------ bosses
-  bossMode: (d, e, s) => { if (s.boss) bossMode(d, s.boss, e.mode); },
-  bossHit: (d, e, s) => { if (!s.boss) return; const { hit: [thing, voice], rate } = BOSSES[s.boss.id]; d.hush(6, 0.9); d.say(thing, "reward"); d.say(voice, "others", { delay: 0.35, rate }); for (let i = 0; i < 2 + e.stage; i++) d.step("kalimba", 2 + i + e.stage, { gain: 0.9, delay: 0.5 + 0.09 * i }); d.speak("chant", { delay: 1.1 }); },
-  bossNo: (d, e, s) => { if (!s.boss) return; const { no: [thing, voice], rate } = BOSSES[s.boss.id]; d.say(thing, "others", { from: e.pos, gain: 1.1 }); if (d.seldom("bossNo", 2.5)) d.say(voice, "others", { delay: 0.4, rate }); },
+  bossMode: (d, e, s) => { const chapter = chapterOf(s.level.id);
+    if (!chapter) { if (s.boss) bossMode(d, s.boss, e.mode); return; }
+    if (!/^(wind|fling|bow|giggle)$/.test(e.mode) && d.seldom("character", 1.1))
+      d.say(`friend.${chapter}`, "others", { gain: .83 }); },
+  bossHit: (d, e, s) => { if (!s.boss) return; const { hit: [thing, voice], rate } = BOSSES[s.boss.id]; d.hush(6, 0.9); const chapter = chapterOf(s.level.id);
+    d.say(chapter ? `toy.${chapter}` : thing, "reward");
+    d.say(chapter ? `friend.${chapter}` : voice, "others", { delay: 0.35, rate: chapter ? .72 : rate }); for (let i = 0; i < 2 + e.stage; i++) d.step("kalimba", 2 + i + e.stage, { gain: 0.9, delay: 0.5 + 0.09 * i }); d.speak("chant", { delay: 1.1 }); },
+  bossNo: (d, e, s) => { if (!s.boss) return;
+    const chapter = chapterOf(s.level.id);
+    if (chapter) { if (d.seldom("bossNo", 2.5)) d.say(`friend.${chapter}`, "others", { rate: 1.35 }); return; }
+    const { no: [thing, voice], rate } = BOSSES[s.boss.id]; d.say(thing, "others", { from: e.pos, gain: 1.1 }); if (d.seldom("bossNo", 2.5)) d.say(voice, "others", { delay: 0.4, rate }); },
   /** Onto the wave: a wet swoosh, a cry of joy, and three notes up. The giant one is deeper and longer. */
   surf: (d, e) => { d.say("takeoff", "action", { rate: e.giant ? 0.55 : 0.8, gain: 1 }); d.say("splash", "action", { rate: 1.3, gain: e.giant ? 0.5 : 0.28 }); d.chat("whee", { delay: 0.12 }); (e.giant ? [0, 2, 4, 5, 7, 9] : [2, 4, 7]).forEach((n, i) => d.step("uke", n, { gain: 0.9, delay: 0.07 * i, length: 0.5 })); },
   /** A wave only washes over him. */
@@ -88,5 +98,5 @@ export const TELL: Tell = {
   beam: (d) => { [2, 6].forEach((n, i) => d.step("flute", n, { gain: 0.6, delay: 0.16 * i, length: 0.4 })); },
   /** A big soft thing falls on the water. */
   stomp: (d, e) => { d.say("bump", "others", { from: e.pos, rate: 0.7, gain: 0.45 + 0.5 * e.power }); },
-  bossWon: (d, _e, s) => { d.hush(5, 1); if (s.boss) d.say(BOSSES[s.boss.id].bye, "others", { delay: 0.9, rate: BOSSES[s.boss.id].rate }); d.say("pals.cheer", "voice", { delay: 0.1 }); d.player.change(dance, "beat", 0.3); },
+  bossWon: (d, _e, s) => { d.hush(5, 1); if (s.boss && !chapterOf(s.level.id)) d.say(BOSSES[s.boss.id].bye, "others", { delay: 0.9, rate: BOSSES[s.boss.id].rate }); d.say("pals.cheer", "voice", { delay: 0.1 }); d.player.change(dance, "beat", 0.3); },
 };

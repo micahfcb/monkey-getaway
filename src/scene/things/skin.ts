@@ -1,4 +1,5 @@
 /** The materials of all things: one for what stands (scenery picture), two for what moves (toys picture). */
+import type { Chapter } from "../../sim/rush/chapters.ts";
 import { MeshLambertMaterial } from "three";
 import { finish, type Kit, type Model } from "../kit.ts";
 
@@ -61,10 +62,17 @@ export function movingSkin(kit: Kit, m: Model, birds = false): MeshLambertMateri
  * `aRole` of a point: xyz the place where a flower sits, w 0 cord and leaf, 1 open flower, 2 closed flower.
  * w also says for cord 0, leaf 0.2 and glowing knot 0.4, so each world can dye them.
  */
-export type Dress = "pond" | "river" | "ocean" | "volcano";
+export type Dress = Chapter | "pond" | "river" | "ocean" | "volcano";
 /** Colours of cord, leaves (up to three) and open flowers in a world, in linear light. Missing: as in the picture.
  *  `hem`: the dark edge along both sides of each cord. A light cord with a dark hem stands out from a bright sky and from deep water as well, at every hour. `glow`: light of its own, only by night. */
-const DRESS: Record<Dress, { cord?: string; leaves?: [string, string, string]; flower?: string; hem: string; glow?: string }> = {
+const DRESS: Record<Dress, { cord?: string; leaves?: [string, string, string]; flower?: string; charm?: string; hem: string; glow?: string }> = {
+  bloom: { cord: "vec3(.05, .32, .09)", flower: "vec3(1., .16, .32)", hem: "vec3(.009, .036, .01)" },
+  silk: { cord: "vec3(.29, .115, .047)", charm: "vec3(.95, .51, .08)", hem: "vec3(.034, .008, .021)" },
+  lantern: { cord: "vec3(.035, .34, .29)", charm: "vec3(1., .23, .098)", hem: "vec3(.008, .026, .04)" },
+  ember: { cord: "vec3(.13, .45, .28)", charm: "vec3(1., .72, .38)", hem: "vec3(.012, .032, .021)" },
+  honey: { cord: "vec3(.36, .05, .12)", charm: "vec3(1., .56, .15)", hem: "vec3(.033, .007, .023)" },
+  frost: { cord: "vec3(.145, .15, .52)", charm: "vec3(.41, .92, 1.)", hem: "vec3(.016, .012, .056)" },
+  comet: { cord: "vec3(.04, .36, .49)", charm: "vec3(1., .74, .24)", hem: "vec3(.009, .014, .045)" },
   pond: { hem: "vec3(.006, .035, .012)" },
   // The canyon: autumn has come to the leaves.
   river: { leaves: ["vec3(.58, .17, .035)", "vec3(.44, .09, .03)", "vec3(.40, .34, .05)"], hem: "vec3(.012, .03, .006)" },
@@ -86,7 +94,7 @@ function hemmed(s: Shader, hem: string, glow?: string): void {
 //@done`);
 }
 export function vineSkin(kit: Kit, m: Model, grip: number, dress: Dress = "pond"): MeshLambertMaterial {
-  const { cord, leaves, flower, hem, glow } = DRESS[dress], dyed = dress !== "pond", none = "vec3(0.)";
+  const { cord, leaves, flower, hem, glow, charm } = DRESS[dress], dyed = dress !== "pond", none = "vec3(0.)";
   return finish(new MeshLambertMaterial({ map: m.color, normalMap: m.relief }), {
     kind: "vertex", rim: 1, near: "hero", fibre: kit.quality === "low" ? 0 : PILE,
     extra: { name: `vine ${dress}`, change(s) {
@@ -97,15 +105,17 @@ export function vineSkin(kit: Kit, m: Model, grip: number, dress: Dress = "pond"
         float raw = (transformed.y + 2.1) / .3; vRaw = aRole.w < .5 && length(transformed.xz) < .16 ? aMood.w * exp(-raw * raw * raw * raw) : 0.; transformed.xz *= 1. - .6 * aMood.w * exp(-raw * raw * 5.) * step(aRole.w, .5);
         transformed.xz *= 1. + aMood.y * (.26 * exp(-bulge * bulge) - .30 * exp(-dent * dent));
         transformed.xz += aHang.xy * 4. * down * (1. - min(down, 1.)) + aHang.zw * past * 4.6;
-        transformed.y += past * past * 3. * length(aHang.zw); vLit = aMood.z; vKey = aMood.w; vCane = position; if (vKey > .5 && aRole.w > .1) transformed = vec3(0.);`);
+        transformed.y += past * past * 3. * length(aHang.zw);
+        ${charm || dress === "bloom" ? "transformed.y += past * 3.74 * aMood.y;" : ""}
+        vLit = aMood.z; vKey = aMood.w; vCane = position; if (vKey > .5 && aRole.w > .1) transformed = vec3(0.);`);
       if (dyed) {
         s.vertexShader = s.vertexShader.replace("void main() {", `varying vec4 vDye;
 void main() {
         float one = fract(aRole.y * 3.7);
-        vDye = aRole.w < .1 ? vec4(${cord ?? none}, 0.) : aRole.w < .3 ? vec4(${leaves ? `one < .4 ? ${leaves[0]} : one < .7 ? ${leaves[1]} : ${leaves[2]}` : none}, 0.) : aRole.w < .5 ? vec4(1., .56, .26, 1.) : vec4(${flower ?? none}, -1.);`);
+        vDye = aRole.w < .1 ? vec4(${cord ?? none}, 0.) : aRole.w < .3 ? vec4(${leaves ? `one < .4 ? ${leaves[0]} : one < .7 ? ${leaves[1]} : ${leaves[2]}` : none}, 0.) : aRole.w < .5 ? vec4(aRole.w > .42 ? vec3(.58, .13, .13) : ${charm ?? "vec3(1., .56, .26)"}, 1.) : vec4(${flower ?? none}, -1.);`);
         // The light and dark of the picture stays, only its hue is new. A flower keeps its heart.
         s.fragmentShader = s.fragmentShader.replace("void main() {", "varying vec4 vDye;\nvoid main() {").replace("//@surface", `if (vDye.x > 0.) { float most = max(albedo.r, max(albedo.g, albedo.b)); albedo = vDye.w > .5 ? vDye.rgb : vDye.w < -.5 ? mix(albedo, vDye.rgb * min(most * 1.25, 1.1), smoothstep(.1, .3, albedo.r - albedo.g) * smoothstep(.02, .1, albedo.b)) : vDye.rgb * clamp(.35 + most * 1.5, .4, 1.35); }
-//@surface`).replace("//@done", "if (vDye.w > .5) outgoingLight = mix(outgoingLight, vDye.rgb * (1. + .8 * face * face), .8);\n//@done");
+//@surface`).replace("//@done", `if (vDye.w > .5) outgoingLight = mix(outgoingLight, vDye.rgb * (1. + .8 * face * face), ${charm ? ".17" : ".8"});\n//@done`);
       }
       s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vLit, vRaw, vKey; varying vec3 vCane;\nvoid main() {").replace("//@surface", "if (vKey > .5) { float lum = max(albedo.r, max(albedo.g, albedo.b)); float turn = abs(fract(vCane.y * .8 + atan(vCane.z, vCane.x) * .15915) - .5) * 2.; albedo = mix(vec3(.80, .02, .04), vec3(1., .94, .88), smoothstep(.44, .56, turn)) * clamp(.45 + lum * 1.3, .6, 1.25); }\n        albedo = mix(albedo, vec3(1., .86, .62), smoothstep(.25, .6, vRaw));\n//@surface").replace("//@done", "outgoingLight += albedo * (vec3(1., .92, .55) * vLit + vKey * .35);\n//@done");
       hemmed(s, hem, glow);

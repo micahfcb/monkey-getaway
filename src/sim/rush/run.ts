@@ -14,6 +14,7 @@ import { diveAt, FAST, quickAt, ZIP, zipAt, zipOf, zipPath } from './river.ts'
 import { bendOf, flingAt, flingFrom, HAND, heightAt, leanAt, leapAt, midOf, REACH, slopeOf, xOf, zOf } from './shape.ts'
 import { GIFTS, SOFT } from './monkeys.ts'
 import { ADAPT, CLEAN, CROWN, END, FALL, FLING, FOE, FRIEND, FRUIT, GOO, KIND, LEAP, LESSON, PATHS, SIDE, SLIDE, SPEED } from './tuning.ts'
+import { balloon, opened, touchToy } from './gadgets.ts'
 import { BALL, LIFT, liftFrom, ventUnder } from './volcano.ts'
 
 type Own = {
@@ -96,7 +97,7 @@ function enter(s: Run, phase: GameState['phase']): void { s.phase = phase; s.pha
 /** Is there a path so far to the left or right? The bank is no path, and whoever presses against it stays. */
 const isOpen = (s: Run, path: number) => { const row = rowsOf(s)[Math.max(0, Math.floor((s.rush.z + 1.5) / PATHS.row))] ?? rowsOf(s)[rowsOf(s).length - 1]; return path >= 0 && path < PATHS.most && signOf(s, rowsOf(s).indexOf(row), path) !== '#' }
 /** What stands there for him, on the way that he is on. */
-const signOf = (s: Run, row: number, path: number) => signFor(rowsOf(s)[row], path, wayAt(s.level.course!.ocean, s.rush.high, row))
+const signOf = (s: Run, row: number, path: number) => opened(s.rush, row, path) ? '.' : signFor(rowsOf(s)[row], path, wayAt(s.level.course!.ocean, s.rush.high, row))
 
 function press(s: Run, c: Command, events: GameEvent[]): void {
   const { rush: r, own } = s
@@ -156,15 +157,23 @@ function go(s: Run, dt: number, events: GameEvent[]): void {
   const { rush: r, own, monkey } = s, n = rowsOf(s).length, was = r.side
   monkey.safe = Math.max(0, monkey.safe - dt)
   const before = r.z; learn(s, dt, events); adapt(s, dt); r.z += stride(s) * dt; smash(s, before, events); r.since += dt; own.over += dt
+  if (s.level.course!.gadgets) {
+    const echo = touchToy(s, before, events)
+    if (echo) begin(s, echo, events)
+  }
   const pad = r.fling < 0 ? s.level.course!.pads.find((row) => r.z >= flingFrom(row) && r.z < midOf(row)) : undefined, vent = r.fling < 0 && own.over > 0.1 ? ventUnder(s.level.course!.volcano, r.z, r.path) : undefined
   if (pad !== undefined || vent) { r.fling = vent ? (r.z - liftFrom(vent.row)) / LIFT.far : 0; r.warm = !!vent; r.move = 'swing'; r.since = 0; own.rest = own.longer = 0; own.keep = null }
   if (r.fling >= 0) { const before = r.fling; r.fling += (stride(s) * dt) / (r.warm ? LIFT.far : FLING.far); if (before < FLING.low && r.fling >= FLING.low) events.push({ type: r.warm ? 'lift' : falling(s) ? 'dive' : 'fling' }); if (r.fling >= 1) { r.fling = -1; r.warm = false } }
   const k = Math.min(1, own.over / GIFTS[monkey.id].aside); if (r.zip < 0) r.side = mix(own.from, xOf(r.path), 1 - (1 - k) ** 2); carried(s, dt, events); r.slip = (r.side - was) / dt
   if (own.keep && (own.keep.left -= dt) < 0) own.keep = null
   if (r.move !== 'swing') {
+    // In the magnetic field he can change height at any time. He hangs
+    // at the top or bottom of the arc until he leaves the rails.
+    if (r.gadget?.chapter === 'comet') r.since = Math.min(r.since, howLong(s) / 2)
     const long = howLong(s), left = long + own.longer - r.since
     // It would end just before a danger that needs it: then it lasts a little longer.
-    if (left < 0.17 && own.longer < KIND.longer && needs(s, r.move)) own.longer += dt
+    const extra = r.gadget?.chapter === 'silk' ? 0.5 : 0
+    if (left < 0.17 && own.longer < KIND.longer + extra && needs(s, r.move)) own.longer += dt
     if (r.since >= long + own.longer) { const { keep } = own; r.move = 'swing'; own.rest = r.up - r.lift; r.since = 0; if (keep) begin(s, keep.move, events) }
   }
   // The time that was added is spent at the top of the leap, or at the bottom of the slide.
@@ -174,6 +183,7 @@ function go(s: Run, dt: number, events: GameEvent[]): void {
   own.rope += ((r.zip >= 0 ? 1 : 0) - own.rope) * (1 - Math.exp(-14 * dt))
   rises(s, dt, events); own.rest *= Math.exp(-22 * dt)
   r.up = want + own.rest + r.lift - goo(r) + own.rope * (FAST.high - heightAt(r.z)) + (r.fling < 0 ? 0 : r.warm ? LIFT.high * flingAt(r.fling) : falling(s) ? diveAt(r.fling) : flingAt(r.fling)) + (r.foe ? s.level.course!.foe!.rules.lift?.(s) ?? 0 : 0)
+  if (r.gadget?.chapter === 'lantern') r.up = Math.max(r.up, balloon(r))
   if (!r.foe && r.z > zOf(n) - 0.4) { own.landing = 0; put(own.drop, placeOf(r.z, r.side, heightAt(r.z) + r.up)); monkey.vine = null; monkey.swing = r.slip = 0; enter(s, 'fly'); return }
   show(s, dt, events); if (r.move === 'swing' && own.keep) begin(s, own.keep.move, events)
   eat(s, monkey.vine === null ? monkey.pos : placeOf(r.z, r.side, heightAt(r.z) + r.up), events)
@@ -252,7 +262,7 @@ function carried(s: Run, dt: number, events: GameEvent[]): void {
     if (on !== r.zip) { own.from = r.side; own.over = 0 } r.zip = on
     if (on >= 0) { r.path = zipPath(river.zips[on], r.z); r.side = mix(own.from, zipAt(river.zips[on], r.z)!, Math.min(1, own.over / SIDE.time)) }
   }
-  own.quick = r.zip >= 0 ? FAST.zip : r.warm ? LIFT.fast : quickAt(river, r.z, r.path); if (own.quick === FAST.rapids && was !== FAST.rapids) events.push({ type: 'rapids' })
+  own.quick = r.gadget?.chapter === 'silk' ? 0.62 : r.zip >= 0 ? FAST.zip : r.warm ? LIFT.fast : quickAt(river, r.z, r.path); if (own.quick === FAST.rapids && was !== FAST.rapids) events.push({ type: 'rapids' })
 }
 /** A wave or a jellyfish takes him up, holds him, and sets him down again. */
 function rises(s: Run, dt: number, events: GameEvent[]): void {
@@ -363,6 +373,7 @@ function gain(s: Run, n: number, events: GameEvent[]): void { s.bananas += n; s.
 /** Hit, or no vine there. */
 function fall(s: Run, hazard: number | null, gap: boolean, events: GameEvent[]): void {
   const { rush: r, own, monkey } = s
+  r.gadget = undefined
   own.fell.push(gap ? Math.round(r.z / PATHS.row) : Math.floor(r.z / PATHS.row)); own.pace = Math.max(ADAPT.least, own.pace - ADAPT.fall); own.well = 0; r.glow = null
   put(monkey.pos, placeOf(r.z, r.side, heightAt(r.z) + r.up)); monkey.vine = null; monkey.swing = 0; r.goo = 0; own.falling = true; own.keep = null; r.move = 'swing'; r.slip = 0
   monkey.vel = gap ? vec(0, -2, 5) : vec(0, 3.5, -1.5); enter(s, 'fly')

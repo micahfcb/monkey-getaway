@@ -4,6 +4,8 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import { throwsShade, toView, type Kit, type Model } from "../kit.ts";
 import type { Frame, Setup } from "../parts.ts";
 import type { Level } from "../../sim/types.ts";
+import { chapterOf } from "../../sim/rush/chapters.ts";
+import { charm } from "./charms.ts";
 import type { Dress } from "./skin.ts";
 import { anchorAt } from "../../sim/index.ts";
 import { slideAt, zipAt } from "../../sim/rush/river.ts";
@@ -40,7 +42,12 @@ function vineGeometry(model: Model, fine: Fine, dress: Dress): BufferGeometry {
   };
   // The strands of a piece turn by a third, so the next one starts there.
   for (let i = 0; i < CORDS; i++) add("cord", 0, -0.5 * i + 0.3, 0, [0, (-i * Math.PI * 2) / 3, 0], 1, 0);
-  if (dress === "volcano") {
+  const flowered = dress === "pond" || dress === "ocean" || dress === "river" || dress === "bloom";
+  if (!flowered && dress !== "volcano") {
+    for (const [i, y] of [1.04, 2.84].entries()) {
+      parts.push(charm(dress, y, i % 2 === 0 ? 1 : -1, fine.leaf !== ".light"));
+    }
+  } else if (dress === "volcano") {
     for (const [y, r] of KNOTS) {
       // The same kinds of numbers as in the pieces from the file, so that all go into one mesh. Flat on top and below, like a knot.
       const g = mergeVertices(new IcosahedronGeometry(1, fine.leaf === ".light" ? 0 : 1).deleteAttribute("uv").deleteAttribute("normal")), at = g.attributes.position, n = at.count, up = new BufferAttribute(new Int8Array(n * 4), 4, true), flag = new BufferAttribute(new Uint8Array(n * 4), 4, true), role = new Float32Array(n * 4);
@@ -49,7 +56,7 @@ function vineGeometry(model: Model, fine: Fine, dress: Dress): BufferGeometry {
     }
   } else for (const [y, a, size] of LEAVES) add("leaf", Math.cos(a) * 0.06, -y, -Math.sin(a) * 0.06, [0.5, a, -0.3], size * 1.25, 0.2);
   // Flowers look back at the player, a little to the side.
-  if (dress !== "volcano") for (const [y, a, size] of FLOWERS) { const x = Math.sin(a) * 0.08, z = Math.cos(a) * 0.08; if (fine.flower !== null) add("flower", x, -y, z, [1.35, a, 0], size, 1); if (fine.bud !== null) add("bud", x, -y, z, [0.75, a, 0], size * 1.7, 2); }
+  if (flowered) for (const [y, a, size] of FLOWERS) { const x = Math.sin(a) * 0.08, z = Math.cos(a) * 0.08; if (fine.flower !== null) add("flower", x, -y, z, [1.35, a, 0], size, 1); if (fine.bud !== null) add("bud", x, -y, z, [0.75, a, 0], size * 1.7, 2); }
   const out = mergeGeometries(parts); for (const g of parts) g.dispose(); return out;
 }
 
@@ -67,8 +74,9 @@ function hides(top: Vector3, e: readonly number[]): boolean {
 }
 
 /** What the vines of a level are made of. Only a way with sections has the cord of its world. */
-export const dressOf = (level: Level): Dress => (level.sections ? level.place : "pond");
+export const dressOf = (level: Level): Dress => chapterOf(level.id) ?? (level.sections ? level.place : "pond");
 export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, setup: Setup) {
+  const chapter = chapterOf(setup.level.id);
   const { vines } = setup.level, root = new Group(), rush = !!setup.level.course, dress = dressOf(setup.level), roll = kit.quality === "low" ? [29, 24] : UNROLL, seen = rush ? Math.min(roll[0], SEEN[kit.quality]) : SEEN[kit.quality], fine = rush && kit.quality !== "high" ? 7.5 : FINE[kit.quality];
   const whole = (form: string): Fine => ({ cord: form, leaf: form, flower: form, bud: form }), set = (form: Fine) => {
     const geometry = vineGeometry(model, form, dress), mesh = new InstancedMesh(geometry, skin, vines.length), four = () => new InstancedBufferAttribute(new Float32Array(vines.length * 4), 4).setUsage(DynamicDrawUsage), hang = four(), mood = four();
@@ -79,7 +87,7 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
   /** x, z: how far the grip is from straight below. vx, vz: its speed. Both in renderer axes. */
   const all = vines.map((vine, i) => ({ vine, top: toView(vine.anchor, new Vector3()), x: 0, z: 0, vx: 0, vz: 0, bx: 0, bz: 0, stretch: 1, held: 0, lit: 0, down: 0, up: 0, grown: 1, phase: i * 2.4, hand: new Vector3() }));
   const m = new Matrix4(), q = new Quaternion(), way = new Vector3(), size = new Vector3(1, 1, 1), hand = new Vector3(), tie = new Vector3(), spot = { x: 0, y: 0, z: 0 };
-  const { course } = setup.level, /** Only the beaver gnaws. At another boss `*` is no vine. */ half = new Map((setup.level.boss === "beaver" ? course!.marks : []).flatMap((x, i) => (x.sign === "*" ? [[course!.vine[x.row][x.path]!, i] as const] : [])));
+  const { course } = setup.level, /** Only the beaver gnaws. At another boss `*` is no vine. */ half = new Map((setup.level.boss === "beaver" && !chapter ? course!.marks : []).flatMap((x, i) => (x.sign === "*" ? [[course!.vine[x.row][x.path]!, i] as const] : [])));
   /** The rivers: vines that slide on ropes, and the handles of zip lines. */
   const slides = new Map((course?.river.slides ?? []).map((x) => [x.vine, x] as const)), zips = new Map((course?.river.zips ?? []).map((x) => [x.vine, x] as const));
   return {
@@ -117,9 +125,23 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
         } else if (mark !== undefined) toView(vine.anchor, top);
         const gap = camera.position.z - top.z; if (gap > seen || gap < -behind) { o.up = 0; continue; }
         // He has let go of it, and now it would pass in front of a queen: it rolls up out of the way.
-        if (rush) { o.up = clamp(o.up + (!holds && -toView(state.monkey.pos, hand).z + top.z > 0.15 && hides(top, camera.matrixWorld.elements) ? dt : 0) / LIFT); if (o.up >= 1) continue; }
+        if (rush) {
+          const passed = state.monkey.pos.z + top.z > .15;
+          if (chapter) {
+            // Look along the line from the eye to the puzzle. Clear only unheld
+            // cords in front of the face, then lower them before the next grab.
+            const boss = foe?.puzzle && state.boss?.pos, eye = camera.position;
+            const t = boss ? gap / Math.max(.1, eye.z + boss.z) : 0;
+            const across = boss && t > 0 && t < 1.15 && Math.abs(top.x - eye.x - t * (boss.x - eye.x)) < 2.06 * t + .28;
+            const target = holds ? 0 : passed ? 1 : across ? .75 : 0;
+            o.up = holds || !dt ? target : o.up + clamp(target - o.up, -dt / LIFT, dt / LIFT);
+          } else if (!holds && passed && hides(top, camera.matrixWorld.elements)) {
+            o.up = clamp(o.up + dt / LIFT);
+          }
+          if (o.up >= 1) continue;
+        }
         const { mesh, hang, mood } = gap < fine && !(rush && bitten) ? near : rush && (bitten || gap > OPEN[0]) ? far : rest, n = mesh.count++;
-        way.copy(o.hand).sub(top); if (bitten && !carries && !o.down) { const [x, z] = tremble(time, vine.anchor.z - state.rush!.z); way.x += x; way.z += z; } const out = rush ? clamp((roll[0] - gap) / (roll[0] - roll[1])) * (1 - o.up) : o.down ? 1 : 1 - (1 - o.grown) ** 3, long = way.length() * (0.03 + 0.97 * out), thin = 1 / Math.sqrt(clamp(long / GRIP, 0.8, 1.25)); q.setFromUnitVectors(DOWN, way.normalize()); tie.copy(top).setY(top.y - 6 * o.down * o.down - 0.6 * o.down); const thick = bitten ? thin * KEY : thin; m.compose(tie, q, size.set(thick, long / GRIP, thick)); mesh.setMatrixAt(n, m);
+        way.copy(o.hand).sub(top); if (bitten && !carries && !o.down) { const [x, z] = tremble(time, vine.anchor.z - state.rush!.z); way.x += x; way.z += z; } const out = rush ? clamp((roll[0] - gap) / (roll[0] - roll[1])) * (1 - o.up) : o.down ? 1 : 1 - (1 - o.grown) ** 3, long = way.length() * (0.03 + 0.97 * out), thin = 1 / Math.sqrt(clamp(long / GRIP, 0.8, 1.25)); q.setFromUnitVectors(DOWN, way.normalize()); tie.copy(top).setY(top.y - 6 * o.down * o.down - 0.6 * o.down); const thick = bitten ? thin * KEY : chapter ? thin * .72 : thin; m.compose(tie, q, size.set(thick, long / GRIP, thick)); mesh.setMatrixAt(n, m);
         hang.setXYZW(n, o.bx, o.bz, clamp(-o.vx * 0.12, -0.8, 0.8), clamp(-o.vz * 0.12, -0.8, 0.8)); mood.setXYZW(n, bitten ? 0 : rush ? clamp((OPEN[0] - gap) / (OPEN[0] - OPEN[1])) : vine.seen ? 1 : 0, o.held, o.lit, bitten ? 1 : 0);
       }
       for (const { mesh, hang, mood } of sets) { mesh.instanceMatrix.needsUpdate = hang.needsUpdate = mood.needsUpdate = true; mesh.visible = mesh.count > 0; }

@@ -4,6 +4,7 @@ import { clamp } from '../math.ts'
 import { blocked, HIGH, LOW, type Sign } from './course.ts'
 import { signFor, wayAt } from './ocean.ts'
 import { bendOf, midOf, xOf, zOf } from './shape.ts'
+import { opened } from './gadgets.ts'
 import { JEEP } from './river.ts'
 import { DANGER, PATHS, ROLL, THROWN, TOUCH } from './tuning.ts'
 
@@ -72,6 +73,7 @@ export function met(s: GameState, side: number, z: number, up: number): Met | nu
   if (Math.abs(side - xOf(path)) > TOUCH.wide) return null
   const row = Math.floor(z / PATHS.row), sign = on(row), near = Math.round(z / PATHS.row)
   if (on(near) === '-' && Math.abs(z - zOf(near)) < TOUCH.gap && stops('-', up)) return { sign: '-', hazard: null }
+  if (opened(s.rush!, row, path)) return null
   if (!sign || sign === '.' || sign === '-' || Math.abs(z - midOf(row)) > (blocked(sign) ? TOUCH.rock : TOUCH.deep) || !stops(sign, up)) return null
   const mine = dangers.findIndex((d) => d.row === row && d.path === path)
   return { sign, hazard: mine < 0 ? dangers.findIndex((d) => d.row === row && d.sign === sign) : mine }

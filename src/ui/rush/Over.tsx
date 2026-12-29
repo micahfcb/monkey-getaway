@@ -10,12 +10,12 @@ import './rush.css'
 /** Seconds until the first queen is sewn on again, and between two of them. */
 const FIRST = 0.35, NEXT = 0.22
 
-export const Over = ({ foe, queens, crew, friends, flag, onGoOn, onAgain, onBack }: { /** The boss who won, and laughs. */ foe?: BossId | null; /** So many come back. */ queens: number; /** The four whom he chases, and per friend: has he caught him? */ crew: readonly MonkeyId[]; friends: readonly boolean[]; /** Where he goes on: at a flag, or with the hearts that the boss has left. Without it he begins again. */ flag?: Flag; onGoOn(): void; onAgain(): void; onBack(): void }) => (
+export const Over = ({ foe, portrait, queens, crew, friends, flag, onGoOn, onAgain, onBack }: { /** The boss who won, and laughs. */ foe?: BossId | null; portrait: PicName; /** So many come back. */ queens: number; /** The four whom he chases, and per friend: has he caught him? */ crew: readonly MonkeyId[]; friends: readonly boolean[]; /** Where he goes on: at a flag, or with the hearts that the boss has left. Without it he begins again. */ flag?: Flag; onGoOn(): void; onAgain(): void; onBack(): void }) => (
   <Page name="over">
     <div className="veil" /><Garland />
     <div className="queens" data-seats={queens}>{QUEENS.slice(0, queens).map((i) => <Queen key={i} i={i} state="coming" late={FIRST + i * NEXT} />)}</div>
     <Pic name="splash" className="splash" />
-    {foe ? <Pic name={`hoop-${foe}` as PicName} className="giggle boss" /> : crew.map((who, i) => <Pic key={who} name={`face-${who}${friends[i] ? '' : '-off'}` as PicName} className={`giggle at${i}`} />)}
+    {foe ? <Pic name={portrait} className="giggle boss" /> : crew.map((who, i) => <Pic key={who} name={`face-${who}${friends[i] ? '' : '-off'}` as PicName} className={`giggle at${i}`} />)}
     <Hang x={13} side="left" drop={15} size={15}><Press pic="b-map" label={WORDS.map} sound="back" onTap={onBack} /></Hang>
     {foe && <div className="left-hearts">{[0, 1, 2].map((i) => <Pic key={i} name={i < (flag?.hearts ?? 3) ? 'heart' : 'heart-off'} />)}</div>}
     {/* The big button goes on. To begin again is a small one, far from the thumbs. */}

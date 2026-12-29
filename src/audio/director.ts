@@ -2,6 +2,7 @@
  * Turns events and states of the game into sound and music. It works on any sound clock, so a test can run it faster than time.
  * Who is loud: danger, then what the player does, then what he wins, then all others.
  */
+import { chapterOf } from "../sim/rush/chapters.ts";
 import { FRIEND } from "../sim/rush/tuning.ts";
 import type { AudioApi, GameEvent, GameState, Level, Settings } from "../sim/types.ts";
 import { BOSSES, bossBeds } from "./boss.ts";
@@ -58,11 +59,12 @@ export class Director {
     this.wind(s);
     this.prize(s);
     const playing = !ENDING.includes(s.phase);
-    this.desk.voices.bed(`air.${s.level.place}`, "world", 1);
+    const chapter = chapterOf(s.level.id);
+    if (!chapter) this.desk.voices.bed(`air.${s.level.place}`, "world", 1);
     // On the last life his heart beats under the thin music.
     if (s.rush?.last && playing && s.phase !== "splash" && this.desk.seldom("heart", 0.85)) { this.desk.say("knee", "action", { rate: 0.6, gain: 1.3 }); this.desk.say("knee", "action", { rate: 0.52, gain: 0.9, delay: 0.2 }); }
     this.memory.hazards.engine(s);
-    bossBeds(this.desk, s.boss, playing);
+    bossBeds(this.desk, s.boss, playing && !chapter);
   }
   screen(name: Screen) {
     if (name === this.screenNow) return;
@@ -111,7 +113,7 @@ export class Director {
   private enter(s: GameState) {
     const first = this.phase === null; this.phase = s.phase;
     if (s.phase === "bossIntro") { // silence, one voice, and then his music
-      this.player.change(BOSS_MUSIC[s.boss?.id ?? s.level.boss ?? "beaver"], "beat", 1.6); const { hello, rate } = BOSSES[s.boss?.id ?? s.level.boss ?? "beaver"]; this.desk.say(hello, "others", { delay: 0.5, rate });
+      this.player.change(BOSS_MUSIC[s.boss?.id ?? s.level.boss ?? "beaver"], "beat", 1.6); const { hello, rate } = BOSSES[s.boss?.id ?? s.level.boss ?? "beaver"]; const chapter = chapterOf(s.level.id); this.desk.say(chapter ? `friend.${chapter}` : hello, "others", { delay: 0.5, rate: chapter ? 1 : rate });
     } else if (!first && !ENDING.includes(s.phase) && this.player.wanted !== this.music(s).id) { this.ended = false; this.player.change(this.music(s), "beat"); } // the level begins again after its end
   }
   /** The wind in his ears, stronger the faster he is. */

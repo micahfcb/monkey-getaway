@@ -12,8 +12,7 @@
  *   still   he waits, open, only here: he hops, or he bathes      wobble   the butterfly has flown through him
  *   laugh   the monkey bounced off     slip    the monkey flew through, he spins    dizzy  he staggers, stars around him      bow   lost
  */
-import type { Command, GameEvent, Level, Vec3 } from '../../types.ts'
-import type { RematchCourse } from './encoreBosses.ts'
+import type { Command, GameEvent, Vec3 } from '../../types.ts'
 import { mix, smooth } from '../../math.ts'
 import { away, bendAt, bossLevel, hit, marksOf, miss, modeTo, type Bend, type FoeRules } from '../foe.ts'
 import type { Run } from '../run.ts'
@@ -37,22 +36,14 @@ const OPEN = new Set(['still', 'wobble', 'slip', 'dizzy', 'bow'])
 /** What gets him through, for each bend, mirrored ones too: up while he hops, down while he bathes. */
 const HOW = ['up', 'up', 'down', 'down', 'up', 'up', 'down', 'down'] as const
 
-type Height = 'up' | 'down'
-type Rematch = { heights: readonly (readonly Height[])[]; preview: readonly boolean[]; ride: number }
-const rematches = new WeakMap<Level, Rematch>()
-type Act = { row: number; z: number; path: number; key: boolean; how: Height }
+type Act = { row: number; z: number; path: number; key: boolean; how: 'up' | 'down' }
 const plans = new WeakMap<object, Act[]>()
 /** Where he stands on the whole way, in order. It follows from the notes alone. */
 function planOf(s: Run): Act[] {
   const course = s.level.course!, { bends } = course.foe!; let plan = plans.get(course); if (plan) return plan
-  const rematch = rematches.get(s.level), rounds = bends.filter((b) => b.stage > 0)
   plan = course.rows.flatMap((r, row): Act[] => {
     const rim = r.signs.flatMap((x, p) => (x === 'w' ? [p] : [])), mark = r.marks?.find((m) => m.sign === '*'); if (!rim.length) return []
-    const index = rounds.findIndex((b) => row < b.to)
-    const stage = rounds[index]?.stage ?? 1
-    const variation = Math.floor((index - rounds.findIndex((b) => b.stage === stage)) / 2)
-    const how = rematch?.heights[stage - 1]?.[variation] ?? HOW[index] ?? 'up'
-    return [{ row, z: midOf(row), path: mark?.path ?? (rim[0] + rim[rim.length - 1]) / 2, key: !!mark, how }]
+    return [{ row, z: midOf(row), path: mark?.path ?? (rim[0] + rim[rim.length - 1]) / 2, key: !!mark, how: HOW[bends.filter((b) => b.stage > 0).findIndex((b) => row < b.to)] ?? 'up' }]
   })
   plans.set(course, plan); return plan
 }
@@ -85,7 +76,7 @@ function near(s: Run, way: Bend): ReturnType<typeof wants> {
   return { z: mix(z + mix(FAR, FACE, come), first.z, go), side: mix(side * (1 - (1 - come) * 2 * Math.cos(k * 14)), -sideOf(first) * 5.6, go), mode: k < 0.42 ? 'turn' : k < 0.8 ? 'show' : 'roll', next: null, left: 9 }
 }
 /** Does the butterfly come on this bend? Only while the height is new to the player. */
-const shown = (s: Run, a: Act) => a.key && (rematches.get(s.level)?.preview[s.boss!.stage - 1] ?? s.boss!.stage < 3)
+const shown = (s: Run, a: Act) => a.key && s.boss!.stage < 3
 /** From 0 to 1 how much of his trick he does. It fades while he staggers. */
 function trick(s: Run, a: Act, left: number): number { return !shown(s, a) ? 1 : left > FLY ? 1 : left < STAGGERS ? 1 - smooth(STAGGERS - 0.4, STAGGERS, left) : smooth(FLY - 0.35, FLY - 0.1, left) }
 
@@ -147,11 +138,10 @@ const rules: FoeRules = {
     foe.key = next?.key && w.mode !== 'roll' ? marksOf(s).findIndex((m) => m.row === next.row) : -1
     // He will pass on the side where the player is not.
     if (w.left < 0.4 && w.mode !== 'roll' && foe.side !== r.side) foe.look = foe.side < r.side ? -1 : 1
-    const ride = rematches.get(s.level)?.ride ?? RIDE
-    if (!on || w.left > ride) { foe.ride = -1; return }
+    if (!on || w.left > RIDE) { foe.ride = -1; return }
     // Right before him. From here on only the height counts.
     if (foe.ride < 0) foe.right = false
-    foe.ride = Math.min(1, Math.max(0, 1 - w.left / ride)); hold(s, next.how, dt); if (fits(s, next.how) && next.z - r.z < TOUCH.deep) foe.right = true
+    foe.ride = Math.min(1, Math.max(0, 1 - w.left / RIDE)); hold(s, next.how, dt); if (fits(s, next.how) && next.z - r.z < TOUCH.deep) foe.right = true
     if (r.z > next.z + 0.35) hit(s, events)
     else if (r.z > next.z - 0.35 && !foe.right) { miss(s, events); own.rest = next.how === 'up' ? -0.7 : 0.9; r.speed *= 0.4; r.clean = 0; modeTo(s, 'laugh', events) }
   },
@@ -168,13 +158,6 @@ function beaten(s: Run, dt: number, events: GameEvent[]): void {
   r.speed = Math.min(r.speed, 8.4 * slow); b.open = 1; b.dizzy = Math.max(0, 1 - t / 4)
   if (t < 0.5) goTo(s, foe.z, foe.side, 1, dt); else goTo(s, r.z + mix(-1, 5.6, smooth(0.5, 1.15, t)), xOf(r.path) + away(r.path) * mix(4.4, 3.3, smooth(0.9, 1.4, t)), 9, dt)
   modeTo(s, t < 1.1 ? 'slip' : 'dizzy', events)
-}
-
-export function loopRematch(course: RematchCourse, rematch: Rematch): Level {
-  const built = bossLevel({ ...course, boss: 'loop', place: 'river', rules })
-  const level = { ...built, blockers: [], islands: [] }
-  rematches.set(level, rematch)
-  return level
 }
 
 const level = bossLevel({

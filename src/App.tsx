@@ -292,7 +292,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
       {shown && !options && <Pause queens={shown.queens} friends={boss ? null : shown.friends.filter(Boolean).length} bananas={shown.bananas} onGoOn={() => go(goOn)} onAgain={again} onMap={map} onSettings={openOptions} />}
       {view.at === 'result' && <Result stop={WAY[g.index]} {...view} best={progress.done[level.id]} onNext={() => go(next)} onAgain={again} onMap={map} onChoose={(monkey) => keep({ ...now.current, monkey })} />}
       {view.at === 'end' && <End complete={allFree(progress)} onNext={() => go(() => toTrip(goalOf(progress)))} />}
-      {view.at === 'lost' && <Over foe={boss} queens={queensFor(progress.help[level.id] ?? NO_HELP)} crew={crew} friends={view.friends} flag={progress.flags[level.id]} onGoOn={() => go(() => play(g.index, { again: true }))} onAgain={again} onBack={map} />}
+      {view.at === 'lost' && <Over foe={boss} portrait={hoopOf(WAY[g.index])} queens={queensFor(progress.help[level.id] ?? NO_HELP)} crew={crew} friends={view.friends} flag={progress.flags[level.id]} onGoOn={() => go(() => play(g.index, { again: true }))} onAgain={again} onBack={map} />}
       {options && <Options settings={settings} onChange={(x) => { change(x); ui('tap') }} onErase={() => go(startOver)} onBack={() => setOptions(false)} />}
       {view.at === 'broken' && <Broken onAgain={() => location.reload()} />}
       <Turn />

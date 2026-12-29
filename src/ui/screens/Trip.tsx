@@ -68,7 +68,7 @@ export function Trip({ progress, seen, onSeen, at, onAt, onPlay, onBack, onPick,
       </div>
       <Label long className="name">{stop ? nameOf(stop) : sewn ? WORDS.sewn : WORDS.secret}</Label>
       <div className="goals">{stop && prizesOfPlace(stop).map((k) => {
-        const line = prizeLine(k, best, stop.boss)
+        const line = prizeLine(k, best, stop)
         return <Badge key={k} kind={k} got={!!best?.[k]} line={line} hop={hop(k)} onTap={() => tell(k, line)} />
       })}</div>
       <Told told={told} />

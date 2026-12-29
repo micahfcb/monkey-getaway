@@ -4,7 +4,6 @@
  * What beats him: strings of bananas hang along the paths, and he follows them with his mouth. One string leads over his own puddle (`%`).
  * As long as a clean string is left, he takes that one, and burps. When the monkey has pulled down every clean one, he sees the puddle, sweats,
  * his belly growls, and hunger wins: he slips. A string hangs so high that only a leap takes it, so nobody takes one by accident.
- * In the rematch two strings can lead over puddles. He still wants whichever clean string remains.
  * Seen before: in the first round he follows three bananas over a little puddle (`&`), and only just stays on his feet.
  *
  * `mode`, and what the picture shows:
@@ -22,7 +21,6 @@ import { ALL, LOW } from '../course.ts'
 import type { Run } from '../run.ts'
 import { bendOf, midOf, xOf, zOf } from '../shape.ts'
 import { PATHS, THROWN } from '../tuning.ts'
-import type { RematchCourse } from './encoreBosses.ts'
 
 /** Metres that he is ahead: when he is seen first, when a round begins, else, and after a hit. */
 const FAR = 36, FACE = 8.5, LEAD = 14, FLAT = 5
@@ -51,15 +49,12 @@ function planOf(level: Level, from: number, to: number): Known {
   all.set(from, (known = { lines, puddle })); return known
 }
 const planAt = (s: Run) => { const { from, to } = bendAt(s); return planOf(s.level, from, to) }
-type Rematch = { decide: readonly [number, number, number]; eat: readonly [number, number, number]; puddles: readonly [number, number, number] }
-const rematches = new WeakMap<Level, Rematch>()
-const stageOf = (level: Level, row: number) => Math.max(1, level.course!.foe!.bends.find((b) => row < b.to)?.stage ?? 3) - 1
-/** Where he makes up his mind. On the old course this is one row into the puddle. */
-const chooseAt = (level: Level, known: Known) => zOf(known.puddle + (rematches.get(level)?.decide[stageOf(level, known.puddle)] ?? 1)) - LEAD
+/** Here he makes up his mind: one row into the puddle. */
+const chooseAt = (known: Known) => zOf(known.puddle + 1) - LEAD
 const slipAt = (known: Known) => zOf(known.puddle + 2) - 1
 
 /** What the state does not have to show: where each string was pulled, how many he got from it, where the meal began, and whether it is over. */
-type Mine = { bend: number; pulled: number[]; got: number[]; lead: number; done: boolean; side: number; ate: number; jump: number; plucked: number }
+type Mine = { bend: number; pulled: number[]; got: number[]; lead: number; done: boolean; side: number; ate: number }
 const mine = new WeakMap<object, Mine>()
 /** The path without a string that is nearest to him. */
 const roomFor = (lines: Line[], side: number) => { const free = ALL.filter((p) => !lines.some((l) => l.path === p && l.over !== 'little')); return (free.length ? free : [2]).reduce((a, b) => (Math.abs(xOf(b) - side) < Math.abs(xOf(a) - side) ? b : a)) }
@@ -71,10 +66,6 @@ function pull(s: Run, known: Known, dt: number, events: GameEvent[]): void {
     const { at } = known.lines[i], trail = s.level.trail!
     if (line.taken < 0) {
       if (line.over === 'little' || my.ate === i || !at.some((k) => r.eaten[k])) return
-      if (rematches.has(s.level)) {
-        if (r.path !== line.path || r.move !== 'leap' || my.jump <= my.plucked) return
-        my.plucked = my.jump
-      }
       line.taken = 0; my.pulled[i] = r.z; events.push({ type: 'string', path: line.path, good: line.over === 'water' })
     }
     line.taken += dt
@@ -92,7 +83,7 @@ const eats = (s: Run, at: number[]) => { for (const k of at) if (s.level.trail![
 /** The strings of this bend, all of them still there. */
 function hang(s: Run): void {
   const foe = s.rush.foe!; foe.strings = planAt(s).lines.map(({ line }) => ({ ...line, taken: -1 })); foe.pick = -1
-  mine.set(foe, { bend: bendAt(s).from, pulled: foe.strings.map(() => 0), got: foe.strings.map(() => 0), lead: LEAD, done: false, side: 0, ate: -1, jump: -1, plucked: -1 })
+  mine.set(foe, { bend: bendAt(s).from, pulled: foe.strings.map(() => 0), got: foe.strings.map(() => 0), lead: LEAD, done: false, side: 0, ate: -1 })
 }
 
 const rules: FoeRules = {
@@ -110,7 +101,7 @@ const rules: FoeRules = {
     if (foe.struck >= 0) { leadTo(s, FLAT, 3, dt); b.dizzy = Math.max(0, 1 - foe.struck / 3); modeTo(s, foe.struck < 0.8 ? 'slip' : 'dizzy', events); return }
     const time = b.modeTime, best = wish(s)
     if (b.mode === 'gobble') {
-      const k = Math.min(1, time / (rematches.get(s.level)?.eat[b.stage - 1] ?? EAT)), line = strings[foe.pick!], bad = line.over === 'puddle'; follow(s, line.path, 0.25, dt); eats(s, known.lines[foe.pick!].at)
+      const k = Math.min(1, time / EAT), line = strings[foe.pick!], bad = line.over === 'puddle'; follow(s, line.path, 0.25, dt); eats(s, known.lines[foe.pick!].at)
       // To the middle of the puddle, wherever the monkey is by now.
       foe.lead = mix(my.lead, bad ? Math.max(4.5, slipAt(known) - r.z) : LEAD - 2, k); foe.z = r.z + foe.lead
       if (k < 1) return
@@ -126,7 +117,7 @@ const rules: FoeRules = {
     }
     leadTo(s, LEAD, 2.2, dt); const wants = best >= 0 ? strings[best] : undefined
     if (my.done || b.mode === 'pout') { foe.look = 0; follow(s, roomFor(strings, foe.side), 0.8, dt); if (b.mode === 'laugh' && time > LAUGH) modeTo(s, 'run', events); return }
-    if (r.z > chooseAt(s.level, known)) {
+    if (r.z > chooseAt(known)) {
       if (!wants) { my.done = true; foe.pick = -1; miss(s, events); modeTo(s, 'pout', events); return }
       if (my.side === 0) my.side = 1e-6
       // The monkey can still take it while he goes there. Then he wants the next one.
@@ -148,23 +139,13 @@ const rules: FoeRules = {
     const { rush: r } = s, foe = r.foe!, here = bendAt(s); if (here.stage === 0 || foe.struck >= 0 || mine.get(foe)!.done || s.boss!.mode === 'gobble') return null
     return goal(s)
   },
-  takes(s, command) {
-    const { rush: r, own } = s
-    if (rematches.has(s.level) && command.type === 'up' && r.move !== 'leap') {
-      const my = mine.get(r.foe!)!
-      my.jump = r.clock - own.pressed > 0.4 ? r.clock : -1
-    }
-    return false
-  },
   now() { return null },
   bad(level, { from, to }) {
     const { rows } = level.course!, { lines, puddle } = planOf(level, from, to), out: string[] = [], clean = lines.filter((l) => l.line.over === 'water'), wet = lines.filter((l) => l.line.over === 'puddle')
-    const puddles = rematches.get(level)?.puddles[stageOf(level, from)] ?? 1
-    if (wet.length !== puddles) return [`${puddles} strings must lead over puddles`]
-    if (!clean.length) out.push('no clean string')
-    const last = Math.floor(chooseAt(level, { lines, puddle }) / PATHS.row)
+    if (wet.length !== 1) return ['exactly one string must lead over the puddle']; if (!clean.length) out.push('no clean string')
+    const last = Math.floor(chooseAt({ lines, puddle }) / PATHS.row)
     for (const { line } of lines) if (line.over !== 'little') { if (line.to < puddle + 3) out.push(`path ${line.path}: the string ends before he has eaten`); for (let row = line.from; row <= puddle; row++) if (LOW.has(rows[row].signs[line.path]) || rows[row].signs[line.path] === 's') out.push(`row ${row}: a leap over a danger would take the string of path ${line.path}`) }
-    for (const { line } of wet) for (const k of [0, 1, 2]) if (!rows[puddle + k]?.marks?.some((m) => m.sign === '%' && m.path === line.path)) out.push('the puddles must be three rows long and start together')
+    for (const k of [0, 1, 2]) if (!rows[puddle + k]?.marks?.some((m) => m.sign === '%' && m.path === wet[0]?.line.path)) out.push('the puddle must be three rows long')
     // Can all of them be taken in time, from every path, with two paths per row and one leap in every second row?
     const first = Math.min(...clean.map((l) => l.line.from)), full = 2 ** clean.length - 1, stuck = ALL.filter((start) => {
       let now = new Set([`${start},0,0`])
@@ -185,7 +166,7 @@ const inside = (metres: number, speed: number) => metres < SWING * speed && metr
 const EASY = 1.7, LEAST = 0.3, ASIDE = 0.2
 /** The place where a leap takes the next clean string: far enough ahead for somebody slow, or else the last one that is still in time. */
 function goal(s: Run): { row: number; path: number; move: 'leap' } | null {
-  const { rush: r } = s, known = planAt(s), { rows } = s.level.course!, end = chooseAt(s.level, known) + 5
+  const { rush: r } = s, known = planAt(s), { rows } = s.level.course!, end = chooseAt(known) + 5
   const ways = r.foe!.strings!.filter((l) => l.taken < 0 && l.over === 'water').flatMap((l) => {
     const by = Math.abs(l.path - r.path), late = (row: number) => (midOf(row) - r.z) / r.speed, all: number[] = []
     for (let row = l.from; row < l.to && midOf(row) < end; row++) if (late(row) > LEAST + ASIDE * by && rows[row].signs[l.path] === '.') all.push(row)
@@ -195,12 +176,6 @@ function goal(s: Run): { row: number; path: number; move: 'leap' } | null {
 }
 /** The vine that glows as a hint: where the leap takes the next clean string. */
 const glow = (s: Run): number | null => { const g = goal(s); return g ? s.level.course!.vine[g.row][g.path] ?? null : null }
-
-export function poopRematch(course: RematchCourse, rematch: Rematch): Level {
-  const level = bossLevel({ ...course, boss: 'poop', place: 'volcano', rules })
-  rematches.set(level, rematch)
-  return level
-}
 
 export const poop = bossLevel({
   id: 'rush-poop', boss: 'poop', place: 'volcano', number: 12, seed: 77, speed: [5.8, 6.2, 6.6], mirror: true, rules,

@@ -199,11 +199,15 @@ export type RushState = {
   lesson: LessonState | null; glow: Move | null
   /** The last flag that he has passed: its number in `course.flags`, or -1. */
   flag: number
+  /** A toy on the course that is helping him now, until the marked obstacle. */
+  gadget?: import('./rush/gadgets.ts').Active
   /** Only at a boss. */
   foe?: FoeState
 }
 /** The fight with a boss of the rush: rush/foe.ts. What is drawn of the boss himself is in `GameState.boss`. */
 export type FoeState = {
+  /** The current chapter riddle, also read by the actor and the arena. */
+  puzzle?: import('./rush/levels/puzzle.ts').Puzzle
   /** Hearts that are left, and rounds that were played. */
   hearts: number; round: number
   /** Leaves before the lens: 0 open, 1 closed. While they are closed he is set to the next bend. */
@@ -262,6 +266,7 @@ export type GameState = {
 }
 
 export type GameEvent =
+  | { type: 'gadget'; chapter: import('./rush/chapters.ts').Chapter }
   | { type: 'grab'; vine: number; clean: boolean }
   | { type: 'sign'; hazard: number } | { type: 'active'; hazard: number } | { type: 'land'; hazard: number }
   | { type: 'bump'; hazard: number } | { type: 'fall'; seen: boolean } | { type: 'catch' } | { type: 'splash'; pos: Vec3; /** False: he plops onto land. */ water: boolean } | { type: 'wall'; pos: Vec3 }

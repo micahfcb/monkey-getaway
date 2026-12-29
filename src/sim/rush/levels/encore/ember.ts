@@ -1,41 +1,25 @@
 import { encoreCourse } from './course.ts'
 
-/** Ember crosses warm vent paths and follows the great stone through successive walls. */
+/** Bakery. Stay on the belt for a free step sideways. A leap skips it. */
 export const ember = {
-  ember1: encoreCourse('ember', 1, {
-    speed: [6, 6.4], chase: 4.6, parts: [
-      ['terrace', '3 24 2 qkKkq:..o.. 3 . ttttt:uuuuu 24 .'],
-      ['seams', 'rrrrr:ddddd 24 . kKkkk:.o... 2 3 . qkKkk:..o.. 3 F'],
-      ['smoke', '24 .v.z.:.A... .....:.C... t.t.t:.o.o. . 35 .'],
-      ['ribs', 'bbbbb:ddddd 35 . hh.hh:..o.. 3 . kkkKq:...o. 4 F'],
-      ['terrace', 'MMMMM:ddddd 24 . w.w.w:.o.o. 24 . jJJjj:uuuuu 3 234 234'],
-    ],
-  }),
-  ember2: encoreCourse('ember', 2, {
-    speed: [6.1, 6.45], chase: 4.6, parts: [
-      ['terrace', '3 24 4 w.w..:.o.oo 4 . bbbbb:ddddd 24 .'],
-      ['smoke', 'hhhhh:uuuuu 2 3 . kkKqk:..o.. 24 4 . qkkKk:...o. 4 F'],
-      ['seams', '2 4 .z.v.:...A. .....:...C. .h.h.:o.o.o . 4 3'],
-      ['ribs', 'rrrrr:ddddd 24 . .w.w.:o.o.o 3 . ttttt:uuuuu 24 F'],
-      ['terrace', '2 3 . kKkkq:.o... 2 . NNNNN:ddddd 3 234 234'],
-    ],
-  }),
-  ember3: encoreCourse('ember', 3, {
-    speed: [5.97, 6.31], chase: 3.4, parts: [
-      ['terrace', '3 24 2 w.w.w:.o.o.:! 3 . bbbbb:ddddd 24 .'],
-      ['ribs', 'w.w.w:.o.o. 24 3 . qkKkk:..o.. 3 4 . kkkKq:...o. 4 F'],
-      ['smoke', '2 35 .z.v.:...A. .....:...C. tt.tt:..o.. . 24 3'],
-      ['terrace', 'rrrrr:ddddd 24 2 . qKkkk:.o... 2 3 . kkKkq:..o.. 3 F'],
-      ['seams', 'hhhhh:uuuuu 24 . w.w.w:.o.o. 24 . NNNNN:ddddd 3 234 234'],
-    ],
-  }),
-  ember4: encoreCourse('ember', 4, {
-    speed: [6.2, 6.55], chase: 3, parts: [
-      ['terrace', '3 24 2 .w..w:o.oo. 2 . ttttt:uuuuu 24 .'],
-      ['ribs', 'oOoOo:ddddd 3 24 . kkKqk:..o.. 3 2 . kKkkq:.o... 2 F'],
-      ['smoke', '3 15 v...z:A.... .....:C.... .h.h.:o.o.o . 3 4'],
-      ['seams', 'rrrrr:ddddd 3 4 . qkkKk:...o. 4 3 . kqKkk:..o.. 3 2 . qKkkk:.o... 2 F'],
-      ['terrace', '4 35 MMMMM:ddddd 24 . tt.tt:..o.. 3 . bbbbb:ddddd 3 234 234'],
-    ],
-  }),
+  // Belt delivery. It shows both directions before the first fork.
+  ember1: encoreCourse('ember', 1, [5.5, 5.95], 3.5, `
+    3 >3 4 4 ..B.. 4 <4 3 . U! 3 . D 24 4 . B.B.B
+    24 F 24 2 U 2 >24 35 . D 3 4 . .U.U. 3 2 . D
+    F3 >3 4 C4 . U 3 . D 4 <24 13 . U 3 . D 3 24 3`),
+  // Ride the belt to an outside gap and jump over the inward one.
+  ember2: encoreCourse('ember', 2, [5.65, 6.1], 3.4, `
+    3 24 2 B.B.B! 2 <24 15 . .BB.. 15 . U 3 . D 24 2 . .U.U.
+    3 F 3 >34 45 . D 4 <45 45 . ..U.. 4 C5 35 . D 3 24 . U.U.U
+    F24 <24 13 . .B.B. 3 . D 3 >3 4 . U 24 3 . .D.D. 3 . U..U. 3 24 3`),
+  // Sort the biscuits. Each belt delivers to a different height.
+  ember3: encoreCourse('ember', 3, [5.7, 6.2], 3.4, `
+    3 24 4 ..B..! 4 <24 13 . UUDDD 2 3 . DD..D 24 3 UU..U 3 >34 45 . DDDUU
+    3 F 3 2 .D..D 24 3 U 3 <34 23 . B.B.B 2 C2 24 . D
+    F3 >23 34 . UUDDD 4 3 . U.U.U 24 3 .D.D. 3 <3 2 . U 24 . D 3 24 3`),
+  // Follow the moving line. Stay aboard to reach the crown on the last tray.
+  ember4: encoreCourse('ember', 4, [5.9, 6.4], 3.4, `
+    3 24 2 B.B.B! 2 >24 35 . U! 3 >34 45 . D 4 . U..U. 3 24 D
+    3 F 24 4 ..U.. 4 <45 34 . D..D. 3 <34 23 . .U.U. 2 <23 12 C1 . D
+    3 F 24 3 U.U.U 3 . D 3 >3 4 . B.B.B 4 . .U.U. 4 3 . D 3 24 3`),
 }

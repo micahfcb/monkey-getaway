@@ -1,81 +1,50 @@
 import { encoreCourse } from './course.ts'
 
-/** Bloom follows bright flower beds between a pair of lily-pad flights. */
+/** Garden. A puff of pollen in one lane unfolds the flower ahead of it. */
 export const bloom = {
-  bloom1: encoreCourse('bloom', 1, {
-    speed: [4.85, 5.14], chase: 2.6, parts: [
-      ['clearing', '#...#:..o.. #...#:.o.o. #...#:...o. #.w.#:.o.o.:! 24 4 ttttt:uuuuu 3 .'],
-      ['dense', 'rrrrr:ddddd 24 . .ww..:o..oo 4 . hhhhh:uuuuu 35 F'],
-      ['clearing', '3 24 ^^^^^:.A.A. .....:.C... . . . 135'],
-      ['trunk', 'b.b.b:.o.o. 4 45 jJJjj:uuuuu 3 . NNNNN:ddddd 2 3'],
-      ['roots', 'tt.tt:..o.. 3 . bbbbb:ddddd 3 234 234'],
-    ],
-  }),
-  bloom2: encoreCourse('bloom', 2, {
-    speed: [4.79, 5.08], chase: 4.6, parts: [
-      ['clearing', '24 4 4 ..h..:oo.oo:! 3 . bbbbb:ddddd 3 .'],
-      ['trunk', 'ttttt:uuuuu 24 2 w..ww:.oo.. 2 3 MMMMM:ddddd 234 F'],
-      ['clearing', '5 4 .....:....C ^^^^^:A...A . . . . 135'],
-      ['dense', 'rrrrr:ddddd 3 . jjJJj:uuuuu 24 4 ..ww.:oo..o 15 F'],
-      ['roots', 'oOoOo:ddddd 4 . hhhhh:uuuuu 3 234 234'],
-    ],
-  }),
-  bloom3: encoreCourse('bloom', 3, {
-    speed: [4.73, 5.01], chase: 3, parts: [
-      ['clearing', '3 2 13 t.t.t:.o.o. 2 . b.b.b:dodod 24 .'],
-      ['tunnel', 'hhhhh:uuuuu 3 4 .w.w.:o.o.o 3 . rrrrr:ddddd 24 F'],
-      ['clearing', '4 5 ^^^^^:..A.A .....:...C. . . . 35'],
-      ['trunk', 'jJjJj:uuuuu 35 . ..w..:.o.o. 24 . NNNNN:ddddd 24 F'],
-      ['dense', 'ttttt:uuuuu 2 . bbb.b:...o. 4 35 MMMMM:ddddd 3 234 234'],
-    ],
-  }),
-  bloom4: encoreCourse('bloom', 4, {
-    speed: [4.98, 5.26], chase: 4.6, parts: [
-      ['clearing', '3 3 24 ..w..:.o.o.:! 2 . rrrrr:ddddd 3 .'],
-      ['dense', 'jjjjj:uuuuu 24 . oOoOo:ddddd 24 135 w.w.w:.o.o. 2 F'],
-      ['clearing', '3 15 ^^^^^:A...A .....:C.... . . . 25'],
-      ['roots', 'bb.bb:..o.. 3 . MMMMM:ddddd 24 15 ttttt:uuuuu 34 F'],
-      ['trunk', 'r.r.r:dodod 4 . hhhhh:uuuuu 3 . NNNNN:ddddd 3 234 234'],
-    ],
-  }),
+  // The first flower bows by itself. Then choose between its two neighbours.
+  bloom1: encoreCourse('bloom', 1, [4.85, 5.1], 3.5, `
+    3 @3 . ..B.. 3 24 . U! 24 . D 3 24 . B.B.B
+    24 @24 . U 24 F 3 3 D 24 . U 3 2 . .BB..
+    F14 C4 35 @35 . D 24 3 . U 3 24 . D 3 234 3`),
+  // Left bud, right bud. The far flower has a crown behind it.
+  bloom2: encoreCourse('bloom', 2, [4.95, 5.25], 3.6, `
+    3 24 2 ..B..! 12 @2 . D 2 3 . U.U.U 4 @4 . D 4 35 . B.B.B
+    2 F 3 24 U 3 2 . D 2 @12 . BB.UU 12 C1 24 . D..DD
+    F4 35 . U 35 @45 . DD.BB 45 4 . ..U.. 24 3 D 3 24 3`),
+  // Weave between pairs. Open a route instead of doubling back.
+  bloom3: encoreCourse('bloom', 3, [5, 5.35], 3.5, `
+    3 24 4 .BB..! 4 2 . D 2 . U.U.U 24 @24 . .B.B. 24 3 . D
+    3 F 4 3 U 24 @3 . UUBUU 3 C3 24 . ...DD 4 5 . B.B.B
+    F35 @35 . D 3 2 . U 12 @12 . D 13 24 . UUU.. 3 24 3`),
+  // Double garden. Find the two outside flowers, then the one in the centre.
+  bloom4: encoreCourse('bloom', 4, [5.1, 5.45], 3.4, `
+    3 24 4 B.B.B! 24 . U 12 @15 . BDDDB 15 24 . U 3 15 . D.D.D
+    3 F 24 @24 . UB.BU 24 4 . D 35 @35 . DDB.B 35 C5 4 . U
+    3 F 3 24 D 3 @3 . ..B.. 3 24 . U..UU 4 . D.D.D 3 234 24`),
 }
 
-/** Honey has low flying hay, quiet pools, and choices around the rolling bales. */
+/** Bandstand. Leave a leap or a slide in the drum. It plays it back in
+ * the same lane. Stepping away lets the next drum play something else. */
 export const honey = {
-  honey1: encoreCourse('honey', 1, {
-    speed: [4.85, 5.24], chase: 4.6, parts: [
-      ['clearing', '3 24 4 h.h..:.o.oo 3 . hhhhh:uuuuu 3 .'],
-      ['roots', 'bbbbb:ddddd 35 .....:...C. . HHH..:...oo 4 3 . F'],
-      ['trunk', 'jJ.Jj:uuouu 35 . .b.b.:o.o.o 3 . ttttt:uuuuu 3 F'],
-      ['clearing', '24 2 . ..HHH:oo... 2 3 4 .'],
-      ['dense', 'MMMMM:ddddd 3 . hhhhh:uuuuu 3 . rrrrr:ddddd 24 234 234'],
-    ],
-  }),
-  honey2: encoreCourse('honey', 2, {
-    speed: [5.04, 5.34], chase: 2.5, parts: [
-      ['clearing', '3 2 12 w.w.w:.o.o.:! 2 . rrrrr:ddddd 2 .'],
-      ['trunk', 'hhhhh:uuuuu 35 45 4 HH..H:..oo. 34 3 2 F'],
-      ['roots', 'oOoOo:ddddd 24 . -...-:o...o 3 . jjJJj:uuuuu 24 F'],
-      ['clearing', '3 24 ^^^^^:.A.A. .....:.C... . . . 4'],
-      ['dense', 'b.bb.:.o..o 24 . NNNNN:ddddd 3 . ttttt:uuuuu 24 234 234'],
-    ],
-  }),
-  honey3: encoreCourse('honey', 3, {
-    speed: [4.73, 5.1], chase: 4.6, parts: [
-      ['clearing', '3 3 24 ..h..:.o.o. 24 . bbbbb:ddddd 4 . .'],
-      ['dense', 'HH.HH:..o.. 3 24 2 ttttt:uuuuu 24 . ww..w:..oo. F'],
-      ['trunk', '3 15 4 H..HH:.oo.. 2 3 24 . F'],
-      ['roots', 'jJjJj:uuuuu 3 4 .....:...C. ..r..:.o.o. 4 . MMMMM:ddddd 3'],
-      ['clearing', '2 24 rrrrr:ddddd 35 . hhhhh:uuuuu 3 234 234'],
-    ],
-  }),
-  honey4: encoreCourse('honey', 4, {
-    speed: [5.14, 5.53], chase: 3.4, parts: [
-      ['clearing', '3 24 4 .hh..:o..oo:! 3 . bbbbb:ddddd 2 .'],
-      ['roots', 'ttttt:uuuuu 23 12 . ...HH:ooo.. 2 3 .....:..C.. F'],
-      ['clearing', '4 5 ^^^^^:A...A .....:C.... . . . 4'],
-      ['trunk', 'oOoOo:ddddd 24 . jJJjj:uuuuu 3 2 . HH..H:..oo. 3 4 . F'],
-      ['dense', 'MMMMM:ddddd 3 . tt.tt:..o.. 3 . NNNNN:ddddd 3 234 234'],
-    ],
-  }),
+  // Listen and repeat in pairs.
+  honey1: encoreCourse('honey', 1, [5.05, 5.35], 3.8, `
+    3 24 4 ..B..! 24 . U+ 24 . U 3 4 . D+ 4 3 . D
+    3 F 24 2 B.B.B 2 3 U.U.U 3 24 . D 2 C2 . .B.B.
+    F3 24 . D+ 3 . D 24 . U+ 24 2 . U 3 24 3`),
+  // Call and answer. Stay for the echo or cross over for the other sound.
+  honey2: encoreCourse('honey', 2, [5.15, 5.45], 3.5, `
+    3 24 2 B.B.B! 2 . D+ 2 . DDUUU 2 3 . U..UU 3 4 . D
+    24 F 3 4 U+ 4 . DDUUU 35 4 . .BB.. 45 C4 24 . D.D.D
+    F3 24 . U 12 . D+ 12 2 . D 24 . U 3 24 3`),
+  // A long roll. Each beat starts the next one.
+  honey3: encoreCourse('honey', 3, [5.2, 5.6], 3.6, `
+    3 24 2 ..B..! 24 . U+ 24 . U+ 24 . U 3 24 . D!
+    3 F 2 3 .B.B. 3 2 . U.U.U 2 3 D+ 3 C3 . D+ 3 . D
+    F24 3 . U 24 . B.B.B 24 4 . D 3 24 . U.U.U 3 234 3`),
+  // Alternating solos and duets. The crown is on the quiet side.
+  honey4: encoreCourse('honey', 4, [5.25, 5.65], 3.5, `
+    3 24 4 ..BB.! 3 . D! 24 . U+ 4 . DDDUU 4 . D.D.D 3 24 . ..U..
+    2 F 24 3 B.B.B 2 . D+ 2 3 . DD.UU 2 C2 4 . UU...
+    3 F 3 24 DD..D 3 . U+ 3 2 U+ 3 . U 3 24 . .D.D. 3 234 3`),
 }

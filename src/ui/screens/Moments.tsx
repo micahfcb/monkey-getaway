@@ -47,7 +47,7 @@ export function Result({ stop, won, best, bananas, record, friends, newFriend, o
         </Hang>
       )}
       {kinds.map((k, i) => {
-        const line = prizeLine(k, best, boss)
+        const line = prizeLine(k, best, stop)
         return (
           <Hang key={k} x={(i - (kinds.length - 1) / 2) * wide * (newFriend ? 2 : 1)} drop={kinds.length === 3 && i === 1 ? 16 : 13} size={30} late={i * 0.06}>
             {/* One from an earlier run is there at once. One of this run is sewn on. */}
