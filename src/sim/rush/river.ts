@@ -30,11 +30,11 @@ export type RiverCourse = {
 /** How deep a floor is, how long the edge is as it is drawn, how far behind the middle of its row it begins, and the small leap before the way down. */
 export const FLOOR = { high: 8, edge: 2.6, from: 0.2, hop: 0.9 }
 /** Seconds before he comes: the vine begins to slide, and it has arrived. */
-export const SLIDER = { from: 2, to: 0.95 }
+export const SLIDER = { from: 2.8, to: 1.6 }
 /** Metres per second of a jeep on a bridge. */
-export const JEEP = 3.4
+export const JEEP = 1.2
 /** Height of the middle of his body on a zip line, and how much faster he goes on it and in the rapids. */
-export const FAST = { zip: 1.22, rapids: 1.2, high: 2.95 }
+export const FAST = { zip: 1.22, rapids: 1.15, high: 2.95 }
 
 /** Seconds that a press on a zip line is kept, for the place where two of them cross. */
 export const ZIP = { wish: 1.1 }

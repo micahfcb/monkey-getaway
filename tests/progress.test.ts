@@ -94,3 +94,10 @@ test('a lost run helps the next one, and a win ends the help', () => {
   let p = afterRun(afterRun(fresh(), s), s); assert.equal(p.help[id].lost, 2); assert.deepEqual(repaired(JSON.parse(JSON.stringify(p))), p)
   s.phase = 'won'; p = afterRun(p, s); assert.deepEqual(p.help, {})
 })
+test('he goes on from his last flag, and a win or a new start takes it away', () => {
+  const s = createGame(WAY[1].level), { id } = s.level, at = { flag: 0, bananas: 20, caught: 1, misses: 2, hearts: 0 }, { own } = s as unknown as { own: { at: typeof at | null } }
+  own.at = at; s.stats.misses = 4; const p = afterRun(fresh(), s)
+  assert.deepEqual(p.flags, { [id]: { ...at, misses: 4 } }); assert.deepEqual(repaired(JSON.parse(JSON.stringify(p))), p)
+  assert.deepEqual(afterRun(p, createGame(WAY[1].level)).flags, {}, 'he began from the start')
+  s.phase = 'won'; assert.deepEqual(afterRun(p, s).flags, {})
+})

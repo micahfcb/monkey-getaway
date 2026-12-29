@@ -29,6 +29,8 @@ vec2 fallen(vec3 p) {
 const AREA = 26;
 /** Triangles of the still shade in one picture, and the layer of what is drawn right now. */
 const PIECE = 30000, NOW = 5;
+/** So many calls and triangles may one picture have while the still shade is drawn again: what the game has drawn already counts. A step draws at least one thing, so it always ends. */
+const ROOM: Record<Quality, [number, number]> = { low: [55, 95000], middle: [80, 160000], high: [104, 240000] };
 /** `casters`: swaps light forms in for the moving pass. */
 export function createFall(renderer: WebGLRenderer, quality: Quality) {
   let casters: Casters | null = null;
@@ -80,7 +82,7 @@ export function createFall(renderer: WebGLRenderer, quality: Quality) {
       // Second channel: what hangs straight above takes away light of the sky.
       for (const above of [false, true]) for (let i = 0; i < things.length;) {
         ink.color.set(above ? 0x00ff00 : 0xff0000); ink.blending = above ? AdditiveBlending : NormalBlending; aim(x0, z0, w, d, !above);
-        bare(() => { const { render } = renderer.info, start = render.triangles; do { renderer.autoClear = !above && i === 0; const o = things[i++]; o.layers.enable(NOW); paint(scene, first, NOW); o.layers.disable(NOW); } while (i < things.length && render.triangles - start < PIECE); });
+        bare(() => { const { render } = renderer.info, start = render.triangles, [calls, most] = ROOM[quality]; do { renderer.autoClear = !above && i === 0; const o = things[i++]; o.layers.enable(NOW); paint(scene, first, NOW); o.layers.disable(NOW); } while (i < things.length && render.triangles - start < PIECE && render.calls < calls && render.triangles < most); });
         renderer.autoClear = true; ink.blending = NormalBlending; ink.color.set(0xff0000); yield;
       }
       const pass = (from: WebGLRenderTarget, to: WebGLRenderTarget, x: number, y: number) => { quad.material = blur; eye.layers.set(0); blur.uniforms.uMap.value = from.texture; blur.uniforms.uStep.value.set(x, y); renderer.setRenderTarget(to); renderer.render(stage, eye); renderer.setRenderTarget(null); };

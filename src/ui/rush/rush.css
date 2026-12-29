@@ -76,10 +76,13 @@
 /* ---------- After the last fall ---------- */
 .over .veil { background: radial-gradient(ellipse at 50% 50%, rgb(255 190 110 / .30), rgb(74 38 48 / .62)); }
 .over > .queens { left: 0; right: 0; top: calc(var(--s) * 14.5); justify-content: center; --wide: calc(var(--s) * 18); --step: calc(var(--s) * 21); margin-left: calc(var(--s) * 3); }
+.over > .queens[data-seats="4"] { --wide: calc(var(--s) * 16); --step: calc(var(--s) * 18); }
+.over > .queens[data-seats="5"] { --wide: calc(var(--s) * 14.5); --step: calc(var(--s) * 15); }
 .over .queen { --to-x: 0px; --to-y: calc(var(--s) * -22); }
 .over > .splash { position: absolute; left: 50%; top: calc(50% - var(--s) * 11); width: calc(var(--s) * 58); margin-left: calc(var(--s) * -29); animation: plop 620ms var(--spring) backwards; transform-origin: 50% 85%; }
 @keyframes plop { from { transform: translateY(calc(var(--s) * -30)) scale(.9, 1.1); opacity: 0; } 45% { transform: scale(1.16, .78); opacity: 1; } }
 .over > .giggle.boss { left: calc(50% - var(--s) * 47); width: calc(var(--s) * 24); top: calc(50% - var(--s) * 9); }
+.over > .left-hearts { position: absolute; display: flex; left: calc(50% - var(--s) * 48); top: calc(50% + var(--s) * 15); width: calc(var(--s) * 26); }
 .over > .giggle { position: absolute; top: calc(50% - var(--s) * 9); width: calc(var(--s) * 13); animation: giggle 420ms ease-in-out infinite alternate; }
 .over > .at0 { left: calc(50% - var(--s) * 56); }
 .over > .at1 { left: calc(50% - var(--s) * 42); top: calc(50% - var(--s) * 3); animation-delay: -130ms; }

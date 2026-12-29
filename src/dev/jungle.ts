@@ -15,13 +15,15 @@ const canvas = document.querySelector("canvas")!; canvas.style.width = `${w}px`;
 const scene = createScene(canvas, tier); scene.resize(w, h, Number(ask.get("ratio") ?? 1));
 /** `play=river1`: a real level. */ const real = ask.get("play"), way = real ? LEVELS_BY_NAME[real] : ways[(ask.get("world") ?? "v4") as keyof typeof ways] ?? ways.v4, level = ask.has("avenue") ? { ...way, sections: undefined } : ask.has("amount") ? { ...way, sections: way.sections!.map((s) => ({ ...s, amount: Number(ask.get("amount")) })) } : way;
 /** `bot=small&seed=4`: a small child plays. `dodges=1`: at a boss nobody knows the key. */ /** `bot=none`: nobody plays. */ const player = () => (ask.get("bot") === "none" ? () => [] : ask.get("bot") === "small" ? small(Number(ask.get("seed") ?? 4), !ask.has("dodges") && !!level.boss) : person(0.15, 0, Number(ask.get("seed") ?? 3), { shaky: 0, knows: !ask.has("dodges") && !!level.boss }));
-let shown = false, now = createGame(level), before = copyOf(now), hand = player(), worst = { calls: 0, triangles: 0, at: 0, atCalls: 0 };
+/** `lost=3`: after three lost tries, so with five queens. `flag=0`: from the first flag. */
+const begin = () => createGame(level, "yaya", { help: { lost: Number(ask.get("lost") ?? 0), falls: [] }, from: ask.has("flag") ? { flag: Number(ask.get("flag")), bananas: 0, caught: 0, misses: 0, hearts: 3 } : null });
+let shown = false, now = begin(), before = copyOf(now), hand = player(), worst = { calls: 0, triangles: 0, at: 0, atCalls: 0 };
 const draw = (dt = 1 / 60) => scene.render(before, now, 1, dt);
 function tick(paint: boolean | number = true): void { copyInto(before, now); for (const e of step(now, api.idle ? [] : hand(now as Run, 1 / 60))) scene.event(e, now); if (paint) draw(paint === true ? 1 / 60 : paint); }
 const api = {
   /** Hands off: he runs into the next danger, and a queen has to come. */ idle: false,
   scene, bench, state: () => now, tick, draw, level,
-  start() { now = createGame(level); before = copyOf(now); hand = player(); if (!shown) scene.screen?.("play"); shown = true; scene.event({ type: "restart", vine: 0 }, now); },
+  start() { now = begin(); before = copyOf(now); hand = player(); if (!shown) scene.screen?.("play"); shown = true; scene.event({ type: "restart", vine: 0 }, now); },
   /** Runs until he is at this place. The last part is drawn, so that camera and vines have settled. */
   go(z: number) { if (now.monkey.pos.z > z) api.start(); for (let i = 0; i < 9000 && now.monkey.pos.z < z && now.phase !== "won"; i++) tick(now.monkey.pos.z > z - 14 || now.phase === "ready"); for (let i = 0; i < 2; i++) draw(0); return now.monkey.pos.z; },
   /** The whole way, every few frames drawn. The dearest picture. */

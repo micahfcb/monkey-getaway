@@ -25,7 +25,7 @@ export const pond2 = buildCourse('rush-pond-2', `
 #.... ..oo.
 #.... .....
 #---- .oooo
-#.... ...o.
+#.... ...o. F
 #.... ..o..
 #.... .....
 #jjJJ .uuuu
@@ -43,7 +43,7 @@ export const pond2 = buildCourse('rush-pond-2', `
 #.... .oooo
 #.... .....
 #wwtw ...u.
-#.... ..o..
+#.... ..o.. F
 #.... .....
 #.... .....
 #jJjJ .uuuu

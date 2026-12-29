@@ -18,7 +18,7 @@ export type TripProps = { progress: Progress; /** So many hoops were uncovered w
 
 export function Trip({ progress, seen, onSeen, at, onAt, onPlay, onBack, onPick, onSettings }: TripProps) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; x: number; moved: boolean } | null>(null), [no, setNo] = useState(0)
-  const { clear, last } = onMap(progress), stop = at < clear ? WAY[at] : undefined, /** The hoop that somebody still sews on. */ sewn = at === WAY.length && at < clear, best = stop && progress.done[stop.level.id], { told, tell, hop } = useTold(at)
+  const { clear, last } = onMap(progress), stop = at < clear ? WAY[at] : undefined, /** The hoop that somebody still sews on. */ sewn = at === WAY.length && at < clear, best = stop && progress.done[stop.level.id], /** The next run begins at a flag. */ flag = stop && !stop.boss && progress.flags[stop.level.id], { told, tell, hop } = useTold(at)
   const go = (i: number) => { const n = Math.max(0, Math.min(last, i)); if (n !== at) onAt(n) }
   const start = () => { if (stop) onPlay(at); else if (sewn) tell('sewn', WORDS.stillSewing); else setNo((n) => n + 1) }
   useEffect(() => {
@@ -71,7 +71,7 @@ export function Trip({ progress, seen, onSeen, at, onAt, onPlay, onBack, onPick,
       <Hang x={13} side="left" drop={15} size={15}><Press pic="b-back" label={WORDS.back} sound="back" onTap={onBack} /></Hang>
       <Hang x={13} side="right" drop={15} size={15} late={0.08}><Press pic="b-gear" label={WORDS.settings} sound="open" onTap={onSettings} /></Hang>
       <Press pic={`face-${progress.monkey}`} label={WORDS.monkeys} sound="open" className="who" onTap={onPick} />
-      {stop ? <Press key="go" pic="go-play" label={`${WORDS.play} ${nameOf(stop)}`} main className="big start" onTap={start} />
+      {stop ? <Press key="go" pic={flag ? 'go-flag' : 'go-play'} label={`${WORDS.play} ${nameOf(stop)}`} main className="big start" onTap={start} />
         // The end is not a dead end: one tap goes to a place where a prize is still missing.
         : sewn ? <Press key="prizes" pic="go-again" label={WORDS.prizes} main className="big start" onTap={() => go(missingStop(progress))} />
           : <Label className="soon">{WORDS.notYet}</Label>}

@@ -22,7 +22,7 @@ type Props = { hidden: boolean; /** Four buttons instead of swipes. */ buttons: 
 
 /** Seconds that the last little button of a lesson stays after it has been sewn on. */
 const STAYS = 1.4
-const viewOf = (s: GameState): RushView => ({ ...displayOf(s), seats: s.rush!.queens.length })
+const viewOf = (s: GameState): RushView => ({ ...displayOf(s), seats: s.rush!.queens.length, flags: s.level.course!.flags.length, passed: s.rush!.flag + 1 })
 
 export const Hud = memo(function Hud({ hidden, buttons, crew, onMove, onPause, onSkip, calm, spot, ref }: Props & { ref: Ref<HudHandle> }) {
   const root = useRef<HTMLDivElement>(null), says = useRef<HTMLSpanElement>(null), point = useRef<HTMLDivElement>(null), hand = useRef<HTMLDivElement>(null), pips = useRef<HTMLDivElement>(null), display = useRef<DisplayHandle>(null), trail = useRef<TrailHandle>(null), clock = useRef(0)
@@ -64,6 +64,7 @@ export const Hud = memo(function Hud({ hidden, buttons, crew, onMove, onPause, o
     },
     event(e) {
       if (e.type === 'crown' && e.back) speak(WORDS.queenBack, 0, true)
+      else if (e.type === 'flag') speak(WORDS.flag, 0, true)
       else if (e.type === 'learned') { count(e.got, e.of, e.move); now.left = STAYS; if (e.got === e.of) speak(WORDS.learned, 0, true) }
       else if (e.type === 'nope') again()
     },

@@ -12,8 +12,8 @@ SHEETS = {
                   "tablet": 380, "needle": 200, "stitch": 56, "face-yaya": 420, **{f"b-{n}": 200 for n in SIGNS}}),
     "menu": (74, {"board": 840, "tag-long": 520, "knob": 140, "slot-on": 260, "slot-off": 260, "goal-friends": 270, "goal-friends-off": 270, **{f"face-{n}": 390 for n in FRIENDS}, **{f"face-{n}-off": 270 for n in ["yaya", *FRIENDS]}}),
     "trip": (72, {**{f"hoop-{n}": 380 for n in ("swings", *range(1, 12))}, "go-next": 340, "ribbon": 720, **{f"goal-{g}{e}": 270 for g in ("through", "queens") for e in ("", "-off")}, "cover": 380, **{f"cover-{n}": 210 for n in ("left", "right", "front", "knot")}, "sewn": 380}),
-    "rush": (80, {**{f"go-{n}": 240 for n in ("left", "right", "up", "down")}, "thumb": 200, "swipe": 260, "queen-on": 230, "queen-off": 230, "queen-crown": 230, "queen-dive": 280, "splash": 520, "go-again": 340}),
-    "foe": (74, {**{f"hoop-{n}": 320 for n in BOSSES}, "heart": 120, "heart-off": 120, "fluff": 80}),
+    "rush": (80, {"thumb": 200, "swipe": 260, "flag-on": 110, "flag-off": 110, "go-flag": 340, "queen-on": 230, "queen-off": 230, "queen-crown": 230, "queen-dive": 280, "splash": 520, "go-again": 340}),
+    "foe": (74, {**{f"go-{n}": 240 for n in ("left", "right", "up", "down")}, **{f"hoop-{n}": 320 for n in BOSSES}, "heart": 120, "heart-off": 120, "fluff": 80}),
 }
 BARE = ("title-", "vine", "cord", "stitch", "pip")  # no contact shade: they hang free, or are small
 

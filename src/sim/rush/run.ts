@@ -46,9 +46,11 @@ const LOOK = 3
  * Where a queen glides: metres before him, metres to the side of where the camera flies, and how high. They stay beside him, nearer than the vines that come,
  * and between those that pass. So no vine crosses them, and they never hide what lies ahead. `ASIDE`: the share of his way that the camera goes to the side, see CHASE.
  */
-const SEATS = [{ far: -0.2, out: 4, up: 4.6 }, { far: -0.2, out: -4, up: 5.1 }, { far: 0, out: 4.05, up: 6.2 }] as const, ASIDE = 0.8
+const SEATS = [{ far: -0.2, out: 4, up: 4.6 }, { far: -0.2, out: -4, up: 5.1 }, { far: 0, out: 4.05, up: 6.2 }, { far: -0.2, out: -4.1, up: 3.5 }, { far: 0, out: -4.05, up: 6.7 }] as const, ASIDE = 0.8
 /** At the end the camera comes closer to him. The queens go this much farther ahead, so that they stay in the picture. */
 const LAND = 5
+/** So many metres before a flag it counts, so that he sees it go up. */
+const FLAG = 7
 
 /** `quick`: he goes by himself, without the first touch. `known`: at a boss he begins right at the first round. */
 export function createRun(level: Level, id: MonkeyId, quick = false, { known = false, help = NO_HELP, from: back = null }: Start = {}): Run {
@@ -61,7 +63,7 @@ export function createRun(level: Level, id: MonkeyId, quick = false, { known = f
   }
   const s: Run = {
     rush, level, time: 0, phase: quick ? 'hang' : 'ready', phaseTime: 0,
-    monkey: { id, pos: vec(), vel: vec(), vine: 0, swing: 0, heading: 0, eating: 0, safe: 0, bounces: 0 },
+    monkey: { id, pos: vec(), vel: vec(), vine: 0, swing: 0, heading: 0, eating: 0, safe: flag >= 0 ? FALL.safe : 0, bounces: 0 },
     aim: { pull: 0, yaw: 0, pumps: 0, ready: false, base: 0, targetVine: null, landing: null, path: [] },
     bananas: back?.bananas ?? 0, peels: 0, taken: level.vines.map(() => false),
     hazards: level.hazards.map((h) => ({ id: h.id, kind: h.kind, phase: 'away', phaseTime: 0, pos: { ...h.from }, vel: vec() })),
@@ -172,7 +174,7 @@ function go(s: Run, dt: number, events: GameEvent[]): void {
   }
   if (own.late >= 0 && saved(s, dt, events)) return
   pass(s, events)
-  const { flags } = s.level.course!, next = flags[r.flag + 1]; if (next && r.z >= zOf(next.row)) { r.flag++; own.at = { flag: r.flag, bananas: s.bananas, caught: r.caught, hearts: 0 }; events.push({ type: 'flag', flag: r.flag }) }
+  const { flags } = s.level.course!, next = flags[r.flag + 1]; if (next && r.z >= zOf(next.row) - FLAG) { r.flag++; own.at = { flag: r.flag, bananas: s.bananas, caught: r.caught, hearts: 0 }; events.push({ type: 'flag', flag: r.flag }) }
 }
 /** Metres per second that he really makes: a lesson, a late press and a place where he fell before make him slower. */
 const stride = (s: Run) => s.rush.speed * s.own.hold * s.own.brake

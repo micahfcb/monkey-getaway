@@ -56,7 +56,7 @@ function vineGeometry(model: Model, fine: Fine, dress: Dress): BufferGeometry {
 /** Seconds in which a vine rolls up in front of a queen. */
 const LIFT = 0.14;
 /** Per queen: how far aside she is in the picture (side / depth), and how deep. A depth of 0: she is not there. */
-const ladies = [0, 1, 2].map(() => ({ aside: 0, deep: 0 }));
+const ladies = [0, 1, 2, 3, 4].map(() => ({ aside: 0, deep: 0 }));
 function shown(queens: readonly { pos: { x: number; y: number; z: number }; here: boolean }[], e: readonly number[]): void {
   ladies.forEach((l, i) => { const q = queens[i]; if (!q?.here) { l.deep = 0; return; } const x = q.pos.x - e[12], z = -q.pos.z - e[14]; l.deep = -(x * e[8] + z * e[10]); l.aside = (x * e[0] + z * e[2]) / Math.max(0.5, l.deep); });
 }

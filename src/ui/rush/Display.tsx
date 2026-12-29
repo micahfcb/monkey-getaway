@@ -21,6 +21,8 @@ export type RushView = {
   /** Per friend of the crew: has he caught up with them? */
   friends: readonly boolean[]
   bananas: number
+  /** Flags on this way, and how many of them he has passed. */
+  flags: number; passed: number
   /** The boss of this level and the hearts that he still has. Then there are no friends to catch. */
   foe: { who: BossId; hearts: number } | null
 }
@@ -45,6 +47,8 @@ export const Queen = ({ i, state, late = 0 }: { i: number; state?: QueenState; /
     <span className="dive"><Pic name="queen-dive" /></span>
   </span>
 )
+/** The most flags of one way. */
+const FLAGS = [0, 1, 2]
 const MOVES: [Move, string][] = [['left', PRESSES.left], ['right', PRESSES.right], ['up', PRESSES.up], ['down', PRESSES.down]]
 
 type Props = {
@@ -59,9 +63,9 @@ type Props = {
   calm(): boolean
 }
 export const Display = memo(function Display({ ref, hidden, buttons: pressed, crew, onMove, onPause, calm }: Props & { ref: Ref<DisplayHandle> }) {
-  const root = useRef<HTMLDivElement>(null), queens = useRef<HTMLDivElement>(null), friends = useRef<HTMLDivElement>(null), number = useRef<HTMLSpanElement>(null), count = useRef<HTMLDivElement>(null), foe = useRef<FoeHandle>(null)
+  const root = useRef<HTMLDivElement>(null), queens = useRef<HTMLDivElement>(null), friends = useRef<HTMLDivElement>(null), number = useRef<HTMLSpanElement>(null), count = useRef<HTMLDivElement>(null), foe = useRef<FoeHandle>(null), flags = useRef<HTMLDivElement>(null)
   const buttons = useRef({} as Record<Move, HTMLButtonElement>).current, pad = useRef<Pad>(null)
-  const now = useRef({ queens: -1, seats: 0, moves: new Set<Move>(), last: false, friends: crew.map(() => false), bananas: -1, hops: new Map<HTMLElement, Animation>() }).current
+  const now = useRef({ queens: -1, seats: 0, flags: -1, passed: -1, moves: new Set<Move>(), last: false, friends: crew.map(() => false), bananas: -1, hops: new Map<HTMLElement, Animation>() }).current
   const props = useRef({ hidden, pressed, onMove }); props.current = { hidden, pressed, onMove }
 
   /** One small hop. It is made once for each element, and then only started again. */
@@ -90,6 +94,10 @@ export const Display = memo(function Display({ ref, hidden, buttons: pressed, cr
 
   const paint = (v: RushView, fresh: boolean) => {
     if (v.seats !== now.seats) { now.seats = v.seats; queens.current!.dataset.seats = String(v.seats); for (const i of QUEENS) (queens.current!.children[i] as HTMLElement).hidden = i >= v.seats }
+    if (v.flags !== now.flags || v.passed !== now.passed) {
+      const more = v.passed > now.passed && !fresh; now.flags = v.flags; now.passed = v.passed
+      for (const i of FLAGS) { const el = flags.current!.children[i] as HTMLElement; el.hidden = i >= v.flags; el.classList.toggle('on', i < v.passed); if (more && i === v.passed - 1) hop(el) }
+    }
     if (v.queens !== now.queens) {
       const had = now.queens; now.queens = v.queens
       for (const i of QUEENS) {
@@ -117,6 +125,7 @@ export const Display = memo(function Display({ ref, hidden, buttons: pressed, cr
     <div ref={root} className={`display ${hidden ? 'away' : ''}`} aria-hidden={hidden || undefined}>
       <div className="dusk"><i /><i /><i /><i /></div>
       <div ref={queens} className="queens" role="status">{QUEENS.map((i) => <Queen key={i} i={i} />)}</div>
+      <div ref={flags} className="flags" aria-hidden="true">{FLAGS.map((i) => <span key={i}><Pic name="flag-off" /><Pic name="flag-on" /></span>)}</div>
       <Foe ref={foe} calm={calm} />
       <div className="extras">
         <div ref={friends} className="friends">{crew.map((who, i) => <span key={i}><Pic name={`face-${who}-off` as PicName} /><Pic name={`face-${who}` as PicName} /></span>)}</div>

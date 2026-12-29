@@ -1,7 +1,7 @@
 /** What is kept between visits. Pure functions, so it can be tested without a page. */
 import type { GameState, MonkeyId, Settings } from '../sim/types.ts'
 import { FRIEND_OF, MONKEYS, MORE, WAY, type Stop } from '../sim/rush/way.ts'
-import { helpAfter, NO_HELP, type Help } from '../sim/rush/help.ts'
+import { flagOf, helpAfter, NO_HELP, type Flag, type Help } from '../sim/rush/help.ts'
 import { FRIEND } from '../sim/rush/tuning.ts'
 import { createStore } from '../store.js'
 
@@ -17,11 +17,13 @@ export type Progress = {
   monkey: MonkeyId
   /** By level id: how often he lost there and where he fell. The game gets easier with it, and nobody is told. */
   help: Record<string, Help>
+  /** By level id: the last flag that he passed there, or at a boss the hearts that are left. The next run goes on from it. */
+  flags: Record<string, Flag>
   /** The map has shown the practice once to a player who had come further before there was one. */
   offered: boolean
   settings: Settings
 }
-export const fresh = (): Progress => ({ done: {}, monkeys: ['yaya'], monkey: 'yaya', help: {}, offered: false, settings: { music: true, sound: true, reducedMotion: false, buttons: false } })
+export const fresh = (): Progress => ({ done: {}, monkeys: ['yaya'], monkey: 'yaya', help: {}, flags: {}, offered: false, settings: { music: true, sound: true, reducedMotion: false, buttons: false } })
 
 const things = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {})
 const number = (x: unknown, most: number): number => (Number.isFinite(x) ? Math.min(most, Math.max(0, x as number)) : 0)
@@ -31,10 +33,12 @@ export function repaired(raw: unknown): Progress {
   for (const [id, value] of Object.entries(things(s.done))) { const b = things(value); done[id] = { through: true, friends: b.friends === true, queens: b.queens === true, bananas: number(b.bananas, 9999) } }
   const help: Progress['help'] = {}
   for (const [id, value] of Object.entries(things(s.help))) { const h = things(value); help[id] = { lost: number(h.lost, 99), falls: Array.isArray(h.falls) ? h.falls.filter((x): x is number => Number.isInteger(x) && x >= 0) : [] } }
+  const flags: Progress['flags'] = {}
+  for (const [id, value] of Object.entries(things(s.flags))) { const f = things(value); flags[id] = { flag: Number.isInteger(f.flag) ? Math.max(-1, f.flag as number) : -1, bananas: number(f.bananas, 9999), caught: number(f.caught, FRIEND.all), misses: number(f.misses, 999), hearts: number(f.hearts, 3) } }
   // A friend whose boss is beaten is free, whatever the list says.
   const monkeys = MONKEYS.filter((m) => m === 'yaya' || saved.includes(m) || WAY.some((x) => x.boss && FRIEND_OF[x.boss] === m && x.level.id in done))
   const on = (key: keyof Settings) => (typeof settings[key] === 'boolean' ? (settings[key] as boolean) : !!base.settings[key])
-  return { done, monkeys, monkey: monkeys.find((m) => m === s.monkey) ?? 'yaya', help, offered: s.offered === true, settings: { music: on('music'), sound: on('sound'), reducedMotion: on('reducedMotion'), buttons: on('buttons') } }
+  return { done, monkeys, monkey: monkeys.find((m) => m === s.monkey) ?? 'yaya', help, flags, offered: s.offered === true, settings: { music: on('music'), sound: on('sound'), reducedMotion: on('reducedMotion'), buttons: on('buttons') } }
 }
 
 /** Everything goes, but the switches stay as they are. */
@@ -70,10 +74,11 @@ export function onMap(p: Progress, way: readonly Stop[] = WAY, more = MORE): { c
 export const missingStop = (p: Progress, way: readonly Stop[] = WAY): number => Math.max(0, way.findIndex((x) => { const b = p.done[x.level.id]; return !x.level.practice && (!b?.queens || (!x.boss && !b.friends)) }))
 
 export const prizesOf = ({ rush, stats }: GameState): Prizes => ({ through: true, friends: rush!.caught === FRIEND.all, queens: stats.misses === 0 })
-/** A run has ended, however it ended: what helps him in the next one. */
+/** A run has ended, however it ended: what helps him in the next one, and where that one begins. */
 export function afterRun(p: Progress, state: GameState): Progress {
-  const { id } = state.level, { [id]: was = NO_HELP, ...rest } = p.help, help = helpAfter(was, state)
-  return { ...p, help: help.lost || help.falls.length ? { ...rest, [id]: help } : rest }
+  const { id } = state.level, { [id]: was = NO_HELP, ...rest } = p.help, others = Object.fromEntries(Object.entries(p.flags).filter(([k]) => k !== id)), help = helpAfter(was, state)
+  const flag = state.phase === 'won' ? null : flagOf(state)
+  return { ...p, help: help.lost || help.falls.length ? { ...rest, [id]: help } : rest, flags: flag ? { ...others, [id]: flag } : others }
 }
 /** The practice counts as done when he skips it, too. */
 export const skipped = (p: Progress, id: string): Progress => ({ ...p, done: { ...p.done, [id]: p.done[id] ?? { through: true, friends: false, queens: false, bananas: 0 } } })

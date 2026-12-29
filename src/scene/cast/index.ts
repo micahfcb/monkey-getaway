@@ -58,8 +58,10 @@ export function createCast(kit: Kit): Cast {
   }
   const her: Seat = { pos: { x: 0, y: 0, z: 0 }, catching: false, sees: true };
   function court(f: Frame, rush: NonNullable<GameState["rush"]>): void {
+    // Three, or more after lost tries. They are there before the first picture of a try.
+    while (queens.length < rush.queens.length) { const q = new Queen(make(patterns[1], 1.1), kit); q.figure.root.name = `queen ${queens.length}`; queens.push(q); }
     queens.forEach((q, i) => {
-      const saves = rush.saver === i, seen = rush.queens[i].here || saves; q.figure.root.visible = seen; if (!seen) return;
+      const saves = rush.saver === i, seen = !!rush.queens[i]?.here || saves; q.figure.root.visible = seen; if (!seen) return;
       her.pos = rush.queens[i].pos; her.catching = saves && f.state.queen.catching; her.sees = true; her.waves = saves && !her.catching; q.frame(f, her);
     });
   }
@@ -69,8 +71,8 @@ export function createCast(kit: Kit): Cast {
       const mine = prepared, others = ALL.filter((x) => x !== monkey), big = level.boss && level.boss in PRISONER ? level.boss : null, caught = big && (others.find((x) => x === PRISONER[big]) ?? others[0]);
       const loaded = await Promise.all([monkey, "queen", ...(big && caught ? [big, caught] : [])].map((n) => loadPattern(n, kit.quality))); if (mine !== prepared) { for (const p of loaded) p.dispose(); return; }
       patterns = [...loaded]; const [own, crown, giant, small] = loaded; hero = new Hero(make(own, 2.4), kit, MANNERS[monkey]); byName.set(monkey, hero.figure); queen = new Queen(make(crown, 1.1), kit);
-      // In the rush three queens are his lives. They are sewn from one pattern.
-      if (level.course) { queens = [queen, new Queen(make(crown, 1.1), kit), new Queen(make(crown, 1.1), kit)]; queens.forEach((q, i) => { q.figure.root.name = `queen ${i}`; }); }
+      // In the rush the queens are his lives. They are sewn from one pattern, see `court`.
+      if (level.course) { queen.figure.root.name = "queen 0"; queens = [queen]; }
       if (caught) { const captive = make(small, 1); byName.set(caught, captive); boss = big === "loop" ? new Loop(giant, captive, MANNERS[caught], kit, pile * BIG) : big === "poop" ? new Poop(giant, captive, MANNERS[caught], kit, pile * BIG) : new Beaver(make(giant, 1.1, pile * BIG), captive, MANNERS[caught], kit); root.add(boss.root); }
       // Whoever sits in the cage cannot wait at the goal.
       coming = others.filter((x) => x !== caught).map((name, place) => ({ name, place })); due = coming.length;

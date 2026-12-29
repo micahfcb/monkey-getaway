@@ -83,3 +83,14 @@ test('at the beaver a leap counts at any moment of the flight, and also just bef
     assert.equal(ends[0], 'bossHit', `${early}`)
   }
 })
+test('each level has one or two flags, with a quiet piece of way behind each, and a run can start there', () => {
+  for (const [name, level] of Object.entries(LEVELS_BY_NAME)) {
+    const { flags, rows } = level.course!; if (!(/^(pond|river)[123]$/.test(name))) { assert.ok(flags.length <= 2, name); continue }
+    assert.ok(flags.length === 1 || flags.length === 2, `${name} ${flags.length}`)
+    flags.forEach(({ row }, flag) => {
+      for (const r of [row, row + 1]) assert.ok(rows[r].signs.every((x) => x === '.' || x === '#'), `${name} row ${r}`)
+      const s = createGame(level, 'yaya', { from: { flag, bananas: 7, caught: 1, misses: 3, hearts: 3 } }), hand = person(0.35, 0, 2, { shaky: 0 }); assert.equal(falls(run(s, () => s.rush!.z > zOf(row + 5), () => hand(s as Run, 1 / 60))), 0, `${name} flag ${flag}`)
+      assert.equal(s.rush!.flag, flag); assert.ok(s.bananas >= 7)
+    })
+  }
+})

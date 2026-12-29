@@ -22,8 +22,8 @@ export function Pause({ queens, friends, bananas, onGoOn, onAgain, onMap, onSett
       ))}
       <Hang x={13} side="right" drop={15} size={15} late={0.1}><Press pic="b-gear" label={WORDS.settings} sound="open" onTap={onSettings} /></Hang>
       <Told told={told} />
-      <Press pic="b-map" label={WORDS.map} sound="back" className="thumb left" onTap={onMap} />
-      <Press pic="b-again" label={WORDS.again} className="thumb beside" onTap={onAgain} />
+      <Hang x={13} side="left" drop={15} size={15} late={0.1}><Press pic="b-map" label={WORDS.map} sound="back" onTap={onMap} /></Hang>
+      <Press pic="b-again" label={WORDS.again} className="thumb left" onTap={onAgain} />
       <Press pic="go-play" label={WORDS.goOn} main className="thumb right" onTap={onGoOn} />
     </Page>
   )
