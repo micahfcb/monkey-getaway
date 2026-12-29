@@ -12,7 +12,7 @@ export type Units = {
   page: number
 }
 
-/** `fine`: a touch screen with many pixels for each point, so a phone or a large tablet. */
+/** `fine`: a touch screen. A tablet that is higher than the 8 inch one has more glass, not larger millimetres. */
 export function unitsFor(w: number, h: number, fine: boolean): Units {
   const least = Math.min(5.2, h / 72, w / 130), most = fine && h > 640 ? 6.4 : 9
   return { hand: Math.min(most, Math.max(least, h / TABLET_MM)), page: Math.min(w / PAGE.w, h / PAGE.h) }
@@ -26,7 +26,7 @@ export const droop = (t: number): number => VINE.ratio / 2 + 0.006 - (0.42 * t *
 export function vineAt(x: number, wide: number): number { const w = Math.max(wide, VINE.least); return VINE.top + droop(x / (w / 2)) * w }
 
 export function measure(): Units {
-  const fine = matchMedia('(pointer: coarse)').matches && devicePixelRatio >= 1.8
+  const fine = matchMedia('(pointer: coarse)').matches
   return unitsFor(innerWidth, innerHeight, fine)
 }
 

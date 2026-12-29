@@ -10,10 +10,10 @@ import { sew, type Copy, type Dye } from "./sew.ts";
 const DEPTH = 8;
 /** Which form of the models a slab shows, up to this distance from the camera. Behind the last one it is hidden. */
 type Form = "full" | "mid" | "soft" | "light" | "tiny";
-const FORMS: Record<Kit["quality"], { big: [Form, number][]; plants: [Form, number][] }> = {
-  low: { big: [["mid", 5], ["soft", 20], ["light", 28], ["tiny", 90]], plants: [["light", 10]] },
-  middle: { big: [["full", 2], ["mid", 12], ["soft", 20], ["light", 30], ["tiny", 130]], plants: [["full", 1], ["light", 16]] },
-  high: { big: [["full", 8], ["mid", 24], ["soft", 36], ["light", 60], ["tiny", 200]], plants: [["full", 3], ["light", 32]] },
+const FORMS: Record<Kit["quality"], { big: [Form, number][]; far: [Form, number][]; plants: [Form, number][] }> = {
+  low: { big: [["mid", 2], ["soft", 20], ["light", 28], ["tiny", 90]], far: [["light", 9], ["tiny", 90]], plants: [["light", 10]] },
+  middle: { big: [["full", 2], ["mid", 12], ["soft", 20], ["light", 30], ["tiny", 130]], far: [["light", 34], ["tiny", 130]], plants: [["full", 1], ["light", 16]] },
+  high: { big: [["full", 8], ["mid", 24], ["soft", 36], ["light", 60], ["tiny", 200]], far: [["soft", 26], ["light", 60], ["tiny", 200]], plants: [["full", 3], ["light", 32]] },
 };
 /** In the rush so many more trees are in the picture, and he passes them so fast, that the finest forms end sooner. The soft one has to stay: without it the crowns look like cut stones. */
 const HURRY: Record<Form, number> = { full: 0.5, mid: 0.8, soft: 0.95, light: 0.95, tiny: 1 }, LAST = 85,
@@ -38,13 +38,15 @@ const bent = (top: number) => (_x: number, y: number) => clamp(y / top) * 0.55;
 
 export function createLand(kit: Kit, model: Model, skin: MeshLambertMaterial, setup: Setup): Land {
   const root = new Group(), rnd = random(setup.level.seed * 31 + 5), e = new Euler(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
-  type Slab = { big: Copy[]; plants: Copy[] };
+  type Slab = { big: Copy[]; /** Trees behind the walls of a section: more than 20 m away, so light forms are enough. */ far: Copy[]; plants: Copy[] };
   // Under the jungle little is left of the land, so its slabs are longer.
   const SLAB = setup.level.sections ? DEPTH * 2 : DEPTH;
-  const slabs = new Map<number, Slab>(), slab = (z: number): Slab => { const k = Math.floor(z / SLAB); let l = slabs.get(k); if (!l) slabs.set(k, (l = { big: [], plants: [] })); return l; };
+  /** True while the wood behind the walls of a section is planted. */
+  let behind = false;
+  const slabs = new Map<number, Slab>(), slab = (z: number): Slab => { const k = Math.floor(z / SLAB); let l = slabs.get(k); if (!l) slabs.set(k, (l = { big: [], far: [], plants: [] })); return l; };
   /** A model at a place of the rules. */
   const at = (x: number, y: number, z: number, yaw: number, size: Size, lean = 0) => new Matrix4().compose(p.set(x, y, -z), q.setFromEuler(e.set(0, yaw, lean, "YZX")), typeof size === "number" ? s.setScalar(size) : s.set(...size));
-  const put = (z: number, name: string, copy: Omit<Copy, "name">) => { slab(z).big.push({ ...copy, name }); };
+  const put = (z: number, name: string, copy: Omit<Copy, "name">) => { slab(z)[behind ? "far" : "big"].push({ ...copy, name }); };
   const plant = (z: number, name: string, copy: Omit<Copy, "name">) => { slab(z).plants.push({ ...copy, name }); };
 
   function wood(o: Placement): void {
@@ -83,7 +85,7 @@ export function createLand(kit: Kit, model: Model, skin: MeshLambertMaterial, se
       if (isMill(setup.level, b)) continue;
       if (b.kind === "farmhouse" && setup.level.place !== "river") put(z, "farmhouse", { matrix: at(x, y, z, yaw, fit(4.6, 6.2, 5.6)), dye: () => WARM });
       else if (isHouse(b)) put(z, "barn", { matrix: at(x, y, z, yaw, fit(4.8, 6, 7)), dye: () => WARM });
-      else if (b.kind === "cliff") put(z, "cliff", { matrix: at(x, y, z, yaw, fit(4.9, 7.9, 7.9)), dye: (h) => times([1, 1, 1], mix(0.72, 1.06, clamp(h * 1.6))) });
+      else if (b.kind === "cliff") put(z, "cliff", { sinks: !!setup.level.course, matrix: at(x, y, z, yaw, fit(4.9, 7.9, 7.9)), dye: (h) => times([1, 1, 1], mix(0.72, 1.06, clamp(h * 1.6))) });
       else if (b.hole) put(z, "gate", { matrix: at(x, y, z, yaw, fit(2.4, 5.6, 0.7)) });
       else if (b.kind === "branch") {
         // A thick bough lies across the path, high up, and from it hang curtains of moss and a beehive: they reach down to where he swings, and there is room to slide below.
@@ -124,11 +126,11 @@ export function createLand(kit: Kit, model: Model, skin: MeshLambertMaterial, se
   const hosts = setup.level.sections ? [] : findHosts(setup.level, kit.height), clear = (x: number, z: number) => hosts.every((h) => Math.hypot(h.x - x, h.z - z) > 3);
   hosts.forEach(vineTree); blockers();
   // On weak tablets the wood is a third thinner.
-  setup.placements.forEach((o, i) => { if (!o.kind.startsWith("tree")) plants(o); else if (clear(o.x, o.z) && (kit.quality !== "low" || i % 3 !== 2)) wood(o); });
+  behind = !!setup.level.sections; setup.placements.forEach((o, i) => { if (!o.kind.startsWith("tree")) plants(o); else if (clear(o.x, o.z) && (kit.quality !== "low" || i % 3 !== 2)) wood(o); });
 
   /** The model in this form, or in the next finer one that exists. Only crowns have a soft form, because their outline shows most: all else is light by then. */
   const inForm = (name: string, form: Form): string => { const finer = ["mid", "light", "tiny"], has = (f: string) => model.meshes.has(`${name}.${f}`); if (form === "soft" && has("soft")) return `${name}.soft`; for (let i = finer.indexOf(form === "soft" ? "light" : form); i >= 0; i--) if (has(finer[i])) return `${name}.${finer[i]}`; return name; };
-  const all = [...slabs].flatMap(([k, l]) => (["big", "plants"] as const).map((kind) => ({ from: k * SLAB, forms: FORMS[kit.quality][kind].map(([form, reach], i) => { const till = setup.level.course ? Math.min(LAST, kit.quality === "middle" && kind === "big" && form === "full" ? NEVER : reach * HURRY[form]) : reach;
+  const all = [...slabs].flatMap(([k, l]) => (["big", "far", "plants"] as const).filter((kind) => l[kind].length).map((kind) => ({ from: k * SLAB, forms: FORMS[kit.quality][kind].map(([form, reach], i) => { const till = setup.level.course ? Math.min(LAST, kit.quality === "middle" && kind === "big" && form === "full" ? NEVER : reach * HURRY[form]) : reach;
     const m = new Mesh(sew(model, l[kind].map((c) => { const name = inForm(c.name, form); return { ...c, name, round: /(crown|puff)\.(soft|light|tiny)|leaves/.test(name) }; })), skin); m.matrixAutoUpdate = false; m.name = `${kind} ${form}`; root.add(m); if (i === 0) throwsShade(m); return { m, till };
   }) })));
   return {

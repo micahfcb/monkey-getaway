@@ -2,7 +2,7 @@
  * The beaver, boss of the ponds. He runs backward on a rolling log, a good way ahead, gnaws off vines, and throws logs down the paths.
  *
  * What beats him: one vine he only gnaws half (`*`). Whoever swings onto it tears it off, and it throws him forward to the log of the beaver.
- * A leap at the end of that flight knocks the beaver over. Without the leap the monkey only bumps against the log, and the beaver laughs.
+ * A leap in that flight knocks the beaver over. Without the leap the monkey only bumps against the log, and the beaver laughs.
  * Seen before: at `~` a vine tears by itself beside him, and he nearly falls off his log.
  *
  * `mode`, and what the picture shows:
@@ -14,16 +14,18 @@ import { bossLevel, along, away, bendAt, follow, hit, leadTo, marksOf, miss, mod
 import { mix, smooth } from '../../math.ts'
 import type { Run } from '../run.ts'
 import { midOf, xOf, zOf } from '../shape.ts'
-import { THROWN } from '../tuning.ts'
+import { LEAP, THROWN } from '../tuning.ts'
 
 /** Metres that he is ahead: when he is seen first, at a vine that he gnaws, or else, where his face can be read, when a round begins or he laughs, when the flight ends, and after a hit. */
-const FAR = 36, LEAD = 16.5, CLOSE = 10.5, FACE = 7.5, TOUCH = 2, FLAT = 5
+const FAR = 36, LEAD = 16.5, CLOSE = 14, FACE = 11, TOUCH = 2, FLAT = 5
 /** Seconds before a vine when he starts to run ahead to it, and when he is there. */
-const DASH = 1.75, THERE = 0.5
-/** Seconds of the flight on the torn vine, how high it goes, and from which share of it a leap counts. */
-const RIDE = 1.3, HIGH = 1.3, LATE = 0.42
+const DASH = 2.2, THERE = 0.7
+/** Seconds of the flight on the torn vine, how high it goes, and from which share of it the picture asks for the leap. A leap before that counts too. */
+const RIDE = 1.9, HIGH = 1.3, ASK = 0.12
+/** Seconds from one creak of that vine to the next: half a swing of it, see `tremble` in things/vines.ts. */
+const CREAK = Math.PI / 4.4
 /** So far before a vine he begins to gnaw, metres. Seconds: his arms before a throw, the wobble, the laugh. */
-const BITE = 6.5, NEAR = 11, SWING = 0.45, WOBBLE = 1.3, LAUGH = 1.3
+const BITE = 6.5, NEAR = 11, SWING = 0.65, WOBBLE = 1.7, LAUGH = 1.6
 
 type Act = { row: number; z: number; kind: 'cut' | 'half' | 'tear' | 'throw'; paths: number[] }
 const plans = new WeakMap<object, Act[]>()
@@ -40,13 +42,17 @@ function planOf(s: Run): Act[] {
   })
   plans.set(course!, plan); return plan
 }
-/** Fights in which he has leapt too early on this ride. */
-const early = new WeakSet<object>()
+/** Seconds before the vine from which on a leap counts for it. */
+const SOON = 1
+/** A leap that would end now lasts longer. */
+const stayUp = ({ rush, own }: Run, dt: number): void => { if (LEAP.time + own.longer - rush.since < 0.17) own.longer += dt }
 const middle = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) / a.length)
 /** Where he runs for this act: close beside the vine that he gnaws, on the side away from the monkey, so that nothing hides him, else in the middle of it. Between two paths is allowed. */
-const ASIDE = 0.75, vineOf = (a: Act) => (a.kind === 'cut' ? a.paths.reduce((x, y) => (Math.abs(y - 2) < Math.abs(x - 2) ? y : x)) : a.paths[0])
+const ASIDE = 0.75, FREE = 1.4, vineOf = (a: Act) => (a.kind === 'cut' ? a.paths.reduce((x, y) => (Math.abs(y - 2) < Math.abs(x - 2) ? y : x)) : a.paths[0])
 const besides = (vine: number, path: number) => vine + (vine === 4 || (vine > 0 && (vine < path || (vine === path && vine >= 2))) ? -ASIDE : ASIDE)
-const placeFor = (a: Act, path: number) => (a.kind === 'half' || a.kind === 'cut' ? besides(vineOf(a), path) : a.kind === 'tear' ? (a.paths[0] > 2 ? a.paths[0] - 1 : a.paths[0] < 2 ? a.paths[0] + 1 : 1) : middle(a.paths))
+/** Beside the vine that beats him there is so much room that nobody takes it for a thing before his face. */
+const clear = (vine: number) => vine + (vine >= 2 ? -FREE : FREE)
+const placeFor = (a: Act, path: number) => (a.kind === 'half' ? clear(vineOf(a)) : a.kind === 'cut' ? besides(vineOf(a), path) : a.kind === 'tear' ? (a.paths[0] > 2 ? a.paths[0] - 1 : a.paths[0] < 2 ? a.paths[0] + 1 : 1) : middle(a.paths))
 const vineAt = (s: Run, row: number, path: number) => s.level.course!.vine[row][path]!
 
 const rules: FoeRules = {
@@ -63,6 +69,8 @@ const rules: FoeRules = {
     if (foe.ride >= 0) {
       // The vine has him. The beaver looks at what comes, and his log hangs in the torn end.
       foe.ride += dt / RIDE; foe.lead = along(Math.min(1, foe.ride), CLOSE, TOUCH); foe.z = r.z + foe.lead; follow(s, r.path, 0.3, dt); modeTo(s, 'wobble', events)
+      // A leap from any moment of the flight counts, also one that began just before it: he stays up until he arrives.
+      if (r.move === 'leap') { foe.right = true; if (foe.ride < 1) stayUp(s, dt) }
       if (foe.ride >= 1) { if (foe.right) hit(s, events); else { miss(s, events); own.rest = 0.9; r.clean = 0; modeTo(s, 'laugh', events) } }
       return
     }
@@ -72,7 +80,7 @@ const rules: FoeRules = {
     const near = b.mode === 'laugh' && b.modeTime < LAUGH ? FACE : CLOSE, stay = after ? Math.min(LEAD, after.z - r.z + 1.4) : 0
     leadTo(s, Math.max(mix(near, LEAD, dash), stay), dash > 0 || stay > near ? 9 : 1.7, dt)
     // Between two acts he runs where the player sees him, and never right behind the vine of the monkey.
-    if (next && gap < NEAR) follow(s, placeFor(next, r.path), 0.5, dt); else follow(s, r.path > 2 || (r.path === 2 && foe.side < 0) ? 1 : 3, 0.9, dt)
+    if (foe.key >= 0 && zOf(marks[foe.key].row) > r.z) follow(s, clear(marks[foe.key].path), 0.5, dt); else if (next && gap < NEAR) follow(s, placeFor(next, r.path), 0.5, dt); else follow(s, r.path > 2 || (r.path === 2 && foe.side < 0) ? 1 : 3, 0.9, dt)
     foe.look = next && gap < BITE && (next.kind === 'cut' || next.kind === 'half') ? Math.sign(xOf(vineOf(next)) - foe.side) : 0
     // Vines that he has reached fall. The half one stays, and shakes.
     for (const c of s.level.course!.cut) if (!s.down![c.vine] && at > zOf(c.row) - 0.3 && at < zOf(c.row) + 30 && zOf(c.row) > r.z - 3) {
@@ -81,10 +89,13 @@ const rules: FoeRules = {
     marks.forEach((m, i) => { if (m.sign === '*' && !foe.ready[i] && at > zOf(m.row) - 0.3 && zOf(m.row) > r.z) foe.ready[i] = true })
     foe.key = marks.findIndex((m, i) => foe.ready[i] && zOf(m.row) > r.z - 2.2)
     s.hint = foe.hint >= 2 && foe.key >= 0 ? vineAt(s, marks[foe.key].row, marks[foe.key].path) : null
+    if (foe.key >= 0 && Math.floor(s.time / CREAK) !== Math.floor((s.time - dt) / CREAK)) events.push({ type: 'creak', vine: vineAt(s, marks[foe.key].row, marks[foe.key].path) })
     // He holds it: it tears at the lowest point of the swing.
     if (foe.key >= 0) {
       const { row, path } = marks[foe.key], vine = vineAt(s, row, path)
-      if (s.monkey.vine === vine && r.path === path && r.z > zOf(row) - 0.7) { foe.ride = 0; foe.right = false; early.delete(foe); s.down![vine] = true; events.push({ type: 'tear', vine }); return }
+      // Whoever leaps up at it already before it grabs it too, and is still up there when it tears.
+      if (r.path === path && r.move === 'leap' && zOf(row) - r.z < SOON * r.speed) stayUp(s, dt)
+      if ((s.monkey.vine === vine || r.move === 'leap') && r.path === path && r.z > zOf(row) - 0.7) { foe.ride = 0; foe.right = false; s.down![vine] = true; events.push({ type: 'tear', vine }); return }
     }
     const throwing = plan.some((a) => a.kind === 'throw' && at > a.z - SWING * r.speed && at < a.z + 0.3 * r.speed), biting = plan.some((a) => (a.kind === 'cut' || a.kind === 'half') && a.z - at < BITE && at < a.z + 0.4)
     if (b.mode === 'wobble' && b.modeTime < WOBBLE) return
@@ -94,18 +105,17 @@ const rules: FoeRules = {
   },
   takes(s, c) {
     const foe = s.rush.foe!; if (foe.ride < 0) return false
-    // Sideways and down do nothing in this flight. A leap counts once: too early, and he is down again before he arrives.
-    if (c.type !== 'up' || s.rush.move === 'leap' || early.has(foe)) return true
-    if (foe.ride < LATE) early.add(foe); else foe.right = true
-    return false
+    // Sideways and down do nothing in this flight. One leap is enough.
+    if (c.type !== 'up' || s.rush.move === 'leap' || foe.right) return true
+    foe.right = true; return false
   },
   lift(s) { const { ride } = s.rush.foe!; return ride >= 0 && ride < 1 ? 4 * HIGH * ride * (1 - ride) : 0 },
   key(s) { const { key } = s.rush.foe!, m = marksOf(s)[key]; return m ? { row: m.row, path: m.path } : null },
-  now(s) { const foe = s.rush.foe!; return foe.ride >= LATE + 0.08 && !foe.right ? { type: 'up' } : null },
+  now(s) { const foe = s.rush.foe!; return foe.ride >= ASK && !foe.right ? { type: 'up' } : null },
 }
 
 export const beaver = bossLevel({
-  id: 'rush-beaver', boss: 'beaver', place: 'pond', number: 3, seed: 21, speed: [5.2, 5.5, 5.8], mirror: true, rules,
+  id: 'rush-beaver', boss: 'beaver', place: 'pond', number: 3, seed: 21, speed: [5.3, 5.5, 5.7], mirror: true, rules,
   way: `
 .....
 ..... ..o..
@@ -118,11 +128,10 @@ export const beaver = bossLevel({
 .....
 .....
 ..... ..o..
+.....
 ..l.. .o...
 .....
 .~... ...o.
-.....
-ll.ll ..o..
 .....
 ..... ..o..
 ..-*-
@@ -131,13 +140,13 @@ ll.ll ..o..
 .....
 `], [`
 .....
+.....
 ..... ..o..
 .....
-.l.l. ..o..
+ll.ll ..o..
+.....
 .....
 --.-- ..o..
-.....
-lll.l .u...
 .....
 .....
 -*-..
@@ -148,15 +157,12 @@ lll.l .u...
 .....
 ..... ..o..
 .....
-lll.l .u...
-.....
-LLLLL ..d..
-.....
--.-.- ...o.
-.....
-lLLLl ...d.
+lllll .uuu.
 .....
 .....
+LLLLL .ddd.
+.....
+..... ..o..
 ..-*-
 .....
 .....

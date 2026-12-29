@@ -2,6 +2,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshLambertMaterial, SphereGeometry, TorusGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { finish, type Kit } from "../kit.ts";
+import { airborne } from "../floors.ts";
 import type { Frame } from "../parts.ts";
 
 const FAR = 46, POINTS = 5, R = 0.52;
@@ -26,7 +27,7 @@ export function createPrize(kit: Kit) {
     frame({ state, time, dt, camera }: Frame): void {
       const next = state.rush?.crowns.find((c) => { const far = camera.position.z + c.pos.z; return !c.taken && far > 3 && far < FAR; }); mesh.visible = !!next; if (!next) return;
       const far = camera.position.z + next.pos.z, size = 1.4 * Math.min(1, (FAR - far) / 6);
-      mesh.position.set(next.pos.x, next.pos.y - 0.35 + 0.1 * Math.sin(time * 2.6), -next.pos.z); mesh.rotation.set(0.22, kit.reducedMotion ? 0.4 : time * 2.2, 0.08); mesh.scale.setScalar(Math.max(0.01, size));
+      mesh.position.set(next.pos.x, next.pos.y + airborne(state.level, next.pos.z) - 0.35 + 0.1 * Math.sin(time * 2.6), -next.pos.z); mesh.rotation.set(0.22, kit.reducedMotion ? 0.4 : time * 2.2, 0.08); mesh.scale.setScalar(Math.max(0.01, size));
       if ((rest -= dt) <= 0) { rest = 0.11; const a = time * 5; kit.burst("spark", { x: next.pos.x + Math.cos(a) * 0.8, y: next.pos.y + Math.sin(a * 1.3) * 0.6, z: next.pos.z }, 1); }
     },
     clear(): void { mesh.geometry.dispose(); skin.dispose(); },

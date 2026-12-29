@@ -3,7 +3,7 @@
  * Around them: a roof of cushions, walls of bushes behind the banks, and big leaves at the edges. Nothing hangs into the zone of the paths.
  */
 import { clamp, mix, random } from "../random.ts";
-import { kindAt, type JungleInput, type Way } from "./plan.ts";
+import { amountAt, kindAt, type JungleInput, type Way } from "./plan.ts";
 import { bush, curve, leaf, wood, type Cloth, type Fine, type V3 } from "./shapes.ts";
 
 /** One thing of the jungle. `z`: where it counts. `from`: it is only drawn in forms at least so fine. */
@@ -20,7 +20,9 @@ const times = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 
 export function grow(input: JungleInput, way: Way, ground: (x: number, z: number) => number, amount: number): Plant[] {
   const rnd = random(input.seed * 47 + 11), out: Plant[] = [], span = (a: number, b: number) => mix(a, b, rnd()), some = <T>(l: T[]): T => l[Math.floor(rnd() * l.length)];
-  const plant = (z: number, from: Fine, draw: Plant["draw"]) => { out.push({ z, from, draw }); };
+  const plant = (z: number, from: Fine, draw: Plant["draw"]) => { if (!left) out.push({ z, from, draw }); };
+  /** In a section with a smaller `amount` some decoration is left out. The dice are still thrown, so all others stay in their places. Nothing that carries a vine goes. */
+  let left = false; const thin = random(input.seed * 13 + 7), maybe = (z: number, draw: () => void) => { const was = left, much = amountAt(input.sections, z); if (much < 1 && thin() > much) left = true; draw(); left = was; };
   /** The first dry place beside the way. */
   const known = new Map<string, number>(), shore = (z: number, side: number): number => {
     const key = `${Math.round(z)} ${side}`, old = known.get(key); if (old !== undefined) return old;
@@ -36,11 +38,13 @@ export function grow(input: JungleInput, way: Way, ground: (x: number, z: number
   const puff = (z: number, from: Fine, at: V3, size: V3, dye: V3, o: { sun?: number; balls?: number; low?: V3; sway?: number; bloom?: boolean; tufts?: number; back?: boolean } = {}) => { const seed = Math.floor(rnd() * 1e6), sun = o.sun ?? sunAt(z, at[1] + size[1] * 0.5), low = o.low ?? mix3(DEEP, dye, 0.16); plant(z, from, (c, fine) => bush(c, { ...o, at, size, dye, low, seed, sun }, fine)); };
   const blade = (z: number, from: Fine, l: Parameters<typeof leaf>[1]) => { const sun = l.sun ?? sunAt(z, l.at[1] + 2.4); plant(z, from, (c, fine) => leaf(c, { ...l, sun }, fine)); };
   /** A fan of big leaves out of one point. `toward`: the heading of its middle. */
-  function fan(z: number, at: V3, toward: number, open: number, many: number, long: number, from: Fine, hang = false): void {
+  function fan(z: number, at: V3, toward: number, open: number, many: number, long: number, from: Fine, hang = false): void { maybe(z, () => fanOut(z, at, toward, open, many, long, from, hang)); }
+  function fanOut(z: number, at: V3, toward: number, open: number, many: number, long: number, from: Fine, hang: boolean): void {
     const dye = some(FRESH), cuts = rnd() < 0.55 ? 5 : 0, heart = !cuts && rnd() < 0.5;
     for (let i = 0; i < many; i++) { const k = many > 1 ? i / (many - 1) - 0.5 : 0, size = long * span(0.78, 1.12) * (1 - 0.35 * Math.abs(k)); blade(z, i % 2 && from < 2 ? ((from + 1) as Fine) : from, { at, yaw: toward + k * open + span(-0.15, 0.15), rise: hang ? span(-0.7, -0.1) : span(0.75, 1.2) - Math.abs(k) * 0.5, long: size, wide: size * (cuts ? 0.2 : heart ? 0.36 : 0.23), droop: hang ? 0.35 : span(0.42, 0.72), dye: times(dye, span(0.72, 1.1)), cuts, heart, roll: span(-0.25, 0.25) }); }
   }
-  function flower(z: number, at: V3, size: number): void { const dye = some(PETALS), yaw = rnd() * 6; for (let i = 0; i < 5; i++) blade(z, 1, { at, yaw: yaw + i * 1.2566, rise: 0.5, long: size, wide: size * 0.42, droop: 0.35, dye, heart: true, sun: 0.9 }); puff(z, 1, [at[0], at[1] + size * 0.12, at[2]], [size * 0.2, size * 0.2, size * 0.2], [0.9, 0.62, 0.2], { sun: 1, balls: 1, low: [0.6, 0.3, 0.06], sway: 0 }); }
+  function flower(z: number, at: V3, size: number): void { maybe(z, () => bloom(z, at, size)); }
+  function bloom(z: number, at: V3, size: number): void { const dye = some(PETALS), yaw = rnd() * 6; for (let i = 0; i < 5; i++) blade(z, 1, { at, yaw: yaw + i * 1.2566, rise: 0.5, long: size, wide: size * 0.42, droop: 0.35, dye, heart: true, sun: 0.9 }); puff(z, 1, [at[0], at[1] + size * 0.12, at[2]], [size * 0.2, size * 0.2, size * 0.2], [0.9, 0.62, 0.2], { sun: 1, balls: 1, low: [0.6, 0.3, 0.06], sway: 0 }); }
 
   // Every row of vines, and the places of the great single things: the fallen giant and the gates of roots. Both stand at a row, and its vines hang from them.
   const rows: Vine[][] = []; for (const v of [...input.vines].sort((a, b) => a.z - b.z || a.x - b.x)) { const row = rows.at(-1); if (row && Math.abs(row[0].z - v.z) < 0.6) row.push(v); else rows.push([v]); }
@@ -147,7 +151,7 @@ export function grow(input: JungleInput, way: Way, ground: (x: number, z: number
   for (let z = way.z0 - 6; z < way.z1; z += 3.1) {
     const mood = way.mood(z), mid = way.middle(z), back = z > end - 4;
     for (const s of [-1, 1] as const) {
-      const edge = shore(z, s), x = (d: number) => mid + s * (edge + d), dark = 1 - 0.45 * mood.gloom, put = (d: number, dz: number, high: number, size: V3, dye: V3, from: Fine = 0) => { const px = x(d), pz = z + dz; if (d < 9 && !free(px, pz, Math.max(size[0], size[2]) * 0.8)) return; puff(z, from, [px, ground(px, pz) + high, pz], size, times(dye, dark), { bloom: high < 2.4 && rnd() < 0.34, tufts: few ? 0 : d < 6 ? 4 : d < 9 ? 2 : 0, balls: few ? (d < 6 ? 3 : 2) : d < 6 ? 4 : 3, back: d > 9 }); };
+      const edge = shore(z, s), x = (d: number) => mid + s * (edge + d), dark = 1 - 0.45 * mood.gloom, put = (d: number, dz: number, high: number, size: V3, dye: V3, from: Fine = 0) => { const px = x(d), pz = z + dz; if (d < 9 && !free(px, pz, Math.max(size[0], size[2]) * 0.8)) return; const all = d > 9 || amountAt(input.sections, z) === 1; (all ? (_: number, f: () => void) => f() : maybe)(z, () => puff(z, from, [px, ground(px, pz) + high, pz], size, times(dye, dark), { bloom: high < 2.4 && rnd() < 0.34, tufts: few || !all ? 0 : d < 6 ? 4 : d < 9 ? 2 : 0, balls: few ? (d < 6 ? 3 : 2) : d < 6 ? 4 : 3, back: d > 9 })); };
       // Walls: low bushes in front, then taller, then the dark back that closes the gaps.
       if (rnd() < 0.55 + 0.35 * mood.wall) { const r = span(0.9, 1.5) * mix(0.8, 1.15, mood.wall); put(span(3.4, 4.8), span(-1, 1), r * 0.45, [r * 1.15, r, r], some(GREENS)); }
       if (rnd() < 0.3 + 0.7 * mood.wall) { const r = span(1.9, 2.6) * mix(0.6, 1, mood.wall); put(span(6.4, 8.2), span(-1, 1), r * mix(0.4, 1.05, mood.wall), [r * 1.1, r * 1.15, r], some(GREENS)); }

@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createInput, type Input } from './game/input.ts'
 import { createLoop, type Loop } from './game/loop.ts'
-import { afterWin, erased, loadProgress, nextStop, onMap, openStops, prizesOf, saveProgress, type Progress } from './game/progress.ts'
+import { afterRun, afterWin, erased, loadProgress, nextStop, offersPractice, onMap, openStops, prizesOf, skipped, saveProgress, type Progress } from './game/progress.ts'
 import type { Move } from './game/thumbs.ts'
-import { createGame } from './sim/index.ts'
+import { createGame, flagOf, NO_HELP, type Flag } from './sim/index.ts'
+import { queensFor } from './sim/rush/help.ts'
 import { CREW } from './sim/rush/monkeys.ts'
 import { displayOf } from './sim/rush/run.ts'
 import { MORE, WAY } from './sim/rush/way.ts'
@@ -12,7 +13,7 @@ import type { AudioApi, GameEvent, GameState, MonkeyId, Quality, SceneApi, Setti
 import { createBack } from './ui/back.ts'
 import { createPace, fillScreen, firstStep, LADDER, stayAwake, thisDevice } from './ui/device.ts'
 import { Hud, type HudHandle } from './ui/Hud.tsx'
-import { hoopOf, Sounds, type UiSound } from './ui/parts.tsx'
+import { hoopOf, Label, Sounds, type UiSound } from './ui/parts.tsx'
 import { loadSheet } from './ui/pic.tsx'
 import { Over } from './ui/rush/Over.tsx'
 import { Broken, Loading, Result, Turn, type ResultProps } from './ui/screens/Moments.tsx'
@@ -30,14 +31,19 @@ type ScreenName = Parameters<AudioApi['screen']>[0]
 type Start = {
   /** Not the first time in a row: without the opening, and at a boss without the way to him. */ again?: boolean
   /** The way goes on to a place that he sees for the first time. */ fresh?: boolean
+  /** From the last flag, or at a boss with the hearts that are gone. */ from?: Flag | null
 }
 
+/** Millimetres until a swipe counts: short enough for a small thumb, and too far for a tap. */
+const SWIPES = 3.3
 /** Seconds of dancing with the friends before the page with the prizes comes. */
 const SHOW_WIN = 1.2
 /** The sound hears the state this often, in seconds. */
 const LISTEN = 0.1
 /** Seconds that a new place needs to come out of its cover. */
 const UNVEIL = 1.5
+/** After a pause it counts from here to one before the game goes on, and one number takes so many seconds. */
+const COUNT = 3, BEAT = 0.6
 /** The end of the map, where somebody still sews: behind the last place. */
 const END = WAY.length
 /** Seconds on the clock of a level that has no opening: the scene opens it only at zero. */
@@ -55,6 +61,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   const [progress, setProgress] = useState(loadProgress), now = useRef(progress)
   const [view, setView] = useState<View>({ at: 'loading' }), viewNow = useRef(view); viewNow.current = view
   const [options, setOptions] = useState(false), [opening, setOpening] = useState(false), [done, setDone] = useState(0)
+  const [count, setCount] = useState(0)
   const [at, setAt] = useState(() => goalOf(progress)), seen = useRef(onMap(progress).clear)
   const g = useRef({
     scene: null as SceneApi | null, audio: null as AudioApi | null, input: null as Input | null, loop: null as Loop | null,
@@ -64,6 +71,8 @@ export function App({ makeScene, makeAudio }: AppProps) {
     index: homeOf(progress), loaded: '', asked: 0, step: firstStep(thisDevice()), listen: 0,
     /** What the page after a win will show, and how long he dances already. */
     won: null as Won | null, wonFor: 0,
+    /** Where he can go on after the last fall. */
+    from: null as Flag | null, /** This run is in the help for the next one. */ counted: true, clock: 0,
   }).current
 
   const keep = useCallback((p: Progress) => { if (p === now.current) return; now.current = p; setProgress(p); saveProgress(p) }, [])
@@ -75,8 +84,10 @@ export function App({ makeScene, makeAudio }: AppProps) {
 
   const fit = useCallback(() => {
     const u = measure(), root = document.documentElement.style
-    root.setProperty('--u', `${u.hand}px`); root.setProperty('--s', `${u.page}px`)
+    root.setProperty('--u', `${u.hand}px`); root.setProperty('--s', `${u.page}px`); if (g.input) g.input.far = u.hand * SWIPES
     g.scene?.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, LADDER[g.step].sharp))
+    // A new size empties the picture, and in a pause nobody draws the next one.
+    if (g.loop && !g.loop.running) g.loop.frame(0)
   }, [g])
   const lighter = useCallback(() => { if (g.step >= LADDER.length - 1) return; g.step++; g.scene?.setQuality(LADDER[g.step].quality); fit() }, [fit, g])
 
@@ -91,28 +102,39 @@ export function App({ makeScene, makeAudio }: AppProps) {
     return true
   }, [g])
 
-  const stopGame = useCallback(() => { g.loop?.dispose(); g.loop = null; g.state = g.won = null; if (g.input) g.input.live = false; hush(); void stayAwake(false) }, [g])
+  const ended = useCallback((state: GameState) => { if (!g.counted) { g.counted = true; keep(afterRun(now.current, state)) } }, [g, keep])
+  const stopCount = useCallback(() => { clearInterval(g.clock); g.clock = 0; setCount(0) }, [g])
+  const stopGame = useCallback(() => { stopCount(); if (g.state) ended(g.state); g.loop?.dispose(); g.loop = null; g.state = g.won = null; if (g.input) g.input.live = false; hush(); void stayAwake(false) }, [ended, g, stopCount])
   /** After a game the world behind the pages is as fresh as before it. */
   const calmWorld = useCallback(() => { if (!g.idle) return; g.idle = createGame(g.idle.level, g.idle.monkey.id); g.scene?.event({ type: 'restart', vine: 0 }, g.idle) }, [g])
   const rest = useCallback(() => {
     if (viewNow.current.at !== 'play') return
-    g.loop?.run(false); g.input!.live = false; hush(); void stayAwake(false); tell('pause'); setView({ at: 'pause' })
-  }, [g, tell])
-  const goOn = useCallback(() => { setView({ at: 'play' }); tell('play'); g.input!.live = true; g.loop?.run(true); void stayAwake(true) }, [g, tell])
+    stopCount(); g.loop?.run(false); g.input!.live = false; hush(); void stayAwake(false); tell('pause'); setView({ at: 'pause' })
+  }, [g, stopCount, tell])
+  /** Three, two, one: the thumbs find their places first. */
+  const goOn = useCallback(() => {
+    let n = COUNT; stopCount(); setView({ at: 'play' }); tell('play'); setCount(n)
+    g.clock = window.setInterval(() => {
+      if (--n > 0) { setCount(n); return }
+      stopCount(); if (document.hidden) { rest(); return }
+      g.input!.live = true; g.loop?.run(true); void stayAwake(true)
+    }, BEAT * 1000)
+  }, [g, rest, stopCount, tell])
 
   const onEvent = useCallback((e: GameEvent, state: GameState) => {
     g.scene!.event(e, state); g.audio?.event(e, state); hud.current?.event(e, state)
     if (e.type === 'arrive' || e.type === 'bossWon') g.input!.live = false
-    if (e.type === 'lost') { g.loop?.run(false); g.input!.live = false; void stayAwake(false); setView({ at: 'lost', friends: displayOf(state).friends }) }
+    if (e.type === 'lost') { ended(state); g.from = flagOf(state); g.loop?.run(false); g.input!.live = false; void stayAwake(false); setView({ at: 'lost', friends: displayOf(state).friends }) }
     // The progress is saved before the page with the prizes comes: whoever closes the game now loses nothing.
     if (e.type === 'tag') void loadSheet('trip').then(() => loadSheet('foe')) // the way is half done: the map will be next
+    if (e.type === 'arrive' || e.type === 'bossWon') { void loadSheet('trip'); if (WAY[g.index + 1]) g.scene!.expect?.(WAY[g.index + 1].level) }
     if (e.type === 'won') {
-      const was = now.current, best = was.done[state.level.id]; keep(afterWin(was, state))
+      const was = now.current, best = was.done[state.level.id]; ended(state); keep(afterWin(now.current, state))
       g.won = { won: prizesOf(state), bananas: state.bananas, record: !!best && state.bananas > best.bananas, friends: state.rush!.caught, newFriend: now.current.monkeys.find((m) => !was.monkeys.includes(m)) ?? null }; g.wonFor = 0
     }
-  }, [g, keep])
+  }, [ended, g, keep])
 
-  const play = useCallback(async (index: number, { again = false, fresh = false }: Start = {}) => {
+  const play = useCallback(async (index: number, { again = false, fresh = false, from = null }: Start = {}) => {
     const { monkey, settings } = now.current, { level } = WAY[index]
     stopGame(); fillScreen(); g.index = index; setAt(index)
     if (g.loaded !== `${level.id} ${monkey}`) setView({ at: 'loading', opens: fresh })
@@ -120,11 +142,11 @@ export function App({ makeScene, makeAudio }: AppProps) {
       const [mine] = await Promise.all([build(index, monkey), loadSheet('menu'), level.boss ? loadSheet('foe') : null, fresh ? seconds(UNVEIL) : null])
       if (!mine) return
     } catch (e) { console.warn('This level could not be built', e); setView({ at: 'broken' }); return }
-    const known = !!level.boss && (again || level.id in now.current.done), state = createGame(level, monkey, known), scene = g.scene!, pace = createPace(lighter)
+    const been = again || level.id in now.current.done, state = createGame(level, monkey, { known: !!level.boss && been, help: now.current.help[level.id] ?? NO_HELP, from }), scene = g.scene!, pace = createPace(lighter)
     if (again) state.time = NO_OPENING
     // The same level again keeps its world, so nothing else tells the camera that the monkey is back at the start.
     scene.event({ type: 'restart', vine: 0 }, state)
-    g.state = g.idle = state; g.listen = 0
+    g.state = g.idle = state; g.counted = false; g.listen = 0
     g.loop = createLoop({
       state, read: () => g.input!.read(), event: onEvent, hold: () => scene.opening?.() ?? false, onHidden: rest,
       draw(before, s, alpha, dt) {
@@ -136,7 +158,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
       },
     })
     g.loop.setReducedMotion(settings.reducedMotion)
-    hud.current?.begin(state)
+    hud.current?.begin(state, been)
     setView({ at: 'play' }); tell('play')
     if (document.hidden) { g.loop.frame(0); setView({ at: 'pause' }) } else { g.input!.live = true; g.loop.run(true); void stayAwake(true) }
   }, [build, g, lighter, onEvent, rest, stopGame, tell])
@@ -147,20 +169,26 @@ export function App({ makeScene, makeAudio }: AppProps) {
   }, [calmWorld, showStop, stopGame])
   const toTitle = useCallback(() => { setView({ at: 'title' }); tell('title') }, [tell])
   /** The first time there is nothing to choose, so the first vine is one tap away. */
-  const start = useCallback(() => { if (Object.keys(now.current.done).length) toTrip(goalOf(now.current)); else void play(0) }, [play, toTrip])
+  const start = useCallback(() => {
+    const p = now.current; if (!Object.keys(p.done).length) { void play(0); return }
+    if (offersPractice(p)) { keep({ ...p, offered: true }); toTrip(0) } else toTrip(goalOf(p))
+  }, [keep, play, toTrip])
   /** Straight to the next place. Behind the last one the map shows that somebody still sews. */
   const next = useCallback(() => {
-    const i = g.index + 1; if (i >= END) { toTrip(goalOf(now.current)); return }
+    // Whoever only practised again goes back to where he was.
+    const i = g.index + 1; if (i >= END || (WAY[g.index].level.practice && WAY[i].level.id in now.current.done)) { toTrip(goalOf(now.current)); return }
     const fresh = i >= seen.current; seen.current = Math.max(seen.current, i + 1)
     void loadSheet(WAY[i].boss ? 'foe' : 'trip').then(() => play(i, { fresh }))
   }, [g, play, toTrip])
+
+  const skip = useCallback(() => { const { id } = WAY[g.index].level; stopGame(); keep(skipped(now.current, id)); next() }, [g, keep, next, stopGame])
 
   // The picture and the sound come after the first page, because they are the biggest part of the code.
   useEffect(() => {
     let gone = false
     // For checks in a hidden tab, where the clock must be stepped by hand. It works on this computer only.
     if (location.hostname === '127.0.0.1') Object.assign(window, { game: g })
-    g.input = createInput({ area: stage.current!, onPause: rest, onMove: (m) => hud.current?.answer(m) })
+    g.input = createInput({ area: stage.current!, onPause: rest, onMove: (m) => hud.current?.answer(m), onFinger: (id, x, y, m) => hud.current?.finger(id, x, y, m), onLift: (id, moved) => hud.current?.lift(id, moved) })
     fit(); addEventListener('resize', fit)
     void (async () => {
       try {
@@ -200,7 +228,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
     g.audio?.settings(x); allowVoice(x.sound); g.scene?.setReducedMotion(x.reducedMotion); g.loop?.setReducedMotion(x.reducedMotion)
     document.documentElement.classList.toggle('calm', x.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches)
   }, [g, progress])
-  const spot = useCallback((who: 'queen' | 'monkey') => g.scene?.spot?.(who) ?? null, [g])
+  const onMove = useCallback((m: Move) => g.input?.press(m), [g]), spot = useCallback((who: 'queen' | 'monkey') => g.scene?.spot?.(who) ?? null, [g])
   const calm = useCallback(() => document.documentElement.classList.contains('calm'), [])
 
   const backToTrip = () => { setView({ at: 'trip' }); showStop(at) }
@@ -231,14 +259,15 @@ export function App({ makeScene, makeAudio }: AppProps) {
   const { boss, level } = WAY[g.index], crew = CREW[progress.monkey], { settings } = progress, shown = g.state && view.at === 'pause' ? displayOf(g.state) : null
   return (
     <Sounds.Provider value={ui}>
-      <div ref={stage} className="stage"><canvas ref={canvas} /><Hud ref={hud} hidden={view.at !== 'play' || opening} crew={crew} onPause={rest} calm={calm} spot={spot} /></div>
+      <div ref={stage} className="stage"><canvas ref={canvas} /><Hud ref={hud} hidden={view.at !== 'play' || opening} buttons={!!progress.settings.buttons} crew={crew} onMove={onMove} onPause={rest} onSkip={WAY[g.index].level.practice && view.at === 'play' ? skip : undefined} calm={calm} spot={spot} /></div>
+      {count > 0 && <Label key={count} className="count">{count}</Label>}
       {view.at === 'loading' && <Loading done={done} opens={view.opens} pic={view.opens || (g.idle && at < END && at < seen.current) ? hoopOf(WAY[at]) : 'face-yaya'} />}
       {view.at === 'title' && !options && <Title sound={settings.sound || settings.music} onPlay={start} onSettings={openOptions} onSound={() => { const on = !(settings.sound || settings.music); change({ ...settings, sound: on, music: on }) }} />}
       {view.at === 'trip' && !options && <Trip progress={progress} seen={seen.current} onSeen={(n) => { seen.current = n }} at={at} onAt={(i) => { setAt(i); ui('tap'); showStop(i) }} onPlay={(i) => void play(i)} onBack={toTitle} onPick={() => { setView({ at: 'pick' }); tell('pick', { monkey: progress.monkey }) }} onSettings={openOptions} />}
       {view.at === 'pick' && <Picker saved={progress.monkeys} monkey={progress.monkey} onLook={(monkey) => { keep({ ...now.current, monkey }); tell('pick', { monkey }) }} onPlay={() => void play(Math.min(at, openStops(progress) - 1))} onBack={backToTrip} />}
       {shown && !options && <Pause queens={shown.queens} friends={boss ? null : shown.friends.filter(Boolean).length} bananas={shown.bananas} onGoOn={goOn} onAgain={again} onMap={map} onSettings={openOptions} />}
-      {view.at === 'result' && <Result boss={boss} {...view} best={progress.done[level.id]} onNext={next} onAgain={again} onMap={map} onChoose={(monkey) => keep({ ...now.current, monkey })} />}
-      {view.at === 'lost' && <Over foe={boss} crew={crew} friends={view.friends} onAgain={again} onBack={map} />}
+      {view.at === 'result' && <Result stop={WAY[g.index]} {...view} best={progress.done[level.id]} onNext={next} onAgain={again} onMap={map} onChoose={(monkey) => keep({ ...now.current, monkey })} />}
+      {view.at === 'lost' && <Over foe={boss} queens={queensFor(progress.help[level.id] ?? NO_HELP)} crew={crew} friends={view.friends} onAgain={() => void play(g.index, { again: true, from: g.from })} onBack={map} />}
       {options && <Options settings={settings} onChange={(x) => { change(x); ui('tap') }} onErase={() => { keep(erased(now.current)); setAt(0); seen.current = 1 }} onBack={() => setOptions(false)} />}
       {view.at === 'broken' && <Broken onAgain={() => location.reload()} />}
       <Turn />

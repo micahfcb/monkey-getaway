@@ -62,7 +62,6 @@ def log(b):
     g = push(g, noise(g.v * [1, .5, 1], 1.8, 2) * .022); g = sink(g, wraps, .045, .045, pucker=.7, tight=7)
     b.hi(Geo(g.v, [q for q in g.f if np.mean([g.v[i][1] for i in q]) > BITE]), "bark")
     for w in wraps: b.hi(stitches(sew.cut_lines(g, w), .14, .6, .019, "ladder", .06), "thread")
-    p, (e, n) = patch(g, [(x, 2.35 + y, 1.) for x, y in ((-.22, -.24), (.21, -.22), (.23, .26), (-.20, .23))], .03); b.hi(p, "barkpatch"); b.hi(stitches([(e, n)], .10, .6, .014, "whip", .04), "thread")
     b.hi(toothed(sweep([(0, y, 0) for y in np.linspace(0, BITE + .06, 60)], np.full(60, THICK - .02), 110), 0, 1), "wood"); b.hi(collar(BITE), "bark")
     b.hi(cut_end(THIN).move(y=LONG - .02), "wood"); b.hi(spiral(THIN).move(y=LONG + .015), "ring")
     # Rings at the bare wood, because it bends there.

@@ -33,5 +33,7 @@ export const swing: Recipe[] = [
     drops(o, r, 0.12, 1, 26, 420, 1900, 0.8); room(o, 0.1, 0.5, 3500); } },
   { name: "restart", seconds: 0.95, lufs: -21, takes: 2, make(o, r, n) { for (let i = 0; i < 7; i++) plop(o, r, i * 0.06, 260 * 1.17 ** i + 10 * n, 0.45 + 0.05 * i); thump(o, r, 0.46, 0.7, 0.9); leaves(o, r, 0.48, 0.35, 9, 0.7); drops(o, r, 0.5, 0.35, 5, 900, 2200, 0.4); } }, // bubbles rise, and he sits on the flag tree again
   // ------------------------------------------------ signs of the way
+  { name: "sight.open", seconds: 0.5, lufs: -26, takes: 2, make(o, r, n) { for (let i = 0; i < 5; i++) { plop(o, r, i * 0.05, (420 + 15 * n) * 1.14 ** i, 0.5); leaves(o, r, i * 0.05, 0.05, 2, 0.8); } } }, // petals
+  { name: "sight.shut", seconds: 0.5, lufs: -26, takes: 2, make(o, r, n) { for (let i = 0; i < 4; i++) { tone(o, { at: i * 0.06, f: [[0, (640 - 15 * n) * 0.86 ** i], [0.05, (520 - 15 * n) * 0.86 ** i]], rise: 0.004, fall: 0.08, gain: 0.5 }); leaves(o, r, i * 0.06, 0.05, 2, 0.8); } brush(o, r, 0.2, 0.25, 900, 500, 0.6); } },
   { name: "goal", seconds: 0.5, lufs: -20, make(o, r) { thump(o, r, 0, 0.8, 1); wood(o, r, 0, 460, 0.6); for (const t of [0.13, 0.2, 0.27]) strain(o, r, t, 0.04, 700, 900, 0.8); drive(o, 2.2); filter(o, "low", 5000); } }, // a patch is pressed on, and three quick stitches hold it
 ];

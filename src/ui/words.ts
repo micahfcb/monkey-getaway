@@ -7,20 +7,23 @@ export const TITLE = 'Monkey Getaway'
 export const MONKEY_NAMES: Record<MonkeyId, string> = { yaya: 'Ya Ya Ya', tiny: 'Tiny', long: 'Long Arms', heavy: 'Big One', bouncy: 'Bouncy' }
 /** What each of them can do better (src/sim/rush/monkeys.ts). */
 export const GIFT_LINES: Record<MonkeyId, string> = {
-  yaya: 'He leads the way!', tiny: 'Tiny darts to the side, very fast!', long: 'Long Arms grabs bananas from the next path!', heavy: 'Big One is soft. The first bump bounces off!', bouncy: 'Bouncy jumps very high!',
+  yaya: 'He leads the way!', tiny: 'Tiny darts to the side, very fast!', long: 'Long Arms grabs bananas from the next path!', heavy: 'Big One is soft. Flying balls bounce off!', bouncy: 'Bouncy jumps very high!',
 }
 export const BOSS_NAMES: Record<BossId, string> = { beaver: 'Beaver', loop: 'Lu the Loop', soccer: 'Soccer Ball', poop: 'Giant Poop' }
 export const PLACE_NAMES = { pond: 'Pond', river: 'River', ocean: 'Ocean', volcano: 'Volcano' } as const
-export const nameOf = (stop: Stop): string => (stop.boss ? BOSS_NAMES[stop.boss] : `${PLACE_NAMES[stop.place]} ${stop.number}`)
+export const nameOf = (stop: Stop): string => (stop.level.practice ? 'First swings' : stop.boss ? BOSS_NAMES[stop.boss] : `${PLACE_NAMES[stop.place]} ${stop.number}`)
 
 export const WORDS = {
   play: 'Play', next: 'Next', again: 'Again', back: 'Back', map: 'Map', pause: 'Pause', settings: 'Settings', goOn: 'Go on',
-  music: 'Music', sound: 'Sound', calm: 'Calm', startOver: 'Start over', reallyStartOver: 'Lose all badges?', keep: 'Keep',
+  music: 'Music', sound: 'Sound', calm: 'Calm', buttons: 'Buttons', startOver: 'Start over', reallyStartOver: 'Lose all badges?', keep: 'Keep',
   monkeys: 'Monkeys', previous: 'Before', following: 'After', newFriend: 'New friend!', notYet: 'Not yet', secret: 'A secret!', broken: 'Oh no! Again?', turn: 'Turn me sideways',
   sewn: 'More is coming!', prizes: 'Find more prizes', stillSewing: 'Somebody is still sewing here. Come back soon!',
-  up: 'Swipe up!', down: 'Swipe down!', left: 'Swipe left!', right: 'Swipe right!', key: 'Grab that vine!', way: 'Someone is in the way!',
+  up: 'Swipe up!', down: 'Swipe down!', left: 'Swipe left!', right: 'Swipe right!', key: 'Grab that vine!', hole: 'Go through his middle!', string: 'Jump for his bananas!', way: 'Someone is in the way!', learned: 'You can do it!', skip: 'Skip',
   queens: 'Queens', careful: 'The queens are gone. Be careful!', queenBack: 'A queen is back!', bananas: 'Bananas', friends: 'Friends', loading: 'Loading',
 } as const
+
+/** The same with the buttons on. */
+export const PRESSES = { up: 'Jump up!', down: 'Slide down!', left: 'Go left!', right: 'Go right!' } as const
 
 const bananas = (n: number): string => `${n} ${n === 1 ? 'banana' : 'bananas'}`
 export type Prize = 'through' | 'friends' | 'queens'

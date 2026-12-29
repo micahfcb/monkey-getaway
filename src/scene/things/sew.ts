@@ -14,6 +14,8 @@ export type Copy = {
   flutter?: (x: number) => number;
   /** Leaves of a light twin: plain green without seams, so the relief of the picture stays off. */
   round?: boolean;
+  /** A rock of the rush: it dives when he has passed it (skin.ts). */
+  sinks?: boolean;
 };
 const PLAIN: Dye = [1, 1, 1];
 
@@ -28,7 +30,7 @@ export function sew(model: Model, copies: Copy[]): BufferGeometry {
       p.fromBufferAttribute(a.position, i); const k = at + i, dye = c.dye?.((p.y - box.min.y) / tall) ?? PLAIN;
       life[k * 4] = clamp(c.sway?.(p.x, p.y) ?? 0) * 255; life[k * 4 + 1] = clamp(c.flutter?.(p.x) ?? 0) * 255;
       for (let j = 0; j < 3; j++) color[k * 4 + j] = clamp(dye[j] / BRIGHT) * 255; color[k * 4 + 3] = 255;
-      p.applyMatrix4(c.matrix).toArray(position, k * 3); n.fromBufferAttribute(a.normal, i); n.applyMatrix3(turned).normalize(); life[k * 4 + 2] = c.round ? 60 : 255; normal[k * 4] = n.x * 127; normal[k * 4 + 1] = n.y * 127; normal[k * 4 + 2] = n.z * 127;
+      p.applyMatrix4(c.matrix).toArray(position, k * 3); if (c.sinks) life[k * 4 + 3] = 1 + clamp((p.z - c.matrix.elements[14]) / 4 + 0.5) * 254; n.fromBufferAttribute(a.normal, i); n.applyMatrix3(turned).normalize(); life[k * 4 + 2] = c.round ? 60 : 255; normal[k * 4] = n.x * 127; normal[k * 4 + 1] = n.y * 127; normal[k * 4 + 2] = n.z * 127;
       uv[k * 2] = a.uv.getX(i) * 65535; uv[k * 2 + 1] = a.uv.getY(i) * 65535; for (let j = 0; j < 4; j++) flag[k * 4 + j] = a.aFlag.getComponent(i, j) * 255 + 0.5;
     }
     for (let i = 0; i < all; i++) index[end++] = g.index!.getX(i) + at;

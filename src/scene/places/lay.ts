@@ -20,6 +20,16 @@ export type Lay = {
   falls: boolean;
   /** Share of each kind of plant, 0 to 1. */
   plants: { trees: number; reeds: number; stones: number; meadow: number };
+  /** Sand along the water, in metres. The patchwork begins behind it. */
+  beach: number;
+  /** Open sea to the right and ahead, as far as one sees. The coast lies so many metres beside the bank of the rules, and ends in a headland behind the friends. Small isles of sand carry the palms. */
+  sea?: { coast: number; isle: number; /** How much coral and shells lie around, 1 is normal. */ reef: number };
+  /** Warm felt and satin that glow, in place of water. It creeps along so many metres in a second. */
+  lava?: number;
+  /** Lanterns on poles beside the way: metres from one to the next. */
+  lanterns?: number;
+  /** `clouds`: size, and how much the sun lights their edges. `hills`: height of the far hills. `stars`: how many felt stars hang there on threads. `cone`: the great volcano stands on the horizon. */
+  sky: { clouds: number; edge: number; hills: number; stars: number; cone?: true; /** A round moon in place of the sun with its rays. */ moon?: true };
   /** What swims on the water: share of lilies, and the colours of the leaves. */
   floats: { lilies: number; leaves: number[] };
 };

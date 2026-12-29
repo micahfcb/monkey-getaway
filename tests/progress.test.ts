@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { afterWin, erased, fresh, missingStop, nextStop, onMap, openStops, openStore, prizesOf, repaired, type Progress } from '../src/game/progress.ts'
+import { afterRun, afterWin, erased, fresh, missingStop, nextStop, offersPractice, onMap, openStops, openStore, prizesOf, repaired, skipped, type Progress } from '../src/game/progress.ts'
 import { createGame } from '../src/sim/index.ts'
 import { LEVELS_BY_NAME } from '../src/sim/rush/levels/index.ts'
 import { PLACES, stopsOf, WAY, type Stop } from '../src/sim/rush/way.ts'
@@ -11,21 +11,21 @@ const box = (start: Record<string, string> = {}): Storage => {
   const data = new Map(Object.entries(start))
   return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v) }, removeItem: (k: string) => { data.delete(k) } } as Storage
 }
-/** The whole way, also the places whose levels are not there yet. */
-const whole: Stop[] = PLACES.map((p) => ({ ...p, level: { id: `test ${p.name}`, boss: p.boss } as Level }))
+/** The whole way behind the practice, also the places whose levels are not there yet. */
+const whole: Stop[] = PLACES.slice(1).map((p) => ({ ...p, level: { id: `test ${p.name}`, boss: p.boss } as Level }))
 const won = (p: Progress, stop: Stop, { bananas = 10, caught = 4, misses = 0 } = {}): Progress => {
   const s = createGame(WAY[0].level); s.level = stop.level; s.bananas = bananas; s.rush!.caught = caught; s.stats.misses = misses; return afterWin(p, s)
 }
 
 test('the order of the places, and which boss follows which', () => {
-  assert.deepEqual(PLACES.map((p) => p.name), ['pond1', 'pond2', 'pond3', 'beaver', 'river1', 'river2', 'river3', 'loop', 'ocean1', 'ocean2', 'ocean3', 'ball', 'volcano1', 'volcano2', 'poop'])
+  assert.deepEqual(PLACES.map((p) => p.name), ['swings', 'pond1', 'pond2', 'pond3', 'beaver', 'river1', 'river2', 'river3', 'loop', 'ocean1', 'ocean2', 'ocean3', 'ball', 'volcano1', 'volcano2', 'poop'])
   // A name in the list and the level behind it belong together.
   for (const x of WAY) { assert.equal(x.level, LEVELS_BY_NAME[x.name]); assert.equal(x.level.boss, x.boss); assert.equal(x.level.place, x.place) }
   assert.equal(new Set(WAY.map((x) => x.level.id)).size, WAY.length)
 })
 test('the way ends before the first place that is not there yet', () => {
   const some = Object.fromEntries(PLACES.filter((p) => p.name !== 'river2').map((p) => [p.name, {} as Level]))
-  assert.deepEqual(stopsOf(some).map((x) => x.name), ['pond1', 'pond2', 'pond3', 'beaver', 'river1'])
+  assert.deepEqual(stopsOf(some).map((x) => x.name), ['swings', 'pond1', 'pond2', 'pond3', 'beaver', 'river1'])
 })
 test('places open one after the other, and behind them hangs one cover', () => {
   let p = fresh()
@@ -61,24 +61,36 @@ test('each boss sets his friend free, once', () => {
   whole.filter((x) => x.boss).forEach((x, i) => { p = won(p, x); assert.deepEqual(p.monkeys, ['yaya', ...list.slice(0, i + 1).flat()]); assert.equal(won(p, x).monkeys.length, p.monkeys.length) })
 })
 test('the save comes back as it was', () => {
-  const storage = box(), store = openStore(storage), p: Progress = { ...won(fresh(), WAY[0]), settings: { music: false, sound: true, reducedMotion: true } }
+  const storage = box(), store = openStore(storage), p: Progress = { ...won(fresh(), WAY[0]), settings: { music: false, sound: true, reducedMotion: true, buttons: false } }
   store.save(p); assert.deepEqual(openStore(storage).load(), p); assert.ok(storage.getItem('monkey-getaway:v2')); assert.equal(STORAGE_KEY, 'monkey-getaway:v2')
 })
 test('everybody begins again, and only the switches of the first version come along', () => {
   const old = JSON.stringify({ levels: { 'pond-1': { goals: { friends: true }, bananas: 40 } }, monkeys: ['yaya', 'tiny'], monkey: 'tiny', stages: { beaver: 2 }, skill: 1, settings: { music: false, sound: false, reducedMotion: true } })
   const storage = box({ 'monkey-getaway:v1': old })
-  assert.deepEqual(openStore(storage).load(), { ...fresh(), settings: { music: false, sound: false, reducedMotion: true } })
+  assert.deepEqual(openStore(storage).load(), { ...fresh(), settings: { music: false, sound: false, reducedMotion: true, buttons: false } })
   assert.equal(storage.getItem('monkey-getaway:v1'), old, 'the old save stays as it is')
 })
 test('one broken value costs only itself', () => {
   const id = WAY[0].level.id, p = repaired({ done: { [id]: { friends: 'yes', queens: true, bananas: -5 }, x: null }, monkeys: ['tiny', 'cat', 7], monkey: 'cat', settings: { music: 0, sound: false } })
   assert.deepEqual(p.done[id], { through: true, friends: false, queens: true, bananas: 0 }); assert.deepEqual(p.monkeys, ['yaya', 'tiny']); assert.equal(p.monkey, 'yaya')
-  assert.deepEqual(p.settings, { music: true, sound: false, reducedMotion: false })
+  assert.deepEqual(p.settings, { music: true, sound: false, reducedMotion: false, buttons: false })
   for (const x of [null, 3, 'x', [], { done: [] }]) assert.deepEqual(repaired(x), fresh())
 })
 test('to start over keeps the switches', () => {
-  const p = { ...won(fresh(), WAY[0]), settings: { music: false, sound: true, reducedMotion: false } }; assert.deepEqual(erased(p), { ...fresh(), settings: p.settings })
+  const p = { ...won(fresh(), WAY[0]), settings: { music: false, sound: true, reducedMotion: false, buttons: false } }; assert.deepEqual(erased(p), { ...fresh(), settings: p.settings })
 })
 test('whoever beat a boss before his friend was saved has the friend', () => {
   const boss = WAY.find((x) => x.boss === 'beaver')!; assert.deepEqual(repaired({ done: { [boss.level.id]: {} } }).monkeys, ['yaya', 'tiny'])
+})
+test('the practice comes first, and whoever is further already gets it offered once', () => {
+  assert.ok(WAY[0].level.practice); assert.equal(nextStop(fresh()), 0); assert.ok(!offersPractice(fresh()), 'it is his first place anyway')
+  const skips = skipped(fresh(), WAY[0].level.id); assert.equal(nextStop(skips), 1); assert.equal(openStops(skips), 2); assert.ok(!offersPractice(skips))
+  // A save from before there was a practice: nothing is lost, and the way goes on where it was.
+  const old = won(won(fresh(), WAY[1]), WAY[2]); assert.equal(nextStop(old), 3); assert.equal(openStops(old), 4); assert.ok(offersPractice(old)); assert.ok(!offersPractice({ ...old, offered: true }))
+  assert.notEqual(missingStop(won(skips, WAY[1], { misses: 1 })), 0, 'no prize is missing in the practice')
+})
+test('a lost run helps the next one, and a win ends the help', () => {
+  const s = createGame(WAY[1].level); s.stats.resets = 1; const { id } = s.level
+  let p = afterRun(afterRun(fresh(), s), s); assert.equal(p.help[id].lost, 2); assert.deepEqual(repaired(JSON.parse(JSON.stringify(p))), p)
+  s.phase = 'won'; p = afterRun(p, s); assert.deepEqual(p.help, {})
 })

@@ -75,6 +75,13 @@ def pond(n):
     if n == 3: h.tree(-.66, -.08, .7); h.water("#5aa3d0", -.26, 4); h.tree(.40, -.22, 1.25, "#5d9444"); h.add(S.stroke([(.02, .25), (.02, .60)], .035), "#8a5a36"); h.add(S.polygon([(.05, .58), (.05, .36), (.30, .47)], .015), "#e98bab", thread=WHITE); h.vine(-.30, .88, .0)
 
 
+def swings():
+    """The practice: he hangs from a vine, and an arrow points to each side."""
+    h = Hoop("#a9d8ee"); h.cloud(-.40, .62, .8); h.sun(.48, .58, .12); h.hill(-.6, -.62, .8, .50, "#9cc76a"); h.hill(.6, -.68, .85, .52, "#7fb455"); h.vine(0, .88, .16)
+    for k in (-1, 1): h.add(S.place(S.polygon([(.25, 0), (-.03, .25), (-.03, .11), (-.22, .11), (-.22, -.11), (-.03, -.11), (-.03, -.25)], .03), k * .57, -.04, 1, 0 if k > 0 else math.pi), "#ff9a2e", puff=.12, thread="#fffaf0")
+    toy_head("yaya", (0, -.06), .74, h.z + .10)
+
+
 def river(n):
     h = Hoop("#f6d592"); h.sun(-.42, .36, .16, "#f5a53a"); h.hill(-.7, -.30, .75, .52, "#a9a94e"); h.hill(.7, -.26, .78, .60, "#8e9a42"); bed = S.stroke([(.10, .22, .05), (-.10, .02, .12), (.16, -.30, .24), (-.05, -.85, .44)])
     r = n < 3 and h.add(bed, "#5e9fc0", "satin", puff=.05)
@@ -143,7 +150,7 @@ def poop():
 
 
 PLACES = {"pond": pond, "river": river, "ocean": ocean, "volcano": volcano}; BOSSES = {"beaver": beaver, "loop": loop, "soccer": ball, "poop": poop}
-ITEMS = {}
+ITEMS = {"hoop-swings": (540, 540, 2.25, swings)}
 for i, (p, f) in enumerate(PLACES.items()):
     for n in (1, 2, 3):
         ITEMS[f"hoop-{i * 3 + n}"] = (540, 540, 2.25, lambda f=f, n=n: f(n))

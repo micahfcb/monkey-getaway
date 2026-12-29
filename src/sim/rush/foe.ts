@@ -28,8 +28,10 @@ export type FoeRules = {
   /** Metres that the key lifts the monkey now. */
   lift?(s: Run): number
   /** For the scripted players who know the key: where one has to be, or null while nobody can know it yet, and what to press at this moment. */
-  key(s: Run): { row: number; path: number } | null
+  key(s: Run): { row: number; path: number; /** And what he does there, if not only being there. */ move?: 'leap' | 'slide' } | null
   now(s: Run): Command | null
+  /** For the checker: what is wrong with a bend. Only for a boss whose key is not a place `*`. */
+  bad?(level: Level, bend: { from: number; to: number }): string[]
 }
 /** One round: its rows, from the first to the one after the last. Stage 0 is the short way to him: no key, no leaves at its end. */
 export type Bend = { from: number; to: number; stage: number }
@@ -74,13 +76,13 @@ export const marksOf = (s: Run): Mark[] => s.level.course!.marks
 export const bendAt = (s: Run, z = s.rush.z): Bend => { const { bends } = foeOf(s), row = z / PATHS.row; return bends.find((b) => row < b.to) ?? bends[bends.length - 1] }
 
 /** Metres where the first round begins, for whoever tries again and has seen the way to him. */
-export const roundAt = (level: Level): number => zOf(level.course!.foe!.bends.find((b) => b.stage === 1)!.from)
-/** At the start of a run. */
-export function meet(s: Run): void {
+export const roundAt = (level: Level, stage = 1): number => zOf(level.course!.foe!.bends.find((b) => b.stage === stage)!.from)
+/** At the start of a run. `hearts`: those that are left from the try before. */
+export function meet(s: Run, hearts = FOE.hearts): void {
   const { rules } = foeOf(s)
   s.down = s.level.vines.map(() => false)
-  s.rush.foe = { hearts: FOE.hearts, round: 0, veil: 0, z: 0, lead: rules.lead, side: 0, look: 0, ready: marksOf(s).map(() => false), ride: -1, right: false, struck: -1, idle: 0, hint: 0, key: -1 }
-  s.boss = { id: s.level.boss!, stage: 1, mode: 'show', modeTime: 0, pos: { x: 0, y: rules.stand, z: 0 }, yaw: Math.PI, dizzy: 0, parts: [{ id: 'friend', pos: { x: 0, y: 0, z: 0 }, on: true }] }
+  s.rush.foe = { hearts, round: 0, veil: 0, z: 0, lead: rules.lead, side: 0, look: 0, ready: marksOf(s).map(() => false), ride: -1, right: false, struck: -1, idle: 0, hint: 0, key: -1 }
+  s.boss = { id: s.level.boss!, stage: Math.min(3, FOE.hearts - hearts + 1) as 1 | 2 | 3, mode: 'show', modeTime: 0, pos: { x: 0, y: rules.stand, z: 0 }, yaw: Math.PI, dizzy: 0, parts: [{ id: 'friend', pos: { x: 0, y: 0, z: 0 }, on: true }] }
   start(s)
 }
 /** The boss and everything on the bend as it is at its beginning. */

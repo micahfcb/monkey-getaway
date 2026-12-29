@@ -4,7 +4,7 @@
  */
 import { between, drive, filter, hiss, loop, ring, tone, voice, walls, type Buf, type Rng } from "../render/dsp.ts";
 import type { Recipe } from "../render/recipe.ts";
-import { boing, creak, drops, plop, squeak, thump, whoosh, wood } from "./materials.ts";
+import { boing, creak, drops, plop, squeak, strain, thump, whoosh, wood } from "./materials.ts";
 
 /** Seconds from the start of each warning to its last beat. */
 export const CUES = { "truck.warn": 1.5, "jeep.warn": 1.3, "ball.warn": 1.2, "horse.warn": 1.3, "trex.warn": 1.3, "pig.warn": 1.2, "cow.warn": 1.4, "rock.warn": 1.4 } as const;
@@ -22,6 +22,11 @@ export const dangers: Recipe[] = [
   { name: "motor", seconds: 1.9, lufs: -28, loop: true, make(o, r) { for (let i = 0; i < 27; i++) { const t = i * 0.0667, g = [1, 0.75, 0.9, 0.7][i % 4]; tone(o, { at: t, f: [[0, 300], [0.05, 190]], wave: "hollow", rise: 0.004, fall: 0.075, gain: g, drive: 1.5 }); hiss(o, r, { at: t, f: 700, q: 1, rise: 0.004, fall: 0.06, gain: 0.7 * g }); } return loop(o, 1.6); } }, // 15 soft beats in a second
   { name: "truck.jump", seconds: 1.1, lufs: -20, takes: 2, make(o, r, n) { boing(o, 0, 250 + 15 * n, 0.4, 0.8); hiss(o, r, { f: [[0, 700], [0.4, 1800], [1, 700]], q: 0.9, amp: [[0, 0], [0.08, 1], [0.5, 0.5], [1, 0]] }); tone(o, { f: [[0, 260], [0.35, 400], [1, 310]], wave: "saw", vib: [23, 0.02], amp: [[0, 0], [0.05, 0.4], [0.6, 0.25], [1, 0]] }); filter(o, "low", 3800); } },
   { name: "truck.land", seconds: 0.9, lufs: -20, takes: 3, make(o, r, n) { thump(o, r, 0, 2, 1.2); squeak(o, r, 0.04, 430 + 20 * n, 0.16, 0.5); boing(o, 0.05, 230, 0.4, 0.5); hiss(o, r, { f: [[0, 1700], [0.4, 700]], q: 0.7, rise: 0.004, fall: 0.45, gain: 0.7 }); drops(o, r, 0.12, 0.6, 10, 450, 1500, 0.5); drive(o, 1.5); } },
+  // a skid, and off it goes
+  { name: "slip", seconds: 1.45, lufs: -17, takes: 3, make(o, r, n) {
+    strain(o, r, 0, 0.28, 520, 1050 + 60 * n, 1, 70); tone(o, { f: [[0, 480], [0.25, 1150 + 50 * n], [0.32, 1100]], amp: [[0, 0], [0.04, 0.5], [0.26, 0.45], [0.34, 0]], vib: [9, 0.02] });
+    for (let i = 0; i < 6; i++) { const t = 0.34 + i * 0.125 * (1 + 0.08 * i); whoosh(o, r, t, 0.13, 700 * 0.93 ** i, 1900 * 0.93 ** i, 0.75 * 0.85 ** i, 0.5); }
+    plop(o, r, 1.12, 420, 0.8); squeak(o, r, 1.14, 700, 0.18, 0.5); drive(o, 1.3); } },
   // parp-parp, and it comes
   { name: "jeep.warn", seconds: 1.35, lufs: -16.5, make(o, r) { for (const [t, len] of [[0, 0.13], [0.2, 0.2]] as const) for (const f of [392, 494]) tone(o, { at: t, f: [[0, f * 0.95], [0.03, f]], wave: "hollow", amp: [[0, 0], [0.02, 0.6], [len * 0.8, 0.5], [len, 0]], drive: 1.5 }); motor3(o, r, 0.5, 0.8, 130, 330, 1); drive(o, 1.6); } },
   { name: "jeep.pass", seconds: 0.95, lufs: -21, takes: 2, make(o, r, n) { motor3(o, r, 0, 0.9, 300 + 12 * n, 210, 0.9); whoosh(o, r, 0, 0.9, 500, 1700, 1, 0.4); } },

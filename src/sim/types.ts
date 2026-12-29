@@ -68,7 +68,7 @@ export type HazardSpec = {
 }
 
 /** A humpback bridge from bank to bank. Its top is at 4 * height * u * (1 - u), where u goes from 0 at `from` to 1 at `to`. Whoever falls on it bounces off. */
-export type Bridge = { from: Vec3; to: Vec3; height: number; width: number }
+export type Bridge = { from: Vec3; to: Vec3; height: number; width: number; /** The rush: how flat its top is. Missing: 2, a hump. */ flat?: number }
 
 export type Blocker = {
   kind: BlockerKind; pos: Vec3; size: Vec3; yaw: number
@@ -76,9 +76,19 @@ export type Blocker = {
   hole?: { y: number; radius: number }
 }
 
+/** One big, slow wave after the other. They come from ahead, `length` apart, one each `period` seconds. Before z = `from` and behind `until` the sea is calm. In the rush it is only a picture. */
+export type Swell = { height: number; period: number; length: number; from: number; until: number }
+
 export type Level = {
+  swell?: Swell
   id: string             // 'pond-1'
   number: number         // 1 to 12
+  /** The moves that he can do here. Missing: all four. Any other press does nothing, so its button is not shown. */
+  moves?: readonly Move[]
+  /** The moves that are new here. */
+  teaches?: readonly Move[]
+  /** The place where he learns: he cannot fall there. */
+  practice?: true
   place: PlaceId
   /** The rush: the jungle along the way, from so many metres on. */
   sections?: import('../scene/jungle/plan.ts').Section[]
@@ -161,8 +171,12 @@ export type RushState = {
   free: boolean
   /** What he does, for how long already, and metres over (or below) his usual way. */
   move: 'swing' | 'leap' | 'slide'; since: number; up: number
+  /** How far a slippery vine has let him down, 0 to 1. At 1 he falls off its end. */
+  goo: number
   /** He flies high from a lily pad: the share of the flight, or below 0. */
   fling: number
+  /** The zip line of the rivers that carries him, or below 0. */
+  zip: number
   /** The queens, who are his lives. `here`: she still watches him. `saver`: the one who carries him or flies off now. */
   queens: { here: boolean; pos: Vec3 }[]; saver: number | null
   /** No queen is left: one more fall, and the level begins again. */
@@ -173,6 +187,10 @@ export type RushState = {
   friend: number; caught: number
   /** Per banana of `level.trail`: is it gone? */
   eaten: boolean[]
+  /** The lesson that comes next or waits now, and the one button that should glow now, or null. The glow also comes at a place where he fell before, and when a boss can be hit. */
+  lesson: LessonState | null; glow: Move | null
+  /** The last flag that he has passed: its number in `course.flags`, or -1. */
+  flag: number
   /** Only at a boss. */
   foe?: FoeState
 }
@@ -196,6 +214,10 @@ export type FoeState = {
   idle: number; hint: 0 | 1 | 2 | 3
   /** The mark that is the key now, or -1. */
   key: number
+  /** Only the giant poop: the strings of bananas on this bend. `over`: what lies under it. `taken`: seconds since the monkey has pulled it down, or -1. */
+  strings?: { path: number; from: number; to: number; over: 'water' | 'puddle' | 'little'; taken: number }[]
+  /** The string that he wants or eats, or -1. */
+  pick?: number
 }
 
 export type GameState = {
@@ -242,23 +264,42 @@ export type GameEvent =
   | { type: 'snack'; bananas: number } | { type: 'lane'; way: -1 | 1 } | { type: 'leap' } | { type: 'slide' } | { type: 'edge'; way: -1 | 1 } | { type: 'near' }
   /** A lily pad throws him over the trees. */
   | { type: 'fling' }
+  /** He flies over the edge of a waterfall, holds on to a zip line, or comes into the rapids. */
+  | { type: 'dive' }
+  | { type: 'zip' }
+  | { type: 'rapids' }
   /** He has caught up with a friend: which one of the four. */
   | { type: 'tag'; friend: number }
   /** A golden crown: a queen comes back, or all are still here and he gets bananas. The last queen has gone. The level is lost and begins again. */
   | { type: 'crown'; back: boolean } | { type: 'last' } | { type: 'lost' }
   /** A boss of the rush: a vine tears and takes him along, and he bursts through the leaves into the next bend. */
+  /** The giant poop: the monkey has pulled down a string of bananas. `good`: not the one over the puddle. */
+  | { type: 'string'; path: number; good: boolean }
   | { type: 'tear'; vine: number } | { type: 'bend' }
+  /** The half gnawed vine, which beats him, swings and creaks. */
+  | { type: 'creak'; vine: number }
+  /** A lesson: the right press came, the `got`th of `of`. Another button than the one that is wanted: nothing happens. */
+  | { type: 'learned'; move: Move; got: number; of: number } | { type: 'nope'; move: Move }
+  /** He passes a flag. From there he goes on after his last life. */
+  | { type: 'flag'; flag: number }
 
+/** A move by the name of its button. */
+export type Move = 'left' | 'right' | 'up' | 'down'
+/** A lesson: the way waits for this press. `got` of `of` are done. `waiting`: he hangs still now, for so many seconds (`waits`). */
+export type LessonState = { wants: Move; got: number; of: number; waiting: boolean; waits: number }
 /** The four moves of the thumbs. */
 export type Command = { type: 'lane'; way: -1 | 1 } | { type: 'up' } | { type: 'down' }
 
-export type Settings = { music: boolean; sound: boolean; reducedMotion: boolean }
+/** `buttons`: four buttons on the glass instead of swipes. */
+export type Settings = { music: boolean; sound: boolean; reducedMotion: boolean; buttons?: boolean }
 export type Quality = 'low' | 'middle' | 'high'
 
 /** src/sim/index.ts exports: createGame(level, monkey, known), step(state, commands, dt) -> GameEvent[]. Fixed step 1/60. */
 /** src/scene/index.ts exports: createScene(canvas, quality): SceneApi */
 export type SceneApi = {
   load(level: Level, monkey: MonkeyId, onProgress: (done: number) => void): Promise<void>
+  /** This level comes next: its files are fetched early. */
+  expect?(level: Level): void
   /** `before` and `now` are the two latest steps, `alpha` blends them. */
   render(before: GameState, now: GameState, alpha: number, dt: number): void
   event(event: GameEvent, state: GameState): void

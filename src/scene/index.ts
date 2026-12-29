@@ -18,7 +18,7 @@ import { createGame } from "../sim/index.ts";
 import { bendOf, midOf, xOf } from "../sim/rush/shape.ts";
 import { createJungle, hides, type Jungle } from "./jungle/index.ts";
 import { jungleInput } from "./jungle/input.ts";
-import { fetchParts, makeCast, makeDen, makeThings, type Cast, type Frame, type Part, type Setup, type Things } from "./parts.ts";
+import { expect, fetchParts, makeCast, makeDen, makeThings, type Cast, type Frame, type Part, type Setup, type Things } from "./parts.ts";
 import { createPicture } from "./picture.ts";
 import { LIGHT, between, setLight, type Light } from "./places/light.ts";
 import { LAY } from "./places/lay.ts";
@@ -28,7 +28,10 @@ import { stonesOf } from "./stream.ts";
 import { createLand, type Land } from "./terrain.ts";
 import { viewOf, type Page } from "./views.ts";
 import { createVeil } from "./veil.ts";
-import { createWater } from "./water.ts";
+import { createLanterns } from "./lanterns.ts";
+import { createSeaside, reefsOf, type Seaside } from "./seaside.ts";
+import { createWater, setTide } from "./water.ts";
+import { floors } from "./floors.ts";
 import { createOpening, type Opening } from "./view/opening.ts";
 import { createWindow } from "./view/windows.ts";
 
@@ -41,7 +44,7 @@ const breathe = () => new Promise<void>((done) => { const c = new MessageChannel
 const LATE = 1.6;
 const PLACES = ["pond", "river", "ocean", "volcano"] as const;
 type World = {
-  level: Level; light: Light; land: Land; space: Space; setup: Setup; cast: Cast; things: Things; den: Part | null; follow: ReturnType<typeof createFollow>; clear: ReturnType<typeof createWindow>; opening: Opening; /** Friends whose fine form was drawn once. */ met: number; ground: Ground; rocks: Rocks | null; jungle: Jungle | null;
+  level: Level; light: Light; land: Land; space: Space; setup: Setup; cast: Cast; things: Things; den: Part | null; follow: ReturnType<typeof createFollow>; clear: ReturnType<typeof createWindow>; opening: Opening; /** Friends whose fine form was drawn once. */ met: number; ground: Ground; rocks: Rocks | null; seaside: Seaside | null; lanterns: ReturnType<typeof createLanterns> | null; jungle: Jungle | null;
   water: ReturnType<typeof createWater>; sky: ReturnType<typeof createSky>; burst: ReturnType<typeof createBurst>; crown: ReturnType<typeof createCrown>; veil: ReturnType<typeof createVeil> | null;
   bake(): void; /** The shade of the still things once more, in small steps. */ again: () => Generator<void>; baking: Generator<void> | null; /** Shade of moving things around a place, in renderer axes. */ shade(x: number, z: number): void; dispose(): void;
 };
@@ -85,8 +88,8 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
   }
 
   async function build(level: Level, monkey: MonkeyId, say: (done: number) => Promise<void>): Promise<World> {
-    const light = LIGHT[level.place], trash: { dispose(): void }[] = [], space = new Space(), lay = LAY[level.place], land = createLand(level, lay), stones = stonesOf(level, land, lay), tower = lay.lighthouse; setLight(light); picture.glow = light.glow;
-    const models = new Map<string, Promise<Model & { dispose(): void }>>(); let water: World["water"] | null = null, burst: World["burst"] | null = null;
+    const light = LIGHT[level.place], trash: { dispose(): void }[] = [], space = new Space(), lay = LAY[level.place], land = createLand(level, lay), stones = lay.sea ? reefsOf(level, land, lay) : stonesOf(level, land, lay), tower = lay.lighthouse; setLight(light); picture.glow = light.glow;
+    const models = new Map<string, Promise<Model & { dispose(): void }>>(); floors.begin(level); let water: World["water"] | null = null, burst: World["burst"] | null = null;
     const kit: Kit = {
       quality, amount: TIERS[quality].amount, get reducedMotion() { return calm; },
       loadModel(path) { let m = models.get(path); if (!m) models.set(path, (m = loadModel(path, quality))); return m; },
@@ -95,22 +98,22 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     };
     const live: Part[] = [], free = () => { for (const p of live) p.clear(); for (const t of trash) t.dispose(); for (const m of models.values()) m.then((x) => x.dispose(), () => {}); space.remove(contact.root); };
     // The files of the toys come first and unpack while the land is built, because the network is the slowest of all.
-    const toys = kit.loadModel("models/world/toys"), { goal } = level, plants = dress(level, land, lay, kit.amount), setup: Setup = { level, monkey, placements: plants.filter((o) => !(lay.flow && o.kind === "stone") && !(level.sections && hides(level.sections, o, land.shore(o.x, o.z)))), lighthouse: { x: goal.x + tower.aside, y: 0, z: goal.z + tower.behind, size: tower.size }, planet: { size: 7.5 } };
+    const toys = kit.loadModel("models/world/toys"), { goal } = level, plants = dress(level, land, lay, kit.amount), setup: Setup = { level, monkey, placements: plants.filter((o) => !((lay.flow || lay.sea) && o.kind === "stone") && !(level.sections && hides(level.sections, o, land.shore(o.x, o.z)))), lighthouse: { x: goal.x + (level.sections && lay.sea ? -26 : tower.aside), y: 0, z: goal.z + tower.behind, size: tower.size }, planet: { size: 7.5 } };
     // Its foot goes into the hill at the lowest side, so that it stands and does not float.
     setup.lighthouse.y = Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => land.height(setup.lighthouse.x + Math.sin(i * 0.785) * tower.size * 0.15, setup.lighthouse.z + Math.cos(i * 0.785) * tower.size * 0.15))) - 0.4;
     const ready = async <T extends Part>(making: Promise<T>): Promise<T> => { const p = await making; live.push(p); await p.prepare(setup); return p; };
     const parts = Promise.all([ready(makeCast(kit)), ready(makeThings(kit)), toys, makeDen(kit, level).then((d) => d && ready(Promise.resolve(d)))]); parts.catch(() => {});
     try {
-      await say(0.05); const fibre = createFibre(quality); look.uFibre.value = fibre; trash.push(fibre); const ground = await createGround(land, light, quality, breathe); trash.push(ground); await say(0.4);
-      water = createWater(level, land, light, lay, stones, quality); trash.push(water); const rocks = createRocks(land, stones, lay.flow ? plants : [], level.seed, quality); for (const x of [createFalls(land, light, level.seed), rocks]) if (x) { trash.push(x); space.add(x.root); } const jungle = level.sections ? await createJungle(jungleInput(level, level.sections, land.middle), kit, breathe) : null; if (jungle) { trash.push(jungle); space.add(jungle.root); } await breathe(); const sky = createSky(light, level.seed, quality); trash.push(sky); await breathe();
+      await say(0.05); const fibre = createFibre(quality); look.uFibre.value = fibre; trash.push(fibre); const ground = await createGround(land, light, lay, quality, breathe); trash.push(ground); await say(0.4);
+      water = createWater(level, land, light, lay, stones, quality); trash.push(water); const rocks = createRocks(land, stones, lay.flow || lay.sea ? plants : [], level.seed, quality), seaside = lay.sea ? createSeaside(level, land, stones, level.seed, TIERS[quality].amount) : null, lanterns = lay.lanterns ? createLanterns(level, land, lay.lanterns, level.seed, TIERS[quality].amount) : null; for (const x of [createFalls(land, light, level.seed), rocks, seaside, lanterns]) if (x) { trash.push(x); space.add(x.root); } const jungle = level.sections ? await createJungle(jungleInput(level, level.sections, land.middle), kit, breathe) : null; if (jungle) { trash.push(jungle); space.add(jungle.root); } await breathe(); const sky = createSky(light, lay, level.seed, quality); trash.push(sky); await breathe();
       const crown = createCrown(light), fall = createFall(renderer, quality), veil = level.course && level.boss ? createVeil() : null, follow = createFollow(), floats = createFloats(land, water, lay, stones, level.seed, TIERS[quality].amount); burst = createBurst(TIERS[quality].amount); trash.push(floats, burst, crown, fall); if (veil) { trash.push(veil); space.add(veil.root); } await say(0.55);
       const [cast, things, box, den] = await parts; await say(0.85);
-      space.add(sky.root, ground.root, water.root, contact.root, burst.root, crown.root, things.root, cast.root, floats.root); if (den) space.add(den.root);
+      space.add(sky.root, ground.root, water.root, contact.root, burst.root, crown.root, things.root, cast.root, floats.root); if (den) space.add(den.root); floors.join(space, burst.root);
       if (quality !== "low") fall.use(createCasters(space, box));
-      const { x0, x1, z0, z1 } = land.box, all = () => rocks?.root.geometry.setDrawRange(0, Infinity), bake = () => { all(); fall.bake(space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34); }, again = () => fall.steps((draw) => { all(); bare(space, draw); }, space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34);
+      const { x0, x1, z0, z1 } = land.box, all = () => { for (const x of [rocks, seaside]) x?.root.geometry.setDrawRange(0, Infinity); }, bake = () => { all(); fall.bake(space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34); }, again = () => fall.steps((draw) => { all(); bare(space, draw); }, space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34);
       const opening = createOpening(level, kit, follow, () => cast.friends!());
       follow.resize(width, height); hour = PLACES.indexOf(level.place); follow.rest(viewOf(page, level, level.number));
-      return { level, light, land, space, setup, cast, things, den, follow, clear: createWindow(), opening, met: 0, ground, rocks, jungle, water, sky, burst, crown, veil, bake, again, baking: null, shade: (x, z) => (quality === "low" ? fall.rest() : fall.follow(space, x, z)), dispose: free };
+      return { level, light, land, space, setup, cast, things, den, follow, clear: createWindow(), opening, met: 0, ground, rocks, seaside, lanterns, jungle, water, sky, burst, crown, veil, bake, again, baking: null, shade: (x, z) => (quality === "low" ? fall.rest() : fall.follow(space, x, z)), dispose: free };
     } catch (e) { free(); throw e; }
   }
 
@@ -135,7 +138,9 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
   }
   function shades(w: World, s: GameState): void {
     const put = (p: Vec3, r: number, power: number) => { const g = Math.max(0, w.land.height(p.x, p.z)); contact.add(p.x, g, p.z, p.y - g, r, power); };
-    w.cast.body(v); put({ x: v.x, y: v.y - 0.5, z: -v.z }, 0.62, 1.15);
+    w.cast.body(v);
+    // In the rush he always hangs high over the way: his shade is small and clear when he slides low, and wide and faint when he is high. Else it looks like a hole that follows the camera.
+    if (s.rush) { const g = Math.max(0, w.land.height(v.x, -v.z)), up = Math.min(1, Math.max(0, (v.y - 0.5 - g - 0.4) / 4.2)); contact.add(v.x, g, -v.z, 0, 0.32 + 0.4 * up, 0.1 + 0.8 * (1 - up) ** 2); } else put({ x: v.x, y: v.y - 0.5, z: -v.z }, 0.62, 1.15);
     // Where something will leap over his way, its shade is there before it: it grows and beats.
     if (s.rush) for (const h of s.hazards) if (h.phase === "sign") { const d = s.level.course!.dangers[h.id], big = s.level.hazards[h.id].giant ?? 1, z = midOf(d.row), x = (big > 1 ? s.rush.side : xOf(d.path)) + bendOf(z), k = Math.min(1, h.phaseTime / 0.5); contact.add(x, 0, z, 0, big * (1.5 + 0.2 * Math.sin(time * 11)) * k, 0.95); }
     for (const h of s.hazards) if (h.phase !== "away" || h.pos.y > 0.1) put(h.pos, h.kind === "ball" ? 0.5 : 1.35 * (s.level.hazards[h.id]?.giant ?? 1), 1.1); for (const f of s.flying) if (!f.landed) put(f.pos, 0.22, 0.8);
@@ -148,10 +153,11 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       world?.baking?.return(undefined); world?.dispose(); world = null; planet.y = 0; picture.setQuality(quality, true);
       const w = await build(level, monkey, say); try { if (loads++) await gather(w); await warm(w); await say(1); } catch (e) { w.dispose(); throw e; } world = w;
     },
+    expect,
     render(before, now, alpha, dt) {
       const w = world; if (!w || lost) return; const start = performance.now(), s = blend(before, now, alpha), step = Math.min(dt, 0.1);
       time += step; look.uTime.value = time; renderer.info.reset();
-      last = !!s.rush?.last && s.phase !== "arrive" && s.phase !== "won"; lightOf(w, step); w.opening.begin(step); w.follow.frame(step, s, calm); const { camera } = w.follow; planetOver(w, s); w.sky.frame(time, camera.position); w.ground.frame(camera); w.water.frame(step, camera); w.rocks?.frame(camera); w.jungle?.frame(camera); w.crown.frame(step); w.veil?.frame(s.rush?.foe?.veil ?? 0, camera.aspect);
+      last = !!s.rush?.last && s.phase !== "arrive" && s.phase !== "won"; lightOf(w, step); w.opening.begin(step); w.follow.frame(step, s, calm); if (s.rush) floors.frame(w.level, s.rush.free ? s.rush.z : s.monkey.pos.z); const { camera } = w.follow; planetOver(w, s); w.sky.frame(time, camera); w.ground.frame(camera); w.water.frame(step, camera); setTide(w.level, s.time); w.rocks?.frame(camera); w.seaside?.frame(camera); w.lanterns?.frame(camera); w.jungle?.frame(camera); w.crown.frame(step); w.veil?.frame(s.rush?.foe?.veil ?? 0, camera.aspect);
       // Her light follows her, and grows while she sees him.
       queenGlow += ((s.queen.sees || s.queen.catching ? 1 : 0.25) - queenGlow) * (1 - Math.exp(-3 * step)); toView(s.queen.pos, v); look.uQueen.value.set(v.x, v.y, v.z, 8.5); look.uQueenColor.value.w = queenGlow;
       Object.assign(frame, { dt: step, time, state: s, camera, loot: s.rush && s.phase !== "ready" ? w.opening.leader() : null }); w.things.frame(frame); w.den?.frame(frame); w.cast.frame(frame); w.cast.body(v); w.opening.frame(step, time, s, v, camera); meet(w); shades(w, s); contact.flush();
@@ -168,10 +174,12 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       else if (event.type === "tear") { const { x, y, z } = state.level.vines[event.vine].anchor; w.burst.at("leaf", { x, y: y - 1.6, z }, 16); w.burst.at("cotton", { x, y: y - 1.9, z }, 7); }
       else if (event.type === "bossHit") { const p = state.boss!.pos; w.burst.at("cotton", { ...p, y: p.y + 1.2 }, 26); w.burst.at("star", { ...p, y: p.y + 1.4 }, 16); w.burst.at("drop", p, 20); w.water.ripple(p.x, p.z, 1.6); if (!calm) w.follow.kick(1); }
       else if (event.type === "bossNo") { w.burst.at("cotton", { ...pos, z: pos.z + 0.6 }, 10); if (!calm) w.follow.kick(0.6); }
+      else if (event.type === "string") { w.burst.at("gold", { ...pos, y: pos.y + 1, z: pos.z + 2.5 }, event.good ? 12 : 4); if (!calm) w.follow.kick(0.4); }
       else if (event.type === "land") { const h = state.hazards.find((x) => x.id === event.hazard); if (h) w.burst.at("cotton", { ...h.pos, y: h.pos.y + 0.1 }, 8); }
       else if (event.type === "snack") w.burst.at("spark", { ...pos, y: pos.y + 0.3 }, 4);
       else if (event.type === "near") w.burst.at("gold", { ...pos, y: pos.y + 0.2 }, 7);
       else if (event.type === "fling") { const p = { ...pos, y: 0.2 }; w.water.ripple(p.x, p.z, 1.8); w.burst.at("drop", p, 20); w.burst.at("petal", p, 18); w.burst.at("star", { ...p, y: 1 }, 10); if (!calm) w.follow.kick(0.5); }
+      else if (event.type === "dive" || event.type === "rapids") { w.burst.at("drop", { ...pos, y: 0.4 }, 24); if (!calm) w.follow.kick(0.4); }
       else if (event.type === "lane") w.burst.at("leaf", { ...pos, y: pos.y + 0.5 }, 2);
       else if (event.type === "crown") { w.burst.at("star", pos, 14); w.burst.at("petal", pos, 16); }
       else if (event.type === "tag") { const p = w.opening.leader(); if (p) { w.burst.at("star", p, 6); w.burst.at("banana", p, 8); } if (!calm) w.follow.kick(0.5); }

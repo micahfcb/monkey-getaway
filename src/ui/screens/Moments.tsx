@@ -1,7 +1,8 @@
 /** The moments between playing: the result, loading, a turned device, and trouble. */
 import { useContext, useEffect, useState, type CSSProperties } from 'react'
 import type { Best, Prizes } from '../../game/progress.ts'
-import type { BossId, MonkeyId } from '../../sim/types.ts'
+import type { Stop } from '../../sim/rush/way.ts'
+import type { MonkeyId } from '../../sim/types.ts'
 import { Badge, Garland, Hang, Label, Page, Press, prizesOfPlace, Sounds, Unwrap } from '../parts.tsx'
 import { Pic, type PicName } from '../pic.tsx'
 import { Told, useTold } from '../Told.tsx'
@@ -11,7 +12,7 @@ import { GIFT_LINES, MONKEY_NAMES, prizeLine, WORDS } from '../words.ts'
 /** Seconds until the first prize is sewn on, between two of them, and until the new friend is unwrapped (the same as in the style sheet). */
 const FIRST = 0.35, NEXT = 0.32, FOUND = 1.5
 export type ResultProps = {
-  boss?: BossId
+  stop: Stop
   /** Won in this run, and the best that is saved now. */
   won: Prizes; best: Best
   bananas: number
@@ -26,8 +27,8 @@ export type ResultProps = {
   onChoose(who: MonkeyId): void
 }
 /** Short: what he won, and one big button to the next place. */
-export function Result({ boss, won, best, bananas, record, friends, newFriend, onNext, onAgain, onMap, onChoose }: ResultProps) {
-  const play = useContext(Sounds), kinds = prizesOfPlace(boss), [quick, setQuick] = useState(false), [chosen, setChosen] = useState(false), { told, tell, hop } = useTold()
+export function Result({ stop, won, best, bananas, record, friends, newFriend, onNext, onAgain, onMap, onChoose }: ResultProps) {
+  const play = useContext(Sounds), { boss } = stop, kinds = prizesOfPlace(stop), [quick, setQuick] = useState(false), [chosen, setChosen] = useState(false), { told, tell, hop } = useTold()
   useEffect(() => {
     if (quick) return
     const clocks = kinds.flatMap((k, i) => (won[k] ? [setTimeout(() => play('star'), (FIRST + i * NEXT) * 1000 + 160)] : []))
@@ -35,7 +36,7 @@ export function Result({ boss, won, best, bananas, record, friends, newFriend, o
     return () => clocks.forEach(clearTimeout)
   }, [quick])
   // Two prizes of a boss hang wide apart: his friend is between them.
-  const wide = newFriend ? 47 : 33
+  const wide = newFriend ? 42 : 33
   return (
     <Page name="result" onPointerDown={() => setQuick(true)}>
       <Garland />
@@ -57,8 +58,8 @@ export function Result({ boss, won, best, bananas, record, friends, newFriend, o
         )
       })}
       <Told told={told} />
-      <Press pic="b-map" label={WORDS.map} sound="back" className="thumb left" onTap={onMap} />
-      <Press pic="b-again" label={WORDS.again} className="thumb beside" onTap={onAgain} />
+      <Hang x={13} side="left" drop={15} size={15} late={0.1}><Press pic="b-map" label={WORDS.map} sound="back" onTap={onMap} /></Hang>
+      <Press pic="b-again" label={WORDS.again} className="thumb left" onTap={onAgain} />
       <Press pic="go-next" label={WORDS.next} main className="thumb right on" onTap={onNext} />
     </Page>
   )

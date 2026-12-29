@@ -29,7 +29,7 @@ export function Pause({ queens, friends, bananas, onGoOn, onAgain, onMap, onSett
   )
 }
 
-const SWITCHES = [['music', 'b-music', WORDS.music], ['sound', 'b-sound', WORDS.sound], ['reducedMotion', 'b-swing', WORDS.calm]] as const
+const SWITCHES = [['music', 'b-music', WORDS.music], ['sound', 'b-sound', WORDS.sound], ['reducedMotion', 'b-swing', WORDS.calm], ['buttons', 'go-right', WORDS.buttons]] as const
 export function Options({ settings, onChange, onErase, onBack }: { settings: Settings; onChange(s: Settings): void; onErase(): void; onBack(): void }) {
   const [sure, setSure] = useState(false)
   return (
@@ -41,7 +41,7 @@ export function Options({ settings, onChange, onErase, onBack }: { settings: Set
           <Pic name="board" />
           <div className="switches">
             {SWITCHES.map(([key, pic, word]) => (
-              <button key={key} type="button" role="switch" aria-checked={settings[key]} className="switch" onClick={() => onChange({ ...settings, [key]: !settings[key] })}>
+              <button key={key} type="button" role="switch" aria-checked={!!settings[key]} className="switch" onClick={() => onChange({ ...settings, [key]: !settings[key] })}>
                 <Pic name={key === 'sound' && !settings.sound ? 'b-sound-off' : pic} className="what" /><span>{word}</span>
                 <span className="slot"><Pic name="slot-off" /><Pic name="slot-on" className="lit" /><Pic name="knob" className="knob" /></span>
               </button>

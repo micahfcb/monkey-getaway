@@ -2,9 +2,12 @@
 .display { position: absolute; inset: 0; pointer-events: none; transition: opacity 160ms; --monkey-x: 50vw; --monkey-y: 52vh; }
 .display.away { opacity: 0; visibility: hidden; }
 
-/* ---------- The queens: his lives ---------- */
-.queens { position: absolute; left: calc(var(--u) * 3 + var(--safe-l)); top: calc(var(--u) * 1.5 + var(--safe-t)); display: flex; --wide: calc(var(--u) * 19); --step: calc(var(--u) * 17.5); }
-.queen { position: relative; display: block; width: var(--wide); margin-right: calc(var(--step) - var(--wide)); }
+/* ---------- The queens: his lives. Four or five take no more room than three. ---------- */
+.queens { position: absolute; left: calc(var(--u) * 3 + var(--safe-l)); top: calc(var(--u) * 1.5 + var(--safe-t)); display: flex; --wide: calc(var(--u) * 17.5); --step: calc(var(--u) * 16.3); }
+.queens[data-seats="4"] { --wide: calc(var(--u) * 14.5); --step: calc(var(--u) * 12.6); }
+.queens[data-seats="5"] { --wide: calc(var(--u) * 12.5); --step: calc(var(--u) * 10.3); }
+.queen:not([hidden]) { display: block; }
+.queen { position: relative; width: var(--wide); margin-right: calc(var(--step) - var(--wide)); }
 .queen > .pic, .queen > .dive { position: absolute; left: 0; top: 0; }
 .queen > .raw { position: relative; }
 .crowned, .dive, .queen[data-state="there"] > .raw, .queen[data-state="gone"] > .whole { opacity: 0; }
@@ -56,19 +59,19 @@
 .bananas .thing { position: absolute; left: calc(var(--u) * -.5); top: 50%; width: calc(var(--u) * 10); margin-top: calc(var(--u) * -5.2); }
 .bananas > span:last-child { position: absolute; inset: 0 calc(var(--u) * 1.5) calc(var(--u) * .5) calc(var(--u) * 8.5); display: grid; place-items: center; font-size: calc(var(--u) * 6); font-variant-numeric: tabular-nums; }
 
-/* ---------- The swipe that is wanted now ---------- */
-/* An arrow glides the way that the thumb should go, again and again, with a trail behind it. It stands where the thumbs rest, and it is no button. */
-.guide { --far: calc(var(--u) * 24); --x: 0; --y: 0; position: absolute; width: calc(var(--u) * 21); aspect-ratio: 1; bottom: calc(var(--u) * 7 + var(--safe-b)); pointer-events: none; opacity: 0; transition: opacity 160ms; }
-.guide.called { opacity: 1; }
-.guide[data-move="left"] { --x: -1; left: calc(var(--u) * 28 + var(--safe-l)); }
-.guide[data-move="right"] { --x: 1; right: calc(var(--u) * 28 + var(--safe-r)); }
-.guide[data-move="up"] { --y: -1; right: calc(var(--u) * 8 + var(--safe-r)); }
-.guide[data-move="down"] { --y: 1; right: calc(var(--u) * 8 + var(--safe-r)); bottom: calc(var(--u) * 30 + var(--safe-b)); }
-.guide > i { position: absolute; inset: 30%; border-radius: 50%; background: #fff4c2; box-shadow: 0 0 calc(var(--u) * 3) calc(var(--u) * 1.5) #fff4c2; opacity: .7; }
-.guide.called > .pic { animation: glide 1.15s cubic-bezier(.5, 0, .2, 1) infinite; }
-.guide.called > i { animation: trail 1.15s cubic-bezier(.5, 0, .2, 1) infinite; }
-@keyframes glide { 0% { transform: scale(.8); opacity: 0; } 14% { transform: scale(1); opacity: 1; } 72%, 82% { transform: translate(calc(var(--x) * var(--far)), calc(var(--y) * var(--far))); opacity: 1; } 100% { transform: translate(calc(var(--x) * var(--far)), calc(var(--y) * var(--far))); opacity: 0; } }
-@keyframes trail { 0% { opacity: 0; } 20% { opacity: .75; } 80% { transform: translate(calc(var(--x) * var(--far) * .6), calc(var(--y) * var(--far) * .6)) scale(calc(1 + var(--x) * var(--x) * 1.4), calc(1 + var(--y) * var(--y) * 1.4)); opacity: .5; } 100% { transform: translate(calc(var(--x) * var(--far) * .6), calc(var(--y) * var(--far) * .6)); opacity: 0; } }
+/* ---------- The moves ---------- */
+/* The left thumb goes left, the right thumb goes right: one very large button in each lower corner. Up and down lie above them, where the thumb rolls to without leaving the tablet. */
+.move { pointer-events: auto; position: absolute; aspect-ratio: 1; border-radius: 50%; }
+.move[data-move="left"] { width: calc(var(--u) * 31); left: calc(var(--u) * 1 + var(--safe-l)); bottom: calc(var(--u) * 1 + var(--safe-b)); }
+.move[data-move="right"] { width: calc(var(--u) * 31); right: calc(var(--u) * 1 + var(--safe-r)); bottom: calc(var(--u) * 1 + var(--safe-b)); }
+.move[data-move="up"] { width: calc(var(--u) * 24); right: calc(var(--u) * 8 + var(--safe-r)); bottom: calc(var(--u) * 32 + var(--safe-b)); }
+.move[data-move="down"] { width: calc(var(--u) * 24); left: calc(var(--u) * 8 + var(--safe-l)); bottom: calc(var(--u) * 32 + var(--safe-b)); }
+.move.absent { visibility: hidden; }
+/* Held: pressed into the cloth, with a ring of light. Without a transition, so it is in the very next picture. */
+.move > .pic { transition: transform 170ms var(--spring); }
+.move.held > .pic { transform: scale(.88, .85); transition-duration: 0s; }
+.move::after { content: ""; position: absolute; inset: 1%; border-radius: 50%; border: calc(var(--u) * 1.1) solid #fff4c2; opacity: 0; transition: opacity 260ms; }
+.move.held::after { opacity: .95; transition-duration: 0s; }
 
 /* ---------- After the last fall ---------- */
 .over .veil { background: radial-gradient(ellipse at 50% 50%, rgb(255 190 110 / .30), rgb(74 38 48 / .62)); }
@@ -83,6 +86,5 @@
 .over > .at2 { left: calc(50% + var(--s) * 29); top: calc(50% - var(--s) * 3); animation-delay: -260ms; }
 .over > .at3 { left: calc(50% + var(--s) * 43); animation-delay: -340ms; }
 @keyframes giggle { from { transform: translateY(2%) rotate(-3deg); } to { transform: translateY(-3%) rotate(3deg); } }
-.over > .small-back { left: calc(var(--s) * 5 + var(--safe-l)); bottom: calc(var(--s) * 4 + var(--safe-b)); width: calc(var(--s) * 16); }
 .over > .big-again { right: calc(var(--s) * 5 + var(--safe-r)); bottom: calc(var(--s) * 3 + var(--safe-b)); width: calc(var(--s) * 34); }
 .over > .big-again > .pic { animation: breathe 1.6s ease-in-out 700ms infinite; }

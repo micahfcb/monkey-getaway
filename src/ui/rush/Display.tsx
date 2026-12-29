@@ -1,6 +1,5 @@
 /**
- * The display of the rush. Three queens at the top left are his lives, and he is steered by swipes, so the rest stays free.
- * An arrow glides over the lower middle only while a move is being taught.
+ * The display of the rush. The queens at the top left are his lives. He is steered by swipes, so the rest stays free. Whoever switches them on has four buttons in the lower corners.
  * It gets one small state in every picture, compares it with the last one, and touches the page only where something has changed.
  * A state of a queen is one word on her element. Each of them ends as a still picture, so nothing here needs a clock.
  */
@@ -9,14 +8,14 @@ import type { BossId, MonkeyId } from '../../sim/types.ts'
 import { Press } from '../parts.tsx'
 import { Pic, type PicName } from '../pic.tsx'
 import { speak } from '../voice.ts'
-import { WORDS } from '../words.ts'
+import { PRESSES, WORDS } from '../words.ts'
 import { Foe, type FoeHandle } from './Foe.tsx'
-import type { Move } from '../../game/thumbs.ts'
+import { COMES, createPad, type Move, type Pad } from './moves.ts'
 import './rush.css'
 
 export type RushView = {
-  /** How many of them still watch over him, 0 to 3. */
-  queens: number
+  /** How many queens still watch over him, and how many there are in this run: three to five. */
+  queens: number; seats: number
   /** Nobody catches him any more. */
   last: boolean
   /** Per friend of the crew: has he caught up with them? */
@@ -30,33 +29,40 @@ export type DisplayHandle = {
   begin(view: RushView): void
   /** Call it in every picture. */
   show(view: RushView): void
-  /** A swipe or a key made this move. */
+  /** A flick or a key made this move: its button answers too, so the player learns that they are the same. */
   answer(move: Move): void
+  /** These buttons are there. `fresh`: at once. Else a new one comes in with a bounce. */
+  moves(which: readonly Move[], fresh: boolean): void
 }
 /** `leaving` ends as `gone` and `coming` as `there`. The other two are for a new run, without a movement. */
 type QueenState = 'there' | 'leaving' | 'gone' | 'coming'
 
-export const QUEENS = [0, 1, 2]
+/** The most that there can be. */
+export const QUEENS = [0, 1, 2, 3, 4]
 export const Queen = ({ i, state, late = 0 }: { i: number; state?: QueenState; /** Seconds until she comes. */ late?: number }) => (
   <span className="queen" data-state={state} style={{ '--i': i, '--late': `${late}s` } as React.CSSProperties}>
     <Pic name="queen-off" className="raw" /><Pic name="queen-on" className="whole" /><Pic name="queen-crown" className="crowned" />
     <span className="dive"><Pic name="queen-dive" /></span>
   </span>
 )
-const MOVES: Move[] = ['left', 'right', 'up', 'down']
+const MOVES: [Move, string][] = [['left', PRESSES.left], ['right', PRESSES.right], ['up', PRESSES.up], ['down', PRESSES.down]]
 
 type Props = {
   hidden: boolean
+  /** Four buttons instead of swipes. */
+  buttons: boolean
   /** The four whom he chases. */
   crew: readonly MonkeyId[]
+  onMove(move: Move): void
   onPause(): void
   /** Is movement switched off? */
   calm(): boolean
 }
-export const Display = memo(function Display({ ref, hidden, crew, onPause, calm }: Props & { ref: Ref<DisplayHandle> }) {
+export const Display = memo(function Display({ ref, hidden, buttons: pressed, crew, onMove, onPause, calm }: Props & { ref: Ref<DisplayHandle> }) {
   const root = useRef<HTMLDivElement>(null), queens = useRef<HTMLDivElement>(null), friends = useRef<HTMLDivElement>(null), number = useRef<HTMLSpanElement>(null), count = useRef<HTMLDivElement>(null), foe = useRef<FoeHandle>(null)
-  const buttons = useRef({} as Record<Move, HTMLElement>).current
-  const now = useRef({ queens: -1, last: false, friends: crew.map(() => false), bananas: -1, hops: new Map<HTMLElement, Animation>() }).current
+  const buttons = useRef({} as Record<Move, HTMLButtonElement>).current, pad = useRef<Pad>(null)
+  const now = useRef({ queens: -1, seats: 0, moves: new Set<Move>(), last: false, friends: crew.map(() => false), bananas: -1, hops: new Map<HTMLElement, Animation>() }).current
+  const props = useRef({ hidden, pressed, onMove }); props.current = { hidden, pressed, onMove }
 
   /** One small hop. It is made once for each element, and then only started again. */
   const hop = (el: HTMLElement) => {
@@ -65,10 +71,25 @@ export const Display = memo(function Display({ ref, hidden, crew, onPause, calm 
     if (!a) now.hops.set(el, a = el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2, .88)', offset: 0.25 }, { transform: 'scale(.95, 1.09)', offset: 0.55 }, { transform: 'scale(1)' }], { duration: 340, easing: 'ease-out' }))
     a.currentTime = 0; a.play()
   }
-  /** The swipe that an arrow asks for has come. */
-  const answer = (move: Move) => { if (buttons[move].classList.contains('called')) hop(buttons[move]) }
+  const answer = (move: Move) => {
+    const el = buttons[move]; let a = now.hops.get(el)
+    // It begins pressed: a tap that is shorter than one picture still shows.
+    if (!a) now.hops.set(el, a = el.animate([{ transform: 'scale(.84)' }, { transform: 'scale(.84)', offset: 0.3 }, { transform: 'scale(1.07)', offset: 0.65 }, { transform: 'scale(1)' }], { duration: 260 }))
+    a.currentTime = 0; a.play()
+  }
+
+  const moves = (which: readonly Move[], fresh: boolean) => {
+    let other = false
+    for (const [m] of MOVES) {
+      const here = which.includes(m), el = buttons[m]; if (here === now.moves.has(m)) continue
+      other = true; el.classList.toggle('absent', !here); if (here) now.moves.add(m); else now.moves.delete(m)
+      if (here && !fresh && !calm()) el.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.32, 1.24)', offset: 0.3 }, { transform: 'scale(.86, .92)', offset: 0.5 }, { transform: 'scale(1.12, 1.08)', offset: 0.7 }, { transform: 'scale(.97)', offset: 0.86 }, { transform: 'none' }], { duration: COMES, easing: 'ease-out' })
+    }
+    if (other) pad.current?.forget()
+  }
 
   const paint = (v: RushView, fresh: boolean) => {
+    if (v.seats !== now.seats) { now.seats = v.seats; queens.current!.dataset.seats = String(v.seats); for (const i of QUEENS) (queens.current!.children[i] as HTMLElement).hidden = i >= v.seats }
     if (v.queens !== now.queens) {
       const had = now.queens; now.queens = v.queens
       for (const i of QUEENS) {
@@ -82,9 +103,15 @@ export const Display = memo(function Display({ ref, hidden, crew, onPause, calm 
     if (v.bananas !== now.bananas) { const more = v.bananas > now.bananas; now.bananas = v.bananas; number.current!.textContent = String(v.bananas); if (more && !fresh) hop(count.current!) }
     for (let i = 0; i < now.friends.length; i++) if (v.friends[i] !== now.friends[i]) { const got = now.friends[i] = !!v.friends[i], el = friends.current!.children[i] as HTMLElement; el.classList.toggle('on', got); if (got && !fresh) hop(el) }
   }
-  useImperativeHandle(ref, (): DisplayHandle => ({ begin: (v) => paint(v, true), show: (v) => paint(v, false), answer }))
+  useImperativeHandle(ref, (): DisplayHandle => ({ begin: (v) => paint(v, true), show: (v) => paint(v, false), answer, moves }))
 
-  useEffect(() => () => { for (const a of now.hops.values()) a.cancel(); now.hops.clear() }, [])
+  useEffect(() => {
+    const it = pad.current = createPad({ area: root.current!.closest<HTMLElement>('.stage')!, buttons, has: (m) => props.current.pressed && now.moves.has(m), live: () => !props.current.hidden, onMove(move) { answer(move); props.current.onMove(move) } })
+    return () => { it.dispose(); for (const a of now.hops.values()) a.cancel(); now.hops.clear() }
+  }, [])
+
+  // Without buttons they have no size, and with them they need one.
+  useEffect(() => pad.current?.forget(), [pressed])
 
   return (
     <div ref={root} className={`display ${hidden ? 'away' : ''}`} aria-hidden={hidden || undefined}>
@@ -96,8 +123,8 @@ export const Display = memo(function Display({ ref, hidden, crew, onPause, calm 
         <div ref={count} className="bananas" role="status" aria-label={WORDS.bananas}><Pic name="tag" /><Pic name="banana" className="thing" /><span ref={number}>0</span></div>
       </div>
       <Press pic="b-pause" label={WORDS.pause} onTap={onPause} className="halt" />
-      {MOVES.map((move) => (
-<span key={move} ref={(el) => { if (el) buttons[move] = el }} className="guide" data-move={move} aria-hidden><i /><Pic name={`go-${move}`} /></span>
+      {MOVES.map(([move, label]) => (
+        <button key={move} ref={(el) => { if (el) buttons[move] = el }} type="button" className="move absent" data-move={move} aria-label={label} tabIndex={-1} onClick={(e) => { if (e.detail === 0 && !hidden) { answer(move); onMove(move) } /* a helper program */ }}><Pic name={`go-${move}`} /></button>
       ))}
     </div>
   )

@@ -14,7 +14,7 @@ function goesAsOne(s: Shader, stem: string, unless: string): void {
   s.fragmentShader = s.fragmentShader.replace("void main() {", "varying vec3 vStem;\nvoid main() {").replace("shadeWindow(vW);", `${unless} { shadeWindow(vW); shadeWindow(vStem); }`);
 }
 
-/** Things in the land. `aLife`: x sways in the wind, y flutters like a flag (how far from the pole), z how much of the relief shows.
+/** Things in the land. `aLife`: x sways in the wind, y flutters like a flag (how far from the pole), z how much of the relief shows, w above 0: it dives when it is passed, and w tells where its middle is.
  *  `crown`: for copies of a tree top. When the trunk below fades to free the view, the whole top goes with it, so no branch is left in the air. */
 export function standingSkin(kit: Kit, m: Model, crown = false): MeshLambertMaterial {
   // One model covers a stone, another a house. So the wool lies over the world here, from the side that a surface faces, and hairs have one size everywhere.
@@ -27,8 +27,10 @@ export function standingSkin(kit: Kit, m: Model, crown = false): MeshLambertMate
       s.vertexShader = s.vertexShader.replace("void main() {", "attribute vec4 aLife; varying float vRelief;\nvoid main() {").replace("#include <begin_vertex>", `vec3 transformed = position; vRelief = aLife.z;
         float gust = sin(uTime * .9 + position.x * .13 - position.z * .17), shiver = sin(uTime * 2.7 + position.x * 1.9 + position.z * 1.3 + position.y);
         transformed.x += aLife.x * (.20 * gust + .05 * shiver + .05); transformed.z += aLife.x * .10 * sin(uTime * 1.1 + position.x * .21); transformed.y += aLife.x * .03 * shiver;
-        float wave = uTime * 5.2 - aLife.y * 6.5; transformed.z += aLife.y * .24 * sin(wave); transformed.y += aLife.y * (.05 * sin(wave * .5) - .10 * aLife.y);`);
-      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vRelief;\nvoid main() {").replace("#include <normal_fragment_maps>", "vec3 plain = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(plain, normal, vRelief));").replace("//@surface", `albedo *= ${BRIGHT}; ${wool}\n//@surface`);
+        float wave = uTime * 5.2 - aLife.y * 6.5; transformed.z += aLife.y * .24 * sin(wave); transformed.y += aLife.y * (.05 * sin(wave * .5) - .10 * aLife.y);
+        // A rock of the rush dives into the water as soon as he has passed it, so it never fills the lens.
+        if (aLife.w > 0.) { float gap = cameraPosition.z - position.z + ((aLife.w * 255. - 1.) / 254. - .5) * 4.; transformed.y -= 8. * (1. - smoothstep(3.3, 5.7, gap)) * step(-12., gap); if (gap < 6.4) vRelief = 2.; }`);
+      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vRelief;\nvoid main() {").replace("#include <normal_fragment_maps>", "vec3 plain = normal;\n#include <normal_fragment_maps>\nnormal = normalize(mix(plain, normal, min(vRelief, 1.)));").replace("shadeWindow(vW);", "if (vRelief < 1.01) shadeWindow(vW);").replace("//@surface", `albedo *= ${BRIGHT}; ${wool}\n//@surface`);
     } },
   });
 }
@@ -38,7 +40,9 @@ export function movingSkin(kit: Kit, m: Model): MeshLambertMaterial {
   return finish(new MeshLambertMaterial({ map: m.color, normalMap: m.relief }), {
     kind: "vertex", rim: 1, near: true, fibre: kit.quality === "low" ? 0 : PILE,
     extra: { name: "moving", change(s) {
-      s.vertexShader = s.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_BATCHING_COLOR\nif (abs(aFlag.w * 8. - 4.) > .5) vColor = vec4(1.);\n#endif");
+      s.vertexShader = s.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\nvPaint = vec3(0.);\n#ifdef USE_BATCHING_COLOR\nif (vColor.r > 1.5) { vPaint = vColor.rgb - 2.; vColor = vec4(1.); } else if (abs(aFlag.w * 8. - 4.) > .5) vColor = vec4(1.);\n#endif").replace("void main() {", "varying vec3 vPaint;\nvoid main() {");
+      // A colour above 2 repaints all that is red on a toy, and leaves its yellow, glass and wheels.
+      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying vec3 vPaint;\nvoid main() {").replace("//@surface", "if (vPaint.r + vPaint.g + vPaint.b > 0.) { float red = smoothstep(.25, .6, (albedo.r - max(albedo.g, albedo.b)) / max(albedo.r, .02)); albedo = mix(albedo, vPaint * (.35 + 1.1 * albedo.r), red); }\n//@surface");
     } },
   });
 }
@@ -47,20 +51,42 @@ export function movingSkin(kit: Kit, m: Model): MeshLambertMaterial {
  * Vines. Each copy hangs along its own matrix, and the shader adds what a stiff copy cannot do.
  * `aHang`: xy sideways belly of the cord, zw how far the loose end trails. `aMood`: x flowers open, y the hand squeezes, z lit as the next vine, w half gnawed through (2.1 m below the branch, BITTEN in vines.ts).
  * `aRole` of a point: xyz the place where a flower sits, w 0 cord and leaf, 1 open flower, 2 closed flower.
+ * w also says for cord 0, leaf 0.2 and glowing knot 0.4, so each world can dye them.
  */
-export function vineSkin(kit: Kit, m: Model, grip: number): MeshLambertMaterial {
+export type Dress = "pond" | "river" | "ocean" | "volcano";
+/** Colours of cord, leaves (up to three) and open flowers in a world, in linear light. All of them are lighter than what stands behind. Missing: as in the picture. */
+const DRESS: Record<Dress, { cord?: string; leaves?: [string, string, string]; flower?: string }> = {
+  pond: {},
+  // The canyon: autumn has come to the leaves.
+  river: { leaves: ["vec3(.58, .17, .035)", "vec3(.44, .09, .03)", "vec3(.40, .34, .05)"] },
+  // The sea: a light ship's rope with leaves of kelp and pearl white blossoms.
+  ocean: { cord: "vec3(.92, .77, .52)", leaves: ["vec3(.02, .36, .28)", "vec3(.05, .42, .20)", "vec3(.02, .30, .32)"], flower: "vec3(.95, .86, .82)" },
+  // The volcano: a dark cord. Warm knots glow on it.
+  volcano: { cord: "vec3(.34, .22, .46)" },
+};
+export function vineSkin(kit: Kit, m: Model, grip: number, dress: Dress = "pond"): MeshLambertMaterial {
+  const { cord, leaves, flower } = DRESS[dress], dyed = dress !== "pond", none = "vec3(0.)";
   return finish(new MeshLambertMaterial({ map: m.color, normalMap: m.relief }), {
     kind: "vertex", rim: 1, near: "hero", fibre: kit.quality === "low" ? 0 : PILE,
-    extra: { name: "vine", change(s) {
-      s.vertexShader = s.vertexShader.replace("void main() {", "attribute vec4 aHang, aMood, aRole; varying float vLit, vRaw;\nvoid main() {").replace("#include <begin_vertex>", `vec3 transformed = position;
+    extra: { name: `vine ${dress}`, change(s) {
+      s.vertexShader = s.vertexShader.replace("void main() {", "attribute vec4 aHang, aMood, aRole; varying float vLit, vRaw, vKey;\nvoid main() {").replace("#include <begin_vertex>", `vec3 transformed = position;
         float open = aRole.w < .5 ? 1. : aRole.w < 1.5 ? aMood.x : 1. - aMood.x;
         if (aRole.w > .5) transformed = aRole.xyz + (transformed - aRole.xyz) * open;
         float down = -transformed.y / ${grip.toFixed(3)}, past = max(down - 1., 0.), off = transformed.y + ${grip.toFixed(3)}, dent = off / .11, bulge = (abs(off) - .21) / .10;
         float raw = (transformed.y + 2.1) / .3; vRaw = aRole.w < .5 && length(transformed.xz) < .16 ? aMood.w * exp(-raw * raw * raw * raw) : 0.; transformed.xz *= 1. - .6 * aMood.w * exp(-raw * raw * 5.) * step(aRole.w, .5);
         transformed.xz *= 1. + aMood.y * (.26 * exp(-bulge * bulge) - .30 * exp(-dent * dent));
         transformed.xz += aHang.xy * 4. * down * (1. - min(down, 1.)) + aHang.zw * past * 4.6;
-        transformed.y += past * past * 3. * length(aHang.zw); vLit = aMood.z;`);
-      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vLit, vRaw;\nvoid main() {").replace("//@surface", "albedo = mix(albedo, vec3(.92, .72, .42), smoothstep(.25, .6, vRaw));\n//@surface").replace("//@done", "outgoingLight += albedo * vec3(1., .92, .55) * vLit;\n//@done");
+        transformed.y += past * past * 3. * length(aHang.zw); vLit = aMood.z; vKey = aMood.w;`);
+      if (dyed) {
+        s.vertexShader = s.vertexShader.replace("void main() {", `varying vec4 vDye;
+void main() {
+        float one = fract(aRole.y * 3.7);
+        vDye = aRole.w < .1 ? vec4(${cord ?? none}, 0.) : aRole.w < .3 ? vec4(${leaves ? `one < .4 ? ${leaves[0]} : one < .7 ? ${leaves[1]} : ${leaves[2]}` : none}, 0.) : aRole.w < .5 ? vec4(1., .56, .26, 1.) : vec4(${flower ?? none}, -1.);`);
+        // The light and dark of the picture stays, only its hue is new. A flower keeps its heart.
+        s.fragmentShader = s.fragmentShader.replace("void main() {", "varying vec4 vDye;\nvoid main() {").replace("//@surface", `if (vDye.x > 0.) { float most = max(albedo.r, max(albedo.g, albedo.b)); albedo = vDye.w > .5 ? vDye.rgb : vDye.w < -.5 ? mix(albedo, vDye.rgb * min(most * 1.25, 1.1), smoothstep(.1, .3, albedo.r - albedo.g) * smoothstep(.02, .1, albedo.b)) : vDye.rgb * clamp(.35 + most * 1.5, .4, 1.35); }
+//@surface`).replace("//@done", "if (vDye.w > .5) outgoingLight = mix(outgoingLight, vDye.rgb * (1. + .8 * face * face), .8);\n//@done");
+      }
+      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vLit, vRaw, vKey;\nvoid main() {").replace("//@surface", "if (vKey > .5) { float lum = max(albedo.r, max(albedo.g, albedo.b)); albedo = vec3(1., .50, .04) * clamp(.45 + lum * 1.3, .5, 1.3); }\n        albedo = mix(albedo, vec3(1., .86, .62), smoothstep(.25, .6, vRaw));\n//@surface").replace("//@done", "outgoingLight += albedo * (vec3(1., .92, .55) * vLit + vKey * .35);\n//@done");
     } },
   });
 }

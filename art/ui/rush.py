@@ -7,20 +7,39 @@ GOLD, DEEP_GOLD = "#ffcb35", "#e8962a"
 
 # ------------------------------------------------------------ the four moves
 
-# A wide head with a straight back and a slim, long shaft: so the way is still clear when the eye sees only a blur.
-ARROW = S.polygon([(.81, 0), (.14, .67), (.14, .15), (-.74, .15), (-.74, -.15), (.14, -.15), (.14, -.67)], .06)
-# Turn in quarters, button, its thread and its edge, arrow, thread of the arrow. A dark arrow on a light button, or a light one on a dark button.
+ARROW = S.polygon([(.74, 0), (.02, .58), (.02, .24), (-.52, .24), (-.52, -.24), (.02, -.24), (.02, -.58)], .09)
+# Turn in quarters, button, its thread and its edge, arrow, thread of the arrow. Each move has a color of its own, so a child who cannot read knows its button from the corner of the eye.
 MOVES = {
-    "left": (2, CREAM, "#c79a63", "#dcb77f", "#d63a1e", "#ffe6bd"), "right": (0, CREAM, "#c79a63", "#dcb77f", "#d63a1e", "#ffe6bd"),
+    "left": (2, "#e2452b", "#ffe6bd", "#ffd9b8", "#fffaf0", "#eba48c"), "right": (0, "#3b9a45", "#eaf7c8", "#d9efb4", "#fffaf0", "#93c78f"),
     "up": (1, SUN, WHITE, "#fbe3a6", "#4a2f86", "#f0e2ff"), "down": (3, "#2f78c8", WHITE, "#d5e8f6", "#fffaf0", "#6fa3d8"),
 }
 
 
 def move(name):
-    """The arrow is the whole picture: a child knows the way from the corner of the eye."""
-    quarter, color, thread, edge, dye, seam = MOVES[name]
-    b = Piece(S.circle(0, 0, 1), FULL, "linen", color, puff=.30, seam=.07, thread=thread, piping=edge, res=260)
-    Piece(S.place(ARROW, 0, 0, 1, quarter * math.pi / 2), FULL, "felt", dye, puff=.34, under=b, z=.02, edge=.10, seam=.075, thread=seam, step=.13, thick=.020, res=320, pucker=.7)
+    """The arrow is the picture: a child knows the way from the corner of the eye. He only rides along at its end, small."""
+    quarter, color, thread, edge, dye, seam = MOVES[name]; b = cushion(color, thread, edge, .34); turn = quarter * math.pi / 2; x, y = round(math.cos(turn)), round(math.sin(turn))
+    Piece(S.place(ARROW, x * .06, y * .06, 1, turn), FULL, "felt", dye, puff=.34, under=b, z=.02, edge=.10, seam=.085, thread=seam, step=.13, thick=.022, res=320, pucker=.7)
+    toy_head("yaya", (-x * .60, -y * .60), .62, z=.78)
+
+
+def swipe():
+    """The way of a swipe, to the right: the page turns it. No button, so nobody taps it."""
+    long = S.polygon([(1.02, 0), (.34, .58), (.34, .27), (-1.02, .19), (-1.02, -.19), (.34, -.27), (.34, -.58)], .10)
+    b = Piece(S.grow(long, -.09), LONG, "felt", "#fffaf0", puff=.10, res=300, edge=.08)
+    Piece(long, LONG, "felt", "#ff9a2e", puff=.26, under=b, z=.02, seam=.10, thread=WHITE, step=.15, thick=.026, res=320, pucker=.7)
+
+
+LONG = (-1.25, -.8, 1.25, .8)
+THUMB = (-1.1, -1.9, 1.1, 1.9)
+
+
+def thumb():
+    """A left hand as it holds the tablet: the fingers are rolled in, and the thumb goes to the glass. Its tip is at (-.30, 1.35). The page turns it, and mirrors it for the right hand."""
+    skin, n = "#f2c79a", "#a8683a"; o = dict(res=260)
+    for i, x in enumerate((.60, .66, .62, .52)): Piece(S.stroke([(-.10, -.02 - i * .30), (x, -.04 - i * .30)], .37, smooth=False), THUMB, "felt", skin, puff=.22, seam=.06, thread=n, step=.12, thick=.018, z=.02 + .01 * i, **o)
+    Piece(S.join(S.stroke([(-.42, -.35), (-.52, .30), (-.34, .84), (-.30, 1.08)], .50), S.box(-.38, -.48, .86, 1.10, .34), soft=.10), THUMB, "felt", skin, puff=.34, seam=.07, thread=n, step=.12, thick=.02, z=.14, **o)
+    Piece(S.box(-.30, 1.10, .27, .32, .12), THUMB, "satin", "#ffe9e0", puff=.05, z=.44, **o)
+    Piece(S.box(-.08, -1.27, 1.56, .52, .14), THUMB, "linen", "#3a629a", puff=.16, z=.20, seam=.08, thread=WHITE, step=.13, thick=.02, piping="#e8d8b8", **o)
 
 
 # ------------------------------------------------------------ the queens
@@ -80,6 +99,7 @@ SITS = {"clavL": (0, 0, 10), "armL": (0, 0, 22), "foreL": (0, 0, 40), "clavR": (
 
 ITEMS = {
     **{f"go-{n}": (420, 420, R, (lambda n=n: move(n))) for n in MOVES},
+    "swipe": (480, 300, 2.5, swipe), "thumb": (330, 570, 2.2, thumb),
     "queen-on": (420, 460, 2.5, queen_on), "queen-off": (420, 460, 2.5, queen_off), "queen-crown": (420, 460, 2.5, lambda: (gold(.1), bead(0, .57, .09, "#e8447a", .32))), "queen-dive": (420, 420, 2.5, queen_dive),
     "splash": (640, 520, 2.75, splash),
 }

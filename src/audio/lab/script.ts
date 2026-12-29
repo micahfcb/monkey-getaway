@@ -22,11 +22,12 @@ export function still(l: Level = level(), monkey: MonkeyId = "yaya"): GameState 
 const p = { x: 1, y: 0, z: 4 };
 /** Every event of the contract, some of them twice where they have two meanings. */
 export const ALL: Record<string, GameEvent> = {
-  "grab, clean": { type: "grab", vine: 1, clean: true }, "grab, rough": { type: "grab", vine: 1, clean: false }, lane: { type: "lane", way: 1 }, leap: { type: "leap" }, slide: { type: "slide" }, fling: { type: "fling" }, bend: { type: "bend" }, edge: { type: "edge", way: 1 }, tear: { type: "tear", vine: 1 },
-  snack: { type: "snack", bananas: 1 }, "snack, twelfth": { type: "snack", bananas: 12 }, near: { type: "near" }, tag: { type: "tag", friend: 0 }, "crown, one more": { type: "crown", back: false }, "crown, back": { type: "crown", back: true }, last: { type: "last" }, lost: { type: "lost" },
+  "grab, clean": { type: "grab", vine: 1, clean: true }, "grab, rough": { type: "grab", vine: 1, clean: false }, lane: { type: "lane", way: 1 }, leap: { type: "leap" }, slide: { type: "slide" }, fling: { type: "fling" }, zip: { type: "zip" }, dive: { type: "dive" }, rapids: { type: "rapids" }, bend: { type: "bend" }, edge: { type: "edge", way: 1 }, tear: { type: "tear", vine: 1 },
+  snack: { type: "snack", bananas: 1 }, "snack, twelfth": { type: "snack", bananas: 12 }, string: { type: "string", path: 1, good: true }, near: { type: "near" }, tag: { type: "tag", friend: 0 }, "crown, one more": { type: "crown", back: false }, "crown, back": { type: "crown", back: true }, last: { type: "last" }, lost: { type: "lost" },
   sign: { type: "sign", hazard: 0 }, active: { type: "active", hazard: 0 }, land: { type: "land", hazard: 0 }, bump: { type: "bump", hazard: 0 }, wall: { type: "wall", pos: p },
   "fall, seen": { type: "fall", seen: true }, "fall, unseen": { type: "fall", seen: false }, catch: { type: "catch" }, splash: { type: "splash", pos: p, water: true }, plop: { type: "splash", pos: p, water: false }, restart: { type: "restart", vine: 0 }, arrive: { type: "arrive" }, won: { type: "won" },
   "bossMode, chew": { type: "bossMode", mode: "chew" }, "bossMode, warn": { type: "bossMode", mode: "warn" }, "bossMode, slide": { type: "bossMode", mode: "slide" }, bossHit: { type: "bossHit", stage: 1 }, bossNo: { type: "bossNo", pos: p }, bossWon: { type: "bossWon" },
+  "learned, once": { type: "learned", move: "up", got: 1, of: 3 }, "learned, all": { type: "learned", move: "up", got: 3, of: 3 }, nope: { type: "nope", move: "up" }, flag: { type: "flag", flag: 0 }, creak: { type: "creak", vine: 1 },
 };
 export const KINDS: HazardKind[] = ["truck", "jeep", "ball", "horse", "trex", "pig", "cow", "rock"];
 /** Stands beside one hazard of a kind, so that all of it is close. */

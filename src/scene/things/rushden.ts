@@ -64,13 +64,13 @@ export function createRushDen(kit: Kit): Part {
     const { course, vines } = s.level, foe = s.rush!.foe!, all = course!.marks; let near: Vec3 | null = null, id = -1;
     all.forEach((m, i) => { if (m.sign !== "*" || !foe.ready[i]) return; const v = course!.vine[m.row][m.path]; if (v === null || s.down![v]) return; const { anchor } = vines[v]; if (anchor.z > s.rush!.z - 3) { near = anchor; id = v; } });
     b.splinters.forEach(({ id: chip, o }, i) => {
-      b.show(chip, !!near); if (!near) return; const a = (i / SPLINTERS) * Math.PI * 2, up = i % 2 ? 1 : -1, [sx, sz] = tremble(time);
-      o.position.set(near.x + Math.sin(a) * 0.19 + sx * (BITTEN / 4.3), near.y - BITTEN + up * 0.13, -near.z + Math.cos(a) * 0.19 + sz * (BITTEN / 4.3)); o.rotation.set(0, a, 0, "YXZ"); o.rotateX(-up * 0.9); o.scale.set(1.1, 1.1, 1.9); b.put(chip, o);
+      b.show(chip, !!near); if (!near) return; const a = (i / SPLINTERS) * Math.PI * 2, up = i % 2 ? 1 : -1, [sx, sz] = tremble(time, near.z - s.rush!.z);
+      o.position.set(near.x + Math.sin(a) * 0.32 + sx * (BITTEN / 4.3), near.y - BITTEN + up * 0.13, -near.z + Math.cos(a) * 0.32 + sz * (BITTEN / 4.3)); o.rotation.set(0, a, 0, "YXZ"); o.rotateX(-up * 0.9); o.scale.set(1.8, 1.8, 3); b.put(chip, o);
     });
     // Chips fly from his teeth.
     const { pos, mode } = s.boss!; if (mode === "gnaw") { spot.x = pos.x + foe.look * 1.6; spot.y = pos.y + 3.8; spot.z = pos.z - 0.4; } b.chips.frame(dt, mode === "gnaw" ? spot : null);
     // Who gets nowhere sees the friend point once: sparks fly from the cage to that vine.
-    if (foe.hint < 1) { b.pointed = false; b.point = 9; } else if (!b.pointed && near && foe.key >= 0) { b.pointed = true; b.point = 0; }
+    if (foe.hint < 1 || foe.key < 0) { b.pointed = false; b.point = 9; } else if (near && (!b.pointed || (foe.hint >= 2 && b.point >= 1.3))) { b.pointed = true; b.point = foe.hint >= 2 && b.pointed ? 0.7 : 0; }
     if (b.point < 1.3 && id >= 0 && near) { b.point += dt; if ((b.sparks -= dt) <= 0) { b.sparks = 0.05; const k = Math.min(1, b.point / 0.9), to = near as Vec3; raftAt(s, spray); spray.x += (to.x - spray.x) * k; spray.z += (to.z - spray.z) * k; spray.y += 1.2 + (to.y - BITTEN - spray.y - 1.2) * k + Math.sin(Math.PI * k); kit.burst("gold", spray, k < 1 ? 2 : 4); } }
   }
   return {

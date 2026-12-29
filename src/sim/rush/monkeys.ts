@@ -10,18 +10,18 @@ export type Gift = {
   leap: number; high: number
   /** So far to the side he reaches a banana, in metres. The next path is 2.7 away. */
   arms: number
-  /** So many bumps on each way only make him bounce. A missing vine is no bump. */
-  bounces: number
+  /** These dangers bounce off him (the signs of course.ts). */
+  soft: string
 }
-const USUAL: Gift = { aside: SIDE.time, leap: LEAP.time, high: 1, arms: FRUIT.near, bounces: 0 }
+const USUAL: Gift = { aside: SIDE.time, leap: LEAP.time, high: 1, arms: FRUIT.near, soft: '' }
 export const GIFTS: Record<MonkeyId, Gift> = {
   yaya: USUAL,
   /** Quick: he darts aside. */
   tiny: { ...USUAL, aside: 0.13 },
   /** His arms pick the bananas of the next path, too. */
   long: { ...USUAL, arms: 3.1 },
-  /** So thick and soft that the first bump of each way does nothing to him. */
-  heavy: { ...USUAL, bounces: 1 },
+  /** So thick and soft that flying balls bounce off his belly. */
+  heavy: { ...USUAL, soft: 'oO' },
   /** He leaps higher and longer. */
   bouncy: { ...USUAL, leap: 0.86, high: 1.25 },
 }

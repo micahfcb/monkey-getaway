@@ -17,6 +17,7 @@ export const light: Light = {
 export const lay: Lay = {
   bank: { high: 0, from: 1, to: 3 }, hills: { near: 0.75, far: 3.1, valley: 5.2 },
   lighthouse: { aside: 13, behind: 46, size: 27 },
+  beach: 0.74, sky: { clouds: 1, edge: 0, hills: 1, stars: 0 },
   flow: 0, stones: 0, falls: false,
   plants: { trees: 0.75, reeds: 0.3, stones: 0.32, meadow: 1 }, floats: { lilies: 0.62, leaves: [0x4f8a30, 0x7a9c34, 0xc98f30] },
 };

@@ -27,7 +27,7 @@ export function dress(level: Level, land: Land, lay: Lay, amount: number): Place
     for (let i = 0; i < count; i++) { const px = x + (rnd() - 0.5) * 5.5, pz = z + (rnd() - 0.5) * 5.5; if (land.shore(px, pz) < 2.6 || near(trees, px, pz, 2.5) || near(lens, px, pz, 5.6) || near(level.queenPath, px, pz, 2.6) || !free(px, pz, 2.4, 4.2) || sight(px, pz)) continue; trees.push({ x: px, z: pz }); put(shapes[(kind + (i === 2 ? 1 : 0)) % 3], px, pz, mix(0.85, 1.45, rnd()) * (1 + 0.14 * group)); }
   }
   // Clusters beside the water: reeds stand in the edge, flowers and tufts around a stone.
-  for (const line of land.outlines) for (let i = 0; i < line.length; i++) {
+  if (!lay.sea) for (const line of land.outlines) for (let i = 0; i < line.length; i++) {
     const p = line[i], q = line[(i + 1) % line.length], l = Math.hypot(q.x - p.x, q.z - p.z) || 1, chance = Math.min(1, l / 1.15); if (rnd() > chance * (amount < 0.6 ? 0.42 : 0.62)) continue;
     let nx = (q.z - p.z) / l, nz = -(q.x - p.x) / l; if (land.shore(p.x + nx * 0.6, p.z + nz * 0.6) < 0) { nx = -nx; nz = -nz; }
     const place = (kind: Placement["kind"], d: number, spread: number, size: number) => { const x = p.x + nx * d + (rnd() - 0.5) * spread, z = p.z + nz * d + (rnd() - 0.5) * spread; if (free(x, z, 0.3, 2.2) && (kind === "reed" || land.shore(x, z) > 0.45)) put(kind, x, z, size); };
@@ -38,7 +38,7 @@ export function dress(level: Level, land: Land, lay: Lay, amount: number): Place
   // Meadow: tufts and flowers in drifts, thinner away from the water.
   const drift = (x: number, z: number) => 0.5 + 0.5 * Math.sin(x * 0.42 + 1.3 * Math.sin(z * 0.23)) * Math.sin(z * 0.37 + level.seed), tries = Math.round(1500 * amount * plants.meadow);
   for (let i = 0; i < tries; i++) {
-    const z = mix(z0 - 8, z1 + 16, rnd()), x = land.middle(z) + (rnd() - 0.5) * 56, d = land.shore(x, z); if (d < 1 || rnd() > drift(x, z) * (1 - 0.7 * smooth(8, 24, d)) || !free(x, z, 0.4, 2)) continue;
+    const z = mix(z0 - 8, z1 + 16, rnd()), x = land.coast && rnd() < 0.6 ? land.coast(z) - rnd() * 24 : land.middle(z) + (rnd() - 0.5) * 56, d = land.shore(x, z); if (d < (land.coast ? lay.beach * 0.75 : 1) || rnd() > drift(x, z) * (1 - 0.7 * smooth(8, 24, d)) || !free(x, z, 0.4, 2)) continue;
     const r = rnd(); put(r < 0.6 ? "tuft" : r < 0.88 ? "flower" : r < 0.95 ? "stone" : "bush", x, z, 0.7 + rnd() * 0.7);
   }
   // Around each house: a piece of fence, hay, and a toy vehicle in its yard.

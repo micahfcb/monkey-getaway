@@ -1,6 +1,7 @@
 /** What is kept between visits. Pure functions, so it can be tested without a page. */
 import type { GameState, MonkeyId, Settings } from '../sim/types.ts'
 import { FRIEND_OF, MONKEYS, MORE, WAY, type Stop } from '../sim/rush/way.ts'
+import { helpAfter, NO_HELP, type Help } from '../sim/rush/help.ts'
 import { FRIEND } from '../sim/rush/tuning.ts'
 import { createStore } from '../store.js'
 
@@ -14,9 +15,13 @@ export type Progress = {
   /** Friends who can be played. Ya Ya Ya is always there. */
   monkeys: MonkeyId[]
   monkey: MonkeyId
+  /** By level id: how often he lost there and where he fell. The game gets easier with it, and nobody is told. */
+  help: Record<string, Help>
+  /** The map has shown the practice once to a player who had come further before there was one. */
+  offered: boolean
   settings: Settings
 }
-export const fresh = (): Progress => ({ done: {}, monkeys: ['yaya'], monkey: 'yaya', settings: { music: true, sound: true, reducedMotion: false } })
+export const fresh = (): Progress => ({ done: {}, monkeys: ['yaya'], monkey: 'yaya', help: {}, offered: false, settings: { music: true, sound: true, reducedMotion: false, buttons: false } })
 
 const things = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {})
 const number = (x: unknown, most: number): number => (Number.isFinite(x) ? Math.min(most, Math.max(0, x as number)) : 0)
@@ -24,10 +29,12 @@ const number = (x: unknown, most: number): number => (Number.isFinite(x) ? Math.
 export function repaired(raw: unknown): Progress {
   const s = things(raw), base = fresh(), settings = things(s.settings), done: Progress['done'] = {}, saved = Array.isArray(s.monkeys) ? s.monkeys : []
   for (const [id, value] of Object.entries(things(s.done))) { const b = things(value); done[id] = { through: true, friends: b.friends === true, queens: b.queens === true, bananas: number(b.bananas, 9999) } }
+  const help: Progress['help'] = {}
+  for (const [id, value] of Object.entries(things(s.help))) { const h = things(value); help[id] = { lost: number(h.lost, 99), falls: Array.isArray(h.falls) ? h.falls.filter((x): x is number => Number.isInteger(x) && x >= 0) : [] } }
   // A friend whose boss is beaten is free, whatever the list says.
   const monkeys = MONKEYS.filter((m) => m === 'yaya' || saved.includes(m) || WAY.some((x) => x.boss && FRIEND_OF[x.boss] === m && x.level.id in done))
-  const on = (key: keyof Settings) => (typeof settings[key] === 'boolean' ? (settings[key] as boolean) : base.settings[key])
-  return { done, monkeys, monkey: monkeys.find((m) => m === s.monkey) ?? 'yaya', settings: { music: on('music'), sound: on('sound'), reducedMotion: on('reducedMotion') } }
+  const on = (key: keyof Settings) => (typeof settings[key] === 'boolean' ? (settings[key] as boolean) : !!base.settings[key])
+  return { done, monkeys, monkey: monkeys.find((m) => m === s.monkey) ?? 'yaya', help, offered: s.offered === true, settings: { music: on('music'), sound: on('sound'), reducedMotion: on('reducedMotion'), buttons: on('buttons') } }
 }
 
 /** Everything goes, but the switches stay as they are. */
@@ -45,8 +52,12 @@ export function openStops(p: Progress, way: readonly Stop[] = WAY): number {
   const last = way.reduce((n, x, i) => (x.level.id in p.done ? i + 1 : n), 0)
   return Math.min(way.length, last + 1)
 }
+/** Whoever came further before there was a practice does not need it. */
+const passed = (p: Progress, x: Stop) => x.level.id in p.done || (!!x.level.practice && Object.keys(p.done).length > 0)
 /** Where the way goes on: the first place that he has not got through. `way.length` when there is none. */
-export const nextStop = (p: Progress, way: readonly Stop[] = WAY): number => { const i = way.findIndex((x) => !(x.level.id in p.done)); return i < 0 ? way.length : i }
+export const nextStop = (p: Progress, way: readonly Stop[] = WAY): number => { const i = way.findIndex((x) => !passed(p, x)); return i < 0 ? way.length : i }
+/** The practice is new to him, although he has come further. The map shows it to him once. */
+export const offersPractice = (p: Progress): boolean => !p.offered && !!WAY[0].level.practice && !(WAY[0].level.id in p.done) && Object.keys(p.done).length > 0
 /**
  * What hangs on the map, from the first pond on. `clear`: so many are uncovered. `last`: the last one that hangs there. Behind the uncovered ones it is one
  * cover, and nothing says what is under it. As long as more places will come (`more`), the end is a hoop that somebody still sews on.
@@ -56,9 +67,16 @@ export function onMap(p: Progress, way: readonly Stop[] = WAY, more = MORE): { c
   return { clear, last: Math.min(all - 1, clear) }
 }
 /** A place where a prize is still missing. He has got through all of them. */
-export const missingStop = (p: Progress, way: readonly Stop[] = WAY): number => Math.max(0, way.findIndex((x) => { const b = p.done[x.level.id]; return !b?.queens || (!x.boss && !b.friends) }))
+export const missingStop = (p: Progress, way: readonly Stop[] = WAY): number => Math.max(0, way.findIndex((x) => { const b = p.done[x.level.id]; return !x.level.practice && (!b?.queens || (!x.boss && !b.friends)) }))
 
 export const prizesOf = ({ rush, stats }: GameState): Prizes => ({ through: true, friends: rush!.caught === FRIEND.all, queens: stats.misses === 0 })
+/** A run has ended, however it ended: what helps him in the next one. */
+export function afterRun(p: Progress, state: GameState): Progress {
+  const { id } = state.level, { [id]: was = NO_HELP, ...rest } = p.help, help = helpAfter(was, state)
+  return { ...p, help: help.lost || help.falls.length ? { ...rest, [id]: help } : rest }
+}
+/** The practice counts as done when he skips it, too. */
+export const skipped = (p: Progress, id: string): Progress => ({ ...p, done: { ...p.done, [id]: p.done[id] ?? { through: true, friends: false, queens: false, bananas: 0 } } })
 /** A level or a boss is won. A boss sets his friend free. */
 export function afterWin(p: Progress, state: GameState): Progress {
   const { level } = state, best = p.done[level.id], won = prizesOf(state), friend = level.boss && FRIEND_OF[level.boss]

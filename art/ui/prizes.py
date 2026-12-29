@@ -17,6 +17,26 @@ def drawing(name):
     back, front = (outline(*x) for x in FRIENDS); whole = S.join(*(S.grow(f, .05) for f in front)); return [*(S.cut(b, whole) for b in back), *front]
 
 
+def flag(z=.0, put=lambda s: s, k=1.0, at=(0, 0), under=None):
+    """The flag that also stands on the way, on its pole."""
+    x, y = at; tube([np.array([(x - .24 * k, y + h * k, z + .04) for h in np.linspace(-.62, .70, 12)])], .06 * k, cloth("wood", "#8a5a36"), closed=False); bead(x - .24 * k, y + .74 * k, .11 * k, "#ffcb35", z + .02)
+    Piece(put(FLAG), FULL, "felt", "#ec5a3c", puff=.20 * k, z=z + .06, seam=.085 * k, thread="#ffe6bd", step=.12 * k, thick=.020 * k, res=320, piping="#b83a22")
+
+
+def flag_on(): backing(S.join(FLAG, S.grow(POLE, -.02), S.circle(-.24, .74, .13)), FULL); flag(.10)
+
+
+def flag_off():
+    """Not there yet: raw cloth, and the chalk lines of the tailor."""
+    whole = S.join(FLAG, POLE); b = Piece(S.grow(whole, .10), FULL, "linen", "#a39a86", puff=.02, res=300, edge=.05)
+    for s in (POLE, FLAG): b.chalk(s, FULL, thick=.030, dash=.12)
+
+
+def go_flag():
+    """On from the flag: the same gold button as "play", with the flag on it."""
+    cushion(SUN, WHITE, "#fbe3a6", .5); big = lambda s: S.place(s, -.20, -.06, 1.10); flag(.56, big, 1.10, (-.20, -.06))
+
+
 def prize(name, on):
     """Not won yet: raw linen, and the chalk lines of the tailor."""
     b = badge(COLOR[name], on)
@@ -41,5 +61,6 @@ def being_sewn():
 
 
 IN_CLOTH = S.circle(0, 0, .82)
-ITEMS = {**{f"goal-{n}{'' if on else '-off'}": (330, 330, 2.25, lambda n=n, on=on: prize(n, on)) for n in COLOR for on in (True, False)}, "sewn": (540, 540, 2.25, being_sewn)}
-if __name__ == "__main__": main(ITEMS, {"sewn": (0, .06)})
+ITEMS = {**{f"goal-{n}{'' if on else '-off'}": (330, 330, 2.25, lambda n=n, on=on: prize(n, on)) for n in COLOR for on in (True, False)}, "sewn": (540, 540, 2.25, being_sewn),
+         "flag-on": (330, 330, 2.1, flag_on), "flag-off": (330, 330, 2.1, flag_off), "go-flag": (520, 520, R, go_flag)}
+if __name__ == "__main__": main(ITEMS, {"sewn": (0, .06), "flag-on": (.2, .06), "flag-off": (.2, .06)})

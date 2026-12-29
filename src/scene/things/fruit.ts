@@ -1,14 +1,23 @@
 /** Bananas on the vines, exactly as many as he will get, in the air, and on the back of the friend ahead. */
 import { Quaternion, Vector3 } from "three";
+import { bendOf } from "../../sim/rush/shape.ts";
+import { PATHS } from "../../sim/rush/tuning.ts";
+import type { Level } from "../../sim/types.ts";
 import type { Frame, Setup } from "../parts.ts";
 import { smooth } from "../random.ts";
 import type { Rig, Toybox } from "./rig.ts";
+import { airborne } from "../floors.ts";
 import type { Vines } from "./vines.ts";
 
 /** Height on the vine: above his hand, so that he reaches it with the free one. */
 const HIGH = 3.0;
 /** So many bananas in the air are drawn, up to so far away. */
 export const AIR = 24, LOOT = 5; const FAR = 34;
+
+/** Bananas of the rush that hang on a string, with their path: only at the giant poop, and poopden.ts draws them. */
+export function hungUp(level: Level): { i: number; path: number }[] {
+  return (level.trail ?? []).flatMap((p, i) => { const row = level.course?.rows[Math.floor(p.z / PATHS.row)], path = Math.round((p.x - bendOf(p.z)) / PATHS.wide + 2); return row?.fruit[path] === "g" ? [{ i, path }] : []; });
+}
 
 export function createFruit(box: Toybox, vines: Vines, setup: Setup) {
   const at = new Vector3(), lean = new Quaternion();
@@ -18,7 +27,7 @@ export function createFruit(box: Toybox, vines: Vines, setup: Setup) {
     return [{ id: v.id, index: i, fruit, gone: 0, was: false }];
   });
   /** Bananas in the air. Only the next ones are toys, and each toy takes the next free banana. */
-  const trail = setup.level.trail ?? [], air = trail.length ? Array.from({ length: AIR }, () => { const r = box.make("banana"); r.body.scale.setScalar(2.1); r.body.rotation.z = 0.5; return r; }) : [], gone = trail.map(() => 0);
+  const trail = setup.level.trail ?? [], air = trail.length ? Array.from({ length: AIR }, () => { const r = box.make("banana"); r.body.scale.setScalar(2.1); r.body.rotation.z = 0.5; return r; }) : [], gone = trail.map(() => 0), hung = new Set(hungUp(setup.level).map((x) => x.i));
   /** The friend ahead has a big bunch on his back. It says why to catch him, and its yellow shows him from far away. */
   const loot = Array.from({ length: trail.length ? LOOT : 0 }, (_, i) => { const r = box.make("banana"), a = (i / (LOOT - 1) - 0.5) * 2.3; r.body.scale.setScalar(2.4); r.body.position.set(Math.sin(a) * 0.34, Math.cos(a) * 0.24, 0); r.body.rotation.z = -a; return r; });
   return {
@@ -31,9 +40,9 @@ export function createFruit(box: Toybox, vines: Vines, setup: Setup) {
       }
       const eaten = state.rush?.eaten; let used = 0;
       if (eaten) for (let i = 0; i < trail.length && used < air.length; i++) {
-        const p = trail[i], far = camera.position.z + p.z; if (far < 0) continue; if (far > FAR) break;
+        const p = trail[i], far = camera.position.z + p.z; if (far < 0 || hung.has(i)) continue; if (far > FAR) break;
         gone[i] = eaten[i] ? gone[i] + dt : 0; if (gone[i] > 0.16) continue; const r = air[used++]; r.show(true);
-        r.root.position.set(p.x, p.y + 0.08 * Math.sin(time * 3 + i), -p.z); r.root.rotation.set(0, time * 2.4 + i * 0.7, 0); r.root.scale.setScalar(Math.max(0.001, smooth(FAR, FAR - 8, far) * (gone[i] ? 1.5 * (1 - gone[i] / 0.16) : 1)));
+        r.root.position.set(p.x, p.y + airborne(setup.level, p.z) + 0.08 * Math.sin(time * 3 + i), -p.z); r.root.rotation.set(0, time * 2.4 + i * 0.7, 0); r.root.scale.setScalar(Math.max(0.001, smooth(FAR, FAR - 8, far) * (gone[i] ? 1.5 * (1 - gone[i] / 0.16) : 1)));
         // One from the next path flies over into his long arms.
         if (gone[i]) { const k = smooth(0, 0.14, gone[i]), { pos } = state.monkey; r.root.position.lerp(at.set(pos.x, pos.y, -pos.z), k); }
       }

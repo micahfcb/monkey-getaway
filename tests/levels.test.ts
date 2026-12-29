@@ -2,16 +2,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { check } from '../src/sim/rush/check.ts'
-import { blind, person, play, type Player } from '../src/sim/rush/players.ts'
+import { blind, person, play, small, type Player } from '../src/sim/rush/players.ts'
 import { MONKEYS, WAY } from '../src/sim/rush/way.ts'
 import type { MonkeyId } from '../src/sim/types.ts'
 
 const ROUNDS = 40
+/** Pond 1 only asks for steps to the side, so half of all wild tapping gets through. That is allowed there, and in the practice. */
+const EASY = ['swings', 'pond1']
 for (const { name, level, boss } of WAY) {
   const share = (make: (seed: number) => Player, monkey: MonkeyId = 'yaya', rounds = ROUNDS) => Array.from({ length: rounds }, (_, i) => play(level, make(i + 1), monkey)).filter((r) => r.done).length / rounds
-  test(`${name}: every row can be passed`, () => { for (const line of check(level)) assert.ok(!line.startsWith('traps') || line.endsWith('none'), line); if (boss) assert.ok(check(level).every((l) => /none$|fine$/.test(l)), check(level).join('\n')) })
-  for (const monkey of MONKEYS) test(`${name}: a careful player gets through as ${monkey}`, () => assert.ok(share((n) => person(0.35, 0.05, n, { knows: !!boss }), monkey) >= 0.85))
-  test(`${name}: a child gets through in a few tries`, () => { const p = share((n) => person(0.6, 0.25, n, { shaky: 0.18, knows: !!boss })); assert.ok(p >= 0.6, `${p}`) })
-  // The first level only teaches: wild tapping may get through now and then.
-  test(`${name}: nobody gets through without looking`, () => { for (const kind of ['up', 'down', 'up and down', 'sides', 'wild', 'nothing'] as const) assert.ok(share((n) => blind(kind, n)) <= (name === 'pond1' ? 0.2 : 0.1), kind) })
+  test(`${name}: every row can be passed, and nothing asks for too much`, () => { for (const line of check(level)) if (boss || /^(traps|asks)/.test(line)) assert.match(line, /(none|fine|nothing)$/) })
+  for (const monkey of MONKEYS) test(`${name}: a careful player gets through as ${monkey}`, () => assert.ok(share((n) => person(0.35, 0.05, n, { knows: !!boss }), monkey) >= 0.95))
+  test(`${name}: a small child gets through at the first try`, () => { const p = share((n) => small(n, !!boss), 'yaya', 100), least = level.practice ? 1 : boss ? 0.8 : 0.88; assert.ok(p >= least, `${p}`) })
+  if (!EASY.includes(name)) test(`${name}: nobody gets through without looking`, () => { for (const kind of ['up', 'down', 'up and down', 'sides', 'wild', 'nothing'] as const) assert.ok(share((n) => blind(kind, n)) <= 0.1, kind) })
 }

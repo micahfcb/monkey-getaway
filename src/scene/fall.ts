@@ -4,7 +4,7 @@
  *  - Moving things (hero, trucks, vines, queen): drawn small around the hero in every frame. Not on low, which has the round shade of contact.ts only.
  * Only meshes that called `throwsShade` take part.
  */
-import { AdditiveBlending, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NoBlending, NormalBlending, NoToneMapping, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
+import { AdditiveBlending, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NoBlending, NormalBlending, NoToneMapping, type Object3D, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import type { Quality } from "../sim/types.ts";
 import type { Casters } from "./casters.ts";
 import { SHADE_MOVING, SHADE_STILL } from "./kit.ts";
@@ -27,6 +27,8 @@ vec2 fallen(vec3 p) {
 
 /** Side of the moving area in metres. */
 const AREA = 26;
+/** Triangles of the still shade in one picture, and the layer of what is drawn right now. */
+const PIECE = 30000, NOW = 5;
 /** `casters`: swaps light forms in for the moving pass. */
 export function createFall(renderer: WebGLRenderer, quality: Quality) {
   let casters: Casters | null = null;
@@ -70,15 +72,17 @@ export function createFall(renderer: WebGLRenderer, quality: Quality) {
     use(c: Casters): void { casters = c; },
     /** Draws the shade of everything that stands still. Again after a lost graphics context. */
     bake(scene: Scene, x0: number, z0: number, w: number, d: number): void { for (const _ of this.steps((draw) => draw(), scene, x0, z0, w, d)); },
-    /** The same in four steps, for one picture each. The old shade stays until the last. `bare` gets the drawing and has to show everything around it. */
+    /** The same in small steps, for one picture each, so that no picture draws much more than usual. The old shade stays until the last. `bare` gets the drawing and has to show everything around it. */
     *steps(bare: (draw: () => void) => void, scene: Scene, x0: number, z0: number, w: number, d: number): Generator<void> {
       fallen.uStillArea.value.set(x0, z0, 1 / w, 1 / d);
-      const first = target(long / 2, long, false), second = target(long / 2, long, false);
+      const first = target(long / 2, long, false), second = target(long / 2, long, false), things: Object3D[] = []; scene.traverse((o) => { if (o.layers.isEnabled(SHADE_STILL) && (o as Mesh).isMesh) things.push(o); });
       try {
-      ink.color.set(0xff0000); aim(x0, z0, w, d, true); bare(() => paint(scene, first, SHADE_STILL)); yield;
       // Second channel: what hangs straight above takes away light of the sky.
-      renderer.autoClear = false; ink.blending = AdditiveBlending; ink.color.set(0x00ff00); aim(x0, z0, w, d, false); bare(() => paint(scene, first, SHADE_STILL));
-      renderer.autoClear = true; ink.blending = NormalBlending; ink.color.set(0xff0000); yield;
+      for (const above of [false, true]) for (let i = 0; i < things.length;) {
+        ink.color.set(above ? 0x00ff00 : 0xff0000); ink.blending = above ? AdditiveBlending : NormalBlending; aim(x0, z0, w, d, !above);
+        bare(() => { const { render } = renderer.info, start = render.triangles; do { renderer.autoClear = !above && i === 0; const o = things[i++]; o.layers.enable(NOW); paint(scene, first, NOW); o.layers.disable(NOW); } while (i < things.length && render.triangles - start < PIECE); });
+        renderer.autoClear = true; ink.blending = NormalBlending; ink.color.set(0xff0000); yield;
+      }
       const pass = (from: WebGLRenderTarget, to: WebGLRenderTarget, x: number, y: number) => { quad.material = blur; eye.layers.set(0); blur.uniforms.uMap.value = from.texture; blur.uniforms.uStep.value.set(x, y); renderer.setRenderTarget(to); renderer.render(stage, eye); renderer.setRenderTarget(null); };
       pass(first, second, 0.045 / w, 0); yield; pass(second, still, 0, 0.045 / d);
       } finally { first.dispose(); second.dispose(); }

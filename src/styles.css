@@ -118,6 +118,7 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .stop .done { position: absolute; right: -4%; bottom: -6%; width: 46%; }
 /* A closed stop or friend is wrapped in leaves. When it opens, the knot jumps off, and the leaves unfold and drop. */
 .flies { position: absolute; inset: 0; z-index: 1; animation: tug .3s 1.3s both; }
+/* Written out: the build loses a short form that has no name. */
 .flies > .pic { position: absolute; inset: 0; animation-duration: .75s; animation-delay: 1.55s; animation-timing-function: cubic-bezier(.5, 0, .85, .6); animation-fill-mode: both; }
 .flies > .left { transform-origin: 40% 96%; animation-name: left; }
 .flies > .right { transform-origin: 60% 96%; animation-name: right; }
@@ -157,9 +158,9 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 /* ---------- Pause, settings ---------- */
 .board { position: relative; }
 .switches { position: absolute; left: 5%; right: 5%; top: 24%; display: flex; justify-content: space-around; }
-.switch { display: grid; justify-items: center; gap: calc(var(--s) * 1.6); width: 31%; border-radius: calc(var(--s) * 4); padding: calc(var(--s) * 1) 0; }
-.switch .what { width: calc(var(--s) * 15); }
-.switch .slot { position: relative; width: calc(var(--s) * 26); }
+.switch { display: grid; justify-items: center; gap: calc(var(--s) * 1.6); width: 24%; border-radius: calc(var(--s) * 4); padding: calc(var(--s) * 1) 0; }
+.switch .what { width: calc(var(--s) * 14); }
+.switch .slot { position: relative; width: calc(var(--s) * 20); }
 .switch .lit { position: absolute; inset: 0; opacity: 0; transition: opacity 160ms; }
 .switch .knob { position: absolute; top: 8%; left: 4%; width: 48%; transition: transform 240ms var(--spring); }
 .switch[aria-checked="true"] .lit { opacity: 1; }
@@ -215,7 +216,7 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 
 /* ---------- During play ---------- */
 /* The boss and his hearts: one goes for each good hit, so everybody sees how far the fight is. */
-.foe { position: absolute; left: calc(var(--u) * 60 + var(--safe-l)); top: calc(var(--u) * 3 + var(--safe-t)); width: calc(var(--u) * 41); opacity: 0; visibility: hidden; transition: opacity 260ms; }
+.foe { position: absolute; left: calc(var(--u) * 64 + var(--safe-l)); top: calc(var(--u) * 3 + var(--safe-t)); width: calc(var(--u) * 41); opacity: 0; visibility: hidden; transition: opacity 260ms; }
 .foe.show { opacity: 1; visibility: visible; }
 .foe .face { position: absolute; left: calc(var(--u) * -4); top: 50%; width: calc(var(--u) * 17); margin-top: calc(var(--u) * -8.5); }
 .hearts { position: absolute; inset: 0 calc(var(--u) * 3.6) 0 calc(var(--u) * 13); display: flex; align-items: center; justify-content: space-between; }
@@ -228,7 +229,66 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 @keyframes call { 50% { scale: 1.16; filter: brightness(1.3) drop-shadow(0 0 calc(var(--u) * 2.5) #ffd84a); } }
 /* A word for the thumb, in the lower middle, where no path is hidden. */
 .hud-root { position: absolute; inset: 0; pointer-events: none; }
-.help.away { display: none; }
+.move.called > .pic { animation: call 520ms ease-in-out infinite; }
+.hud-root.away > :not(.display) { display: none; }
+/* The sewn hand beside a big arrow: the thumb comes down, swipes, and lifts. It stands near a lower corner, where a thumb rests. The tip of the thumb lies at 36.4 % and 21 % of its picture. */
+.hand { position: absolute; width: 0; height: 0; opacity: 0; visibility: hidden; transition: opacity 160ms, visibility 160ms, scale 260ms var(--spring); bottom: calc(var(--u) * var(--y) + var(--safe-b)); --y: 23; --x: 33; --turn: -32deg; --side: 1; }
+.hand.show { opacity: 1; visibility: visible; }
+.hand[data-at="left"] { left: calc(var(--u) * var(--x) + var(--safe-l)); --dx: -1; --dy: 0; --way: 180deg; --turn: 32deg; --side: -1; }
+.hand[data-at="right"] { right: calc(var(--u) * var(--x) + var(--safe-r)); --dx: 1; --dy: 0; --way: 0deg; }
+.hand[data-at="up"] { right: calc(var(--u) * var(--x) + var(--safe-r)); --x: 27; --y: 31; --dx: 0; --dy: -1; --way: -90deg; }
+.hand[data-at="down"] { right: calc(var(--u) * var(--x) + var(--safe-r)); --x: 27; --y: 31; --dx: 0; --dy: 1; --way: 90deg; }
+.hand.larger { scale: 1.35; }
+.hand .arrow { position: absolute; width: calc(var(--u) * 38); left: calc(var(--u) * -19); top: calc(var(--u) * -24); transform: rotate(var(--way)); }
+.hand:is([data-at="up"], [data-at="down"]) .arrow { left: calc(var(--u) * -40); top: calc(var(--u) * -12); }
+.hand .arrow .pic { filter: drop-shadow(0 0 calc(var(--u) * 1.4) rgb(255 244 194 / .9)); }
+.hand.show .arrow .pic { animation: points 1.5s ease-in-out infinite; }
+@keyframes points { 0%, 100% { transform: translateX(-3%); } 55% { transform: translateX(6%) scale(1.06); } }
+.hand > span { position: absolute; display: block; width: calc(var(--u) * 26); left: calc(var(--u) * -9.5); top: calc(var(--u) * -9.4); transform-origin: 36.4% 21%; }
+.hand.show > span { animation: swipes 1.5s infinite; }
+.hand > span > .pic { transform-origin: 36.4% 21%; transform: rotate(var(--turn)) scaleX(var(--side)); }
+@keyframes swipes {
+  0%, 100% { transform: translate(calc(var(--dx) * var(--u) * -13), calc(var(--dy) * var(--u) * -13)) scale(1.16); }
+  16%, 24% { transform: translate(calc(var(--dx) * var(--u) * -13), calc(var(--dy) * var(--u) * -13)); animation-timing-function: cubic-bezier(.4, 0, .3, 1); }
+  60%, 66% { transform: translate(calc(var(--dx) * var(--u) * 13), calc(var(--dy) * var(--u) * 13)); } 76% { transform: translate(calc(var(--dx) * var(--u) * 13), calc(var(--dy) * var(--u) * 13)) scale(1.16); }
+}
+/* With the buttons on, the thumb presses the real button, and the button sinks with it. */
+.swiped .move { display: none; }
+.pressed .hand .arrow { display: none; }
+.pressed .hand:is([data-at="left"], [data-at="right"]) { --x: 20; --y: 17; }
+.pressed .hand:is([data-at="up"], [data-at="down"]) { --x: 22; --y: 43; }
+.pressed .hand[data-at="down"] { left: calc(var(--u) * var(--x) + var(--safe-l)); right: auto; --turn: 32deg; --side: -1; }
+.pressed .hand.show > span { animation: press-show 1.1s ease-in-out infinite; }
+@keyframes press-show { 0%, 100% { transform: translateY(17%) scale(1.1); } 38%, 58% { transform: none; } }
+.move.shown > .pic { animation: sink 1.1s ease-in-out infinite; }
+@keyframes sink { 0%, 26%, 74%, 100% { transform: scale(1.06); filter: brightness(1.12) drop-shadow(0 0 calc(var(--u) * 2.5) #ffd84a); } 38%, 58% { transform: scale(.88, .85); filter: brightness(1.3) drop-shadow(0 0 calc(var(--u) * 1.5) #ffd84a); } }
+/* What a finger leaves behind: stitches, and an arrow when the swipe has counted. */
+.trail { position: absolute; inset: 0; overflow: hidden; }
+.trail > span { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.trail .pic { opacity: 0; }
+.dash .pic { width: calc(var(--u) * 5.4); margin: calc(var(--u) * -1.35) 0 0 calc(var(--u) * -2.7); }
+.flies-off .pic { width: calc(var(--u) * 17); margin: calc(var(--u) * -5.3) 0 0 calc(var(--u) * -8.5); }
+/* One little button for each time that he has done it. */
+.pips { position: absolute; --high: 48; bottom: calc(var(--u) * var(--high) + var(--safe-b)); display: flex; gap: calc(var(--u) * 1.6); opacity: 0; transition: opacity 200ms; }
+.pips.show { opacity: 1; }
+/* Right above the hand, or above the button. */
+.pips[data-at="left"] { left: calc(var(--u) * 20 + var(--safe-l)); }
+.pips[data-at="right"] { right: calc(var(--u) * 20 + var(--safe-r)); }
+.pips[data-at="up"], .pips[data-at="down"] { --high: 53; right: calc(var(--u) * 33 + var(--safe-r)); }
+.pressed .pips { --high: 34; }
+.pressed .pips[data-at="left"], .pressed .pips[data-at="down"] { left: calc(var(--u) * 4 + var(--safe-l)); right: auto; }
+.pressed .pips[data-at="right"], .pressed .pips[data-at="up"] { right: calc(var(--u) * 4 + var(--safe-r)); }
+.pressed .pips:is([data-at="up"], [data-at="down"]) { --high: 57; }
+.pips > span:not([hidden]) { display: block; width: calc(var(--u) * 8); border-radius: 50%; background: rgb(74 47 32 / .38); outline: calc(var(--u) * .5) dashed var(--thread); }
+.pips .pic { transform: scale(0); }
+.pips .on .pic { transform: none; transition: transform 380ms var(--spring); }
+.skip { pointer-events: auto; position: absolute; right: calc(var(--u) * 3 + var(--safe-r)); top: calc(var(--u) * 21 + var(--safe-t)); width: calc(var(--u) * 27); }
+.skip, .skip::before, .skip::after { border-radius: calc(var(--u) * 5); }
+.skip > span:nth-child(2) { position: absolute; inset: 0 36% 4% 6%; display: grid; place-items: center; font-size: calc(var(--u) * 5.2); }
+.skip .what { position: absolute; right: 2%; top: 50%; width: 38%; translate: 0 -50%; }
+/* Three, two, one, and the game goes on. */
+.count { position: absolute; left: 50%; top: 40%; width: calc(var(--s) * 40); translate: -50% -50%; pointer-events: none; animation: come 260ms var(--spring); }
+.count > span:last-child { font-size: calc(var(--s) * 13); }
 .help { position: absolute; opacity: 0; visibility: hidden; transition: opacity 160ms, visibility 160ms; }
 .help.show { opacity: 1; visibility: visible; }
 .help.point { left: 50%; bottom: calc(var(--u) * 5 + var(--safe-b)); translate: -50% 0; }

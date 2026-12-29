@@ -15,6 +15,7 @@
  * Only the scene writes `look`. Never write smoothstep(high, low, x): GLSL leaves it undefined.
  */
 import { Color, DataTexture, ShaderChunk, Vector2, Vector3, Vector4, type Material, type MeshLambertMaterial, type Texture } from "three";
+import { floored } from "./floors.ts";
 
 /** What a surface is made of. The order is the number that `aFlag.w` stores: w = index / 8. */
 export const KINDS = ["plush", "fabric", "satin", "felt", "canvas", "rubber", "wax"] as const;
@@ -164,7 +165,9 @@ export type Finish = {
 };
 
 /** Gives a MeshLambertMaterial the shared light, haze and grade. Call once per material. */
-export function finish(material: MeshLambertMaterial, options: Finish): MeshLambertMaterial {
+/** Every lit material comes through here, so the floors of the waterfalls join here, too. */
+export const finish = (material: MeshLambertMaterial, options: Finish): MeshLambertMaterial => floored(finished(material, options));
+function finished(material: MeshLambertMaterial, options: Finish): MeshLambertMaterial {
   const { kind, rim = 1, fibre = 0, near = false, extra } = options, each = kind === "vertex", flags = options.flags ?? each;
   material.dithering = true;
   (material as Material).customProgramCacheKey = () => `finish ${each} ${flags} ${fibre > 0} ${near} ${extra?.name ?? ""}`;

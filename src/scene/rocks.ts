@@ -37,7 +37,7 @@ export function createRocks(land: Land, stones: Stone[], loose: Placement[], see
       vec4 pile = texture2D(uFibre, (abs(wN.y) > .6 ? vW.xz : vW.xy + vW.z) * 1.3); vec3 o = normalize(vOwn.xyz); wN = normalize(wN + (pile.rgr - .5) * .45);
       float a = abs(o.x), b = abs(o.y - .1 - .15 * o.x), line = min(a, b), soft = max(fwidth(line), .004), far = 1. - smoothstep(.02, .07, soft);
       albedo = mix(vec3(.23, .21, .25), vec3(.36, .31, .29), vOwn.w) * (.72 + .5 * pile.b);
-      float moss = smoothstep(.35, .62, wN.y + .5 * o.y - .35 + .2 * sin(o.x * 5. + vOwn.w * 20.) * sin(o.z * 4.)); albedo = mix(albedo, mix(uGreen[2], uGreen[1], pile.a) * (.7 + .5 * pile.b), moss);
+      float moss = smoothstep(.35, .62, wN.y + .5 * o.y - .35 + .2 * sin(o.x * 5. + vOwn.w * 20.) * sin(o.z * 4.)); albedo = mix(albedo, .68 * mix(uGreen[2], uGreen[1], pile.a) * (.7 + .5 * pile.b), moss);
       albedo *= 1. - .5 * exp(-line * 26.) * far; float sewn = (1. - smoothstep(.016, .016 + soft, line)) * smoothstep(0., .25, sin((a < b ? atan(o.y, o.z) : atan(o.x, o.z)) * 26.)); albedo = mix(albedo, vec3(.72, .64, .5), sewn * far);
       albedo *= mix(.38, 1., smoothstep(.02, .2, vW.y + .05 * sin(vOwn.x * 9.)));`);
   } } });

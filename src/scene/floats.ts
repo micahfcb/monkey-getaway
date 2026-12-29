@@ -6,7 +6,7 @@ import { finish } from "./shade.ts";
 import type { Lay } from "./places/lay.ts";
 import type { Stone } from "./stream.ts";
 import type { Land } from "./terrain.ts";
-import { SWELL, type Water } from "./water.ts";
+import { SWELL, tide, type Water } from "./water.ts";
 
 const PINK = [0xe87a9c, 0xee9ab2, 0xf6dcdf], GOLD = 0xf3c04a, PAD = 0x3f7f3a;
 export function createFloats(land: Land, water: Water, lay: Lay, stones: Stone[], seed: number, amount: number): { root: Mesh; dispose(): void } {
@@ -38,14 +38,14 @@ export function createFloats(land: Land, water: Water, lay: Lay, stones: Stone[]
     const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0), d = land.shore(x, z); if (d > -1.2 || drifts.some((o) => Math.hypot(o.x - x, o.z - z) < 4.6)) continue; drifts.push({ x, z });
     const place = (far: number): boolean => { const a = rnd() * 6.28, r = far * Math.sqrt(rnd()), px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r, s = land.shore(px, pz); at = [px, -pz, rnd(), Math.min(1, -s / 2.5)]; return s < -0.6 && swims(px, pz); };
     if (rnd() < lay.floats.lilies && place(0.3)) lily(0.34 + rnd() * 0.16);
-    for (let i = Math.round((3 + rnd() * 5) * (0.5 + 0.5 * amount)); i > 0; i--) if (place(2.4)) { const leaf = rnd() < 0.42, l = leaf ? 0.3 : 0.2; petal(rnd() * 6.28, -l / 2, l * (0.8 + rnd() * 0.5), l * (leaf ? 0.5 : 0.8), 0.05, (leaf || lay.flow ? lay.floats.leaves : PINK)[Math.floor(rnd() * 3)]); }
+    if (lay.floats.leaves.length) for (let i = Math.round((3 + rnd() * 5) * (0.5 + 0.5 * amount)); i > 0; i--) if (place(2.4)) { const leaf = rnd() < 0.42, l = leaf ? 0.3 : 0.2; petal(rnd() * 6.28, -l / 2, l * (0.8 + rnd() * 0.5), l * (leaf ? 0.5 : 0.8), 0.05, (leaf || lay.flow ? lay.floats.leaves : PINK)[Math.floor(rnd() * 3)]); }
   }
   const g = new BufferGeometry(), put = (name: string, list: number[], size: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(list), size));
   put("position", p, 3); put("normal", n, 3); put("color", c, 3); put("aSpot", spot, 4); if (lay.flow) put("aTrip", trip, 3); 
   // Only what swims before the camera is drawn.
   const place = new Float32Array((spot.length / 4) * 3); for (let i = 0; i < spot.length / 4; i++) place[i * 3 + 2] = spot[i * 4 + 1]; const ahead = sortAhead(g, index, place, 64);
   const skin = finish(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), { kind: "felt", extra: { name: lay.flow ? "leaves" : "floats", change(s) {
-    s.uniforms.uRing = water.rings;
+    s.uniforms.uRing = water.rings; Object.assign(s.uniforms, tide);
     s.vertexShader = s.vertexShader.replace("void main() {", `${SWELL}\nattribute vec4 aSpot; ${lay.flow ? "attribute vec3 aTrip;" : ""}\nvoid main() {`).replace("#include <begin_vertex>", `
       vec2 on = aSpot.xy + vec2(sin(uTime * .21 + aSpot.z * 40.), cos(uTime * .17 + aSpot.z * 60.)) * .22 * aSpot.w; ${lay.flow ? "float trip = fract(uTime * aTrip.z + aSpot.z), sunk = smoothstep(0., .07, trip) * smoothstep(1., .93, trip); on += aTrip.xy * (trip - .5);" : "const float sunk = 1.;"} float spin = .5 * sin(uTime * .15 + aSpot.z * 30.), cs = cos(spin), sn = sin(spin);
       vec3 transformed = vec3(on.x + (position.x * cs - position.z * sn) * sunk, position.y - .1 * (1. - sunk), on.y + (position.x * sn + position.z * cs) * sunk); transformed.y += swell(transformed.xz, aSpot.w) + .02;`);

@@ -9,7 +9,7 @@ He swings on by himself at one speed. The way has up to five rows of vines, and 
 **The way:** ponds, rivers, oceans, volcano, each with a boss at its end. One list, `src/sim/rush/way.ts`, holds the order. The map shows one covered place ahead and nothing behind it.
 **Prizes of a place:** got through, all four friends caught, no queen used. A boss has the first and the last one.
 **Bosses** repeat short rounds until their three hearts are gone. Their hearts are always on the screen. Hints come only after a long time without a hit.
-**The monkeys** differ in one small thing each: Tiny darts aside faster, Long arms picks bananas from the next row, Big One bounces off his first bump, Bouncy leaps higher.
+**The monkeys** differ in one small thing each: Tiny darts aside faster, Long arms picks bananas from the next row, flying balls bounce off Big One, Bouncy leaps higher.
 
 ## Look
 Feature-animation plush with macro toy-world light. Everything is soft and squishes: short dense plush (animals), stretchy fabric that dents (hills), quilted satin (water), felt (leaves), stitched canvas and rubber (vehicles), waxy shine (banana). Never shiny plastic balls, long shaggy fur, real leaves, a flat pastel field, or a black night.

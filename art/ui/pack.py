@@ -6,13 +6,13 @@ from PIL import Image, ImageChops, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); SRC, ONLY = sys.argv[1], sys.argv[2:]
 SIGNS = ["pause", "gear", "back", "map", "sound", "sound-off", "music", "swing", "left", "right", "again"]; BOSSES = ["beaver", "loop", "soccer", "poop"]; FRIENDS = ["tiny", "long", "heavy", "bouncy"]
-# Sheet: its quality, and the width of each picture in pixels. `play` and `rush` are all that a first play needs. The map has `trip` and `foe`, and a boss needs only `foe`.
+# Sheet: its quality, and the width of each picture in pixels. `play` and `rush` are all that a first play needs, `menu` is for the settings and the pause. The result and the map have `trip`, a boss has `foe`.
 SHEETS = {
     "play": (80, {**{f"title-{n}": 330 for n in ("M", "o", "n", "k", "e", "y", "G2", "e2", "t2", "a2", "w2", "y2")}, "vine": 1240, "cord": 28, "go-play": 380, "banana": 170, "pip-on": 60, "tag": 320,
                   "tablet": 380, "needle": 200, "stitch": 56, "face-yaya": 420, **{f"b-{n}": 200 for n in SIGNS}}),
-    "menu": (74, {"go-next": 340, "board": 840, "ribbon": 720, "tag-long": 520, "knob": 140, "slot-on": 260, "slot-off": 260, **{f"goal-{g}{e}": 270 for g in ("through", "friends", "queens") for e in ("", "-off")}, **{f"face-{n}": 390 for n in FRIENDS}, **{f"face-{n}-off": 270 for n in ["yaya", *FRIENDS]}}),
-    "trip": (72, {**{f"hoop-{n}": 380 for n in range(1, 12)}, "cover": 380, **{f"cover-{n}": 210 for n in ("left", "right", "front", "knot")}, "sewn": 380}),
-    "rush": (80, {**{f"go-{n}": 240 for n in ("left", "right", "up", "down")}, "queen-on": 230, "queen-off": 230, "queen-crown": 230, "queen-dive": 280, "splash": 520, "go-again": 340}),
+    "menu": (74, {"board": 840, "tag-long": 520, "knob": 140, "slot-on": 260, "slot-off": 260, "goal-friends": 270, "goal-friends-off": 270, **{f"face-{n}": 390 for n in FRIENDS}, **{f"face-{n}-off": 270 for n in ["yaya", *FRIENDS]}}),
+    "trip": (72, {**{f"hoop-{n}": 380 for n in ("swings", *range(1, 12))}, "go-next": 340, "ribbon": 720, **{f"goal-{g}{e}": 270 for g in ("through", "queens") for e in ("", "-off")}, "cover": 380, **{f"cover-{n}": 210 for n in ("left", "right", "front", "knot")}, "sewn": 380}),
+    "rush": (80, {**{f"go-{n}": 240 for n in ("left", "right", "up", "down")}, "thumb": 200, "swipe": 260, "queen-on": 230, "queen-off": 230, "queen-crown": 230, "queen-dive": 280, "splash": 520, "go-again": 340}),
     "foe": (74, {**{f"hoop-{n}": 320 for n in BOSSES}, "heart": 120, "heart-off": 120, "fluff": 80}),
 }
 BARE = ("title-", "vine", "cord", "stitch", "pip")  # no contact shade: they hang free, or are small

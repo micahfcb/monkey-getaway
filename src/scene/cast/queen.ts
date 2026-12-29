@@ -1,5 +1,5 @@
 /** The queen on her flower swing. She floats beside the way, looks after him, and takes him aboard when he falls. */
-import { Vector3 } from "three";
+import { type PerspectiveCamera, Vector3 } from "three";
 import type { GameEvent, Vec3 } from "../../sim/types.ts";
 import { toView, type Kit } from "../kit.ts";
 import type { Frame } from "../parts.ts";
@@ -12,6 +12,8 @@ import { Spring, Spring3 } from "./spring.ts";
 const v = new Vector3(), w = new Vector3();
 /** What one queen does now: her place, whether she carries him, and whether she watches. `waves`: she has just set him down. */
 export type Seat = { pos: Vec3; catching: boolean; sees: boolean; waves?: boolean };
+/** Half of her width in the rush, with flower, cape and tail, in metres. */
+const WIDE = 0.8;
 export class Queen {
   readonly figure: Figure; private kit: Kit; private goal = newPose(); private follow = new Follower(); private alive = new Alive(0.8); private place = new Spring3(); private started = false; private yaw = new Spring(); private tilt = new Spring(); private roll = new Spring(); private carry = 0; private greet = 0; private saw = true; private seek = 0; private last = new Vector3(); private speed = new Vector3(); private cape = Array.from({ length: 4 }, () => new Spring());
   constructor(figure: Figure, kit: Kit) { this.figure = figure; this.kit = kit; this.figure.bones.get("food")?.scale.setScalar(0.001); }
@@ -25,7 +27,7 @@ export class Queen {
     this.carry += ((catching ? 1 : 0) - this.carry) * Math.min(1, dt * 9); if ((her.sees && !this.saw) || her.waves) this.greet = Math.max(this.greet, 1.2); else if (!her.sees) this.greet = 0; this.saw = her.sees; this.greet = Math.max(0, this.greet - dt); this.seek += ((her.sees || catching ? 0 : 1) - this.seek) * Math.min(1, dt * 6);
     toView(her.pos, v); v.y += Math.sin(time * 1.5) * 0.10 * (1 - this.carry); v.y += 0.25 * this.carry;
     if (!this.started || v.distanceToSquared(this.place.x) > 60) { this.place.set(v); this.last.copy(v); this.speed.set(0, 0, 0); this.started = true; this.alive.cut(); }
-    this.place.to(v, 9 + 26 * this.carry, 0.8, dt); f.root.position.copy(this.place.x); const small = her !== s.queen; f.distance(small ? this.kit.quality !== "high" && this.carry < 0.05 : camera.position.distanceTo(this.place.x) > 14); if (dt > 0) { w.copy(this.place.x).sub(this.last).divideScalar(dt); this.speed.lerp(w, Math.min(1, dt * 7)); this.last.copy(this.place.x); }
+    this.place.to(v, 9 + 26 * this.carry, 0.8, dt); f.root.position.copy(this.place.x); if (s.rush && !catching && !her.waves) this.inside(camera, f.root.position); const small = her !== s.queen; f.distance(small ? this.kit.quality !== "high" && this.carry < 0.05 : camera.position.distanceTo(this.place.x) > 14); if (dt > 0) { w.copy(this.place.x).sub(this.last).divideScalar(dt); this.speed.lerp(w, Math.min(1, dt * 7)); this.last.copy(this.place.x); }
 
     // The swing hangs from its blossom, so it trails behind her way. She turns half to him and half to the player.
     toView(s.monkey.pos, w); v.copy(camera.position); const him = Math.atan2(w.x - f.root.position.x, w.z - f.root.position.z), you = Math.atan2(v.x - f.root.position.x, v.z - f.root.position.z), gap = Math.atan2(Math.sin(him - you), Math.cos(him - you));
@@ -36,6 +38,13 @@ export class Queen {
     this.sit(p, time, her.sees); this.alive.face(p, dt, time); this.follow.to(p, dt, 0.8); w.y += catching ? 0.2 : -0.3; this.alive.look(this.seek > 0.5 ? null : w); this.alive.frame(f, dt); this.robe(time, ahead, side, dt); f.apply(this.follow.now);
     // In the rush three of them glide close beside him, so they are drawn smaller and in the light form. She who dives grows on the way.
     if (small) { f.root.scale.multiplyScalar(0.66 + 0.34 * this.carry); f.root.updateMatrixWorld(false); }
+  }
+
+  /** In the rush she is never cut by the edge of the picture. On a narrow screen, or when he slides far aside, she comes in toward him. */
+  private inside(camera: Frame["camera"], at: Vector3): void {
+    const e = camera.matrixWorld.elements, eye = camera as PerspectiveCamera, x = at.x - e[12], y = at.y - e[13], z = at.z - e[14], deep = -(x * e[8] + y * e[9] + z * e[10]); if (!eye.isPerspectiveCamera || deep < 1.5) return;
+    const side = x * e[0] + y * e[1] + z * e[2], most = Math.max(0.6, deep * Math.tan((eye.fov * Math.PI) / 360) * eye.aspect - WIDE), over = Math.abs(side) - most; if (over <= 0) return;
+    const by = -Math.sign(side) * over * (1 - this.carry); at.x += e[0] * by; at.z += e[2] * by;
   }
 
   /** One hand on the rope, legs crossed over the edge. The other hand greets him like a queen. */

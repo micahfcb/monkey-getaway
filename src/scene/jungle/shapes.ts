@@ -10,7 +10,11 @@ export type V3 = [number, number, number];
 /** Fineness: 0 far away, 1 between, 2 beside the camera. */
 export type Fine = 0 | 1 | 2;
 /** How the cloth is sewn. The order is known in cloth.ts. */
-export const SEWN = { bark: 0, leaf: 1, bush: 2, plain: 3, bloom: 4 } as const;
+export const SEWN = { bark: 0, leaf: 1, bush: 2, plain: 3, bloom: 4, rock: 5, ember: 6, other: 7 } as const;
+/** What `other` cloth can be. The number lies in the third seam number of each point. */
+export const CLOTH = { sail: 0, net: 1, falls: 2, rings: 3, rope: 4, planks: 5, rib: 6 } as const;
+/** Ball number of a rock that is a lamp: it glows as a whole. */
+export const LAMP = 0.97;
 /** All places from which something at this z can be seen: x from, x to, y from, y to. The camera only flies forward, so it is always nearer to the start. */
 export type Eyes = (z: number) => readonly [number, number, number, number];
 const pick = (fine: Fine, far: number, mid: number, near: number) => (fine === 2 ? near : fine === 1 ? mid : far);
@@ -87,7 +91,7 @@ export function curve(points: V3[]): (t: number, out: V3) => V3 {
     for (let j = 0; j < 3; j++) out[j] = 0.5 * (2 * b[j] + (c[j] - a[j]) * k + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * k2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * k3); return out;
   };
 }
-export type Wood = { line: V3[]; /** Radius along the line, 0 to 1. */ r(t: number): number; dye: V3; sun?: number; /** Roots: how far the foot spreads, and in how many folds. */ foot?: number; folds?: number; turn?: number; /** Big logs: more sides. */ big?: boolean; /** Colour on its upper side, for moss. */ moss?: V3 };
+export type Wood = { line: V3[]; /** Radius along the line, 0 to 1. */ r(t: number): number; dye: V3; sun?: number; /** Roots: how far the foot spreads, and in how many folds. */ foot?: number; folds?: number; turn?: number; /** Big logs: more sides. */ big?: boolean; /** Colour on its upper side, for moss. */ moss?: V3; /** Not bark, but one of CLOTH. */ cloth?: number };
 const p0: V3 = [0, 0, 0], p1: V3 = [0, 0, 0], p2: V3 = [0, 0, 0];
 /** Trunks, boughs and roots: corduroy around a line. */
 export function wood(c: Cloth, w: Wood, fine: Fine): void {
@@ -99,7 +103,7 @@ export function wood(c: Cloth, w: Wood, fine: Fine): void {
     let sx = dz, sz = -dx; if (Math.sqrt(sx * sx + sz * sz) < 0.35) { sx = 1 - dx * dx; sz = -dx * dz; } const m = Math.sqrt(sx * sx + sz * sz) || 1; sx /= m; sz /= m; const tx = dy * sz, ty = dz * sx - dx * sz, tz = -dy * sx, wide = w.r(v), down = w.foot ? w.foot * Math.exp(-v * long * 0.85) : 0;
     for (let i = 0; i <= nu; i++) {
       const u = i / nu, a = u * Math.PI * 2 + turn, ca = Math.cos(a), sa = Math.sin(a), r = wide * (1 + 0.05 * Math.sin(a * 3 + v * 7) + (down > 0.004 ? down * (0.45 + 0.75 * Math.max(0, Math.cos(a * folds)) ** 1.5) : 0)), x = ca * r, y = sa * r, up = sa * ty, shade = 0.72 + 0.28 * clamp(0.5 + 0.7 * up), k = w.moss ? clamp((up - 0.15 + 0.3 * Math.sin(v * 31 + a * 2)) * 3) : 0, d = w.dye, q = w.moss ?? d;
-      c.point(p0[0] + sx * x + tx * y, p0[1] + ty * y, p0[2] + sz * x + tz * y, mix(d[0] * shade, q[0], k), mix(d[1] * shade, q[1], k), mix(d[2] * shade, q[2], k), sun, u * 2 * Math.PI * wide, v * long, k, 0, SEWN.bark, 0);
+      c.point(p0[0] + sx * x + tx * y, p0[1] + ty * y, p0[2] + sz * x + tz * y, mix(d[0] * shade, q[0], k), mix(d[1] * shade, q[1], k), mix(d[2] * shade, q[2], k), sun, u * 2 * Math.PI * wide, v * long, w.cloth ?? k, 0, w.cloth === undefined ? SEWN.bark : SEWN.other, 0);
     }
   }
   c.grid(nu, nv, true, true, -1);
@@ -119,12 +123,12 @@ function ball(f: number): { at: Float32Array; faces: Uint16Array } {
   const made = { at: new Float32Array(at), faces: new Uint16Array(faces) }; balls.set(f, made); return made;
 }
 
-export type Bush = { at: V3; size: V3; dye: V3; /** Colour at its foot. */ low: V3; seed: number; sun?: number; sway?: number; /** 1: a single ball, for moss, knots and the heart of a flower. More: so many balls grown into each other. */ balls?: number; /** Small flowers sewn onto it. */ bloom?: boolean; /** Loose leaves that stand off its outline. */ tufts?: number; /** Never seen from near: one step coarser. */ back?: boolean };
+export type Bush = { at: V3; size: V3; dye: V3; /** Colour at its foot. */ low: V3; seed: number; sun?: number; sway?: number; /** 1: a single ball, for moss, knots and the heart of a flower. More: so many balls grown into each other. */ balls?: number; /** Small flowers sewn onto it. */ bloom?: boolean; /** Loose leaves that stand off its outline. */ tufts?: number; /** Never seen from near: one step coarser. */ back?: boolean; /** Wool without leaves on it, for smoke and foam. */ wool?: boolean };
 const lump = new Float32Array(8 * 8);
 /** A bush: soft stuffed balls of different size, sewn into each other, with some loose leaves. No two are alike. */
 export function bush(c: Cloth, b: Bush, form: Fine): void {
   const fine = (b.back && form ? form - 1 : form) as Fine;
-  const rnd = random(b.seed), most = Math.min(8, Math.max(1, fine === 0 ? ((b.balls ?? 4) < 3 ? 1 : 2) : b.balls ?? 4)), [X, Y, Z] = b.at, [A, B, C] = b.size, sun = b.sun ?? 1, sway = b.sway ?? 0.16, style = most === 1 && (b.balls ?? 4) === 1 ? SEWN.plain : b.bloom ? SEWN.bloom : SEWN.bush, big = (A + B + C) / 3, turn = rnd() * 6.283;
+  const rnd = random(b.seed), most = Math.min(8, Math.max(1, fine === 0 ? ((b.balls ?? 4) < 3 ? 1 : 2) : b.balls ?? 4)), [X, Y, Z] = b.at, [A, B, C] = b.size, sun = b.sun ?? 1, sway = b.sway ?? 0.16, style = b.wool || most === 1 && (b.balls ?? 4) === 1 ? SEWN.plain : b.bloom ? SEWN.bloom : SEWN.bush, big = (A + B + C) / 3, turn = rnd() * 6.283;
   // The first ball is the body. The others sit around its upper half and look out of it.
   for (let i = 0; i < 8 && i < (b.balls ?? 4); i++) {
     const o = i * 8, a = turn + i * 2.4 + rnd() * 0.7, h = i ? mix(-0.25, 0.75, rnd()) : 0, far = i ? mix(0.5, 0.66, rnd()) : 0, f = Math.sqrt(1 - h * h) * far, s = i ? mix(0.4, 0.62, rnd()) : (b.balls ?? 4) === 1 ? 1 : 0.8; if (i >= most) break;
@@ -158,4 +162,25 @@ export function leaf(c: Cloth, l: Leaf, fine: Fine): void {
     for (let s = -1; s <= 1; s++) { const w = k * l.wide * s * (s ? cut : 1), y = rise + (s ? 0.24 * l.wide * k - (cuts ? 0.12 * v * l.wide : 0) : 0) + w * roll, m = s ? tone * 0.9 : tone; c.point(l.at[0] + hx * x + hz * w, l.at[1] + y, l.at[2] + hz * x - hx * w, l.dye[0] * m, l.dye[1] * m, l.dye[2] * m, sun, s, far, 0, 0, SEWN.leaf, v * v * 0.7); }
   }
   c.grid(2, nv, false, false, 1);
+}
+
+export type Rock = { at: V3; /** Half of its length, height and depth. */ size: V3; yaw?: number; dye: V3; low: V3; seed: number; sun?: number; /** 2 is round, 6 is nearly a box. */ square?: number; /** Dark rock with glowing seams. */ ember?: boolean; /** A lamp: it glows as a whole. */ lamp?: boolean; back?: boolean };
+/** A stuffed stone: a cushion between a ball and a box. */
+export function rock(c: Cloth, r: Rock, form: Fine): void {
+  const fine = (r.back && form ? form - 1 : form) as Fine, [A, B, C] = r.size, big = (A + B + C) / 3, net = ball(big < 0.5 ? pick(fine, 1, 2, 3) : big < 1.3 ? pick(fine, 2, 3, 4) : pick(fine, 2, 4, 5)), { at, faces } = net, first = c.n, count = at.length / 3, rnd = random(r.seed), w1 = rnd() * 6, w2 = rnd() * 6, id = r.lamp ? LAMP : rnd() * 0.9, q = r.square ?? 3.4, cy = Math.cos(r.yaw ?? 0), sy = Math.sin(r.yaw ?? 0), sun = r.sun ?? 1, rough = r.lamp ? 0 : 0.045;
+  c.need(count, faces.length / 3);
+  for (let k = 0; k < count; k++) {
+    const dx = at[k * 3], dy = at[k * 3 + 1], dz = at[k * 3 + 2], ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz), far = (ax ** q + ay ** q + az ** q) ** (-1 / q) * (1 + rough * Math.sin(dx * 4 + w1) * Math.sin(dz * 4.4 + w2) + rough * Math.sin(dy * 5 + w2 + dx * 2)), x = dx * far * A, y = dy * far * B, z = dz * far * C;
+    let nx = (Math.sign(dx) * ax ** (q - 1)) / A, ny = (Math.sign(dy) * ay ** (q - 1)) / B, nz = (Math.sign(dz) * az ** (q - 1)) / C; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
+    const t = clamp(0.5 + (0.55 * y) / B), n = c.n * 3; c.point(r.at[0] + x * cy + z * sy, r.at[1] + y, r.at[2] + z * cy - x * sy, mix(r.low[0], r.dye[0], t), mix(r.low[1], r.dye[1], t), mix(r.low[2], r.dye[2], t), sun, x, y, z, id, r.ember || r.lamp ? SEWN.ember : SEWN.rock, 0);
+    normal[n] = nx * cy + nz * sy; normal[n + 1] = ny; normal[n + 2] = -(nz * cy - nx * sy);
+  }
+  for (let k = 0; k < faces.length; k += 3) c.face(first + faces[k], first + faces[k + 2], first + faces[k + 1], true);
+}
+export type Sheet = { /** A point of the cloth. u across and v along, 0 to 1. */ at(u: number, v: number): V3; /** Metres across and along, for the threads. */ wide: number; long: number; dye(u: number, v: number): V3; cloth: number; sun?: number; /** How far the wind moves a point. */ sway?(u: number, v: number): number; /** Points across and along, for far, middle and near. */ across: V3; along: V3; /** The first and the last column are the same place: a tube or a box. */ ring?: boolean };
+/** A piece of cloth of any form: sails, nets, falling satin, pennants, the deck of a bridge, the hull of a boat. */
+export function sheet(c: Cloth, s: Sheet, fine: Fine): void {
+  const nu = s.across[fine], nv = s.along[fine], sun = s.sun ?? 1; c.need((nu + 1) * (nv + 1), nu * nv * 2);
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, p = s.at(u, v), d = s.dye(u, v); c.point(p[0], p[1], p[2], d[0], d[1], d[2], sun, u * s.wide, v * s.long, s.cloth, 0, SEWN.other, s.sway?.(u, v) ?? 0); }
+  c.grid(nu, nv, !!s.ring, false, 1);
 }

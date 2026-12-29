@@ -111,7 +111,7 @@ export class Director {
   private enter(s: GameState) {
     const first = this.phase === null; this.phase = s.phase;
     if (s.phase === "bossIntro") { // silence, one voice, and then his music
-      this.player.change(BOSS_MUSIC[s.boss?.id ?? s.level.boss ?? "beaver"], "beat", 1.6); this.desk.say(BOSSES[s.boss?.id ?? s.level.boss ?? "beaver"].hello, "others", { delay: 0.5 });
+      this.player.change(BOSS_MUSIC[s.boss?.id ?? s.level.boss ?? "beaver"], "beat", 1.6); const { hello, rate } = BOSSES[s.boss?.id ?? s.level.boss ?? "beaver"]; this.desk.say(hello, "others", { delay: 0.5, rate });
     } else if (!first && !ENDING.includes(s.phase) && this.player.wanted !== this.music(s).id) { this.ended = false; this.player.change(this.music(s), "beat"); } // the level begins again after its end
   }
   /** The wind in his ears, stronger the faster he is. */

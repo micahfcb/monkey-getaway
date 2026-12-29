@@ -3,14 +3,16 @@
  * press changes it again from where he is. Up is a leap, down is a slide. Nothing waits for a beat: the vines are only what one sees.
  * Three queens are his lives. Each one catches him once. When the last one has gone, a golden crown can call one back.
  */
-import type { BossId, Command, GameEvent, GameState, Level, MonkeyId, RushState, Vec3 } from '../types.ts'
+import type { BossId, Command, GameEvent, GameState, Level, MonkeyId, Move, RushState, Vec3 } from '../types.ts'
 import { clamp, mix, put, smooth, vec } from '../math.ts'
-import { ALL, blocked, HIGH, LOW, type Row } from './course.ts'
-import { met, moveDangers, placeOf } from './dangers.ts'
+import { ALL, badVine, blocked, HIGH, LOW, type Row } from './course.ts'
+import { ALL_MOVES, NO_HELP, queensFor, type Flag, type Start } from './help.ts'
+import { met, moveDangers, placeOf, type Met } from './dangers.ts'
 import { bendAt, busy, meet, paceOf, roundAt, stepFoe } from './foe.ts'
-import { bendOf, flingAt, flingFrom, heightAt, leanAt, leapAt, midOf, REACH, slopeOf, xOf, zOf } from './shape.ts'
+import { diveAt, FAST, quickAt, ZIP, zipAt, zipOf, zipPath } from './river.ts'
+import { bendOf, flingAt, flingFrom, HAND, heightAt, leanAt, leapAt, midOf, REACH, slopeOf, xOf, zOf } from './shape.ts'
 import { GIFTS, SOFT } from './monkeys.ts'
-import { CLEAN, CROWN, END, FALL, FLING, FOE, FRIEND, FRUIT, KIND, LESSON, PATHS, QUEENS, SIDE, SLIDE, SPEED } from './tuning.ts'
+import { ADAPT, CLEAN, CROWN, END, FALL, FLING, FOE, FRIEND, FRUIT, GOO, KIND, LEAP, LESSON, PATHS, SIDE, SLIDE, SPEED } from './tuning.ts'
 
 type Own = {
   /** Where the way over to the new path began, and seconds since then. */
@@ -26,41 +28,50 @@ type Own = {
   /** Seconds since the queen has set him down, and where she was then. */
   bye: number; byeFrom: Vec3; /** A crown has to come soon. */ gift: boolean; /** How many came. A boss gives only one, or he who does nothing would never lose. */ gifts: number
   /** Seconds of the last flight, or below 0. */ landing: number
-  /** Rows whose lesson is over, and how much of his speed a lesson leaves him now. */ taught: number[]; hold: number
-  /** Bumps that only make him bounce, so many are left. */ bounces: number
+  /** Rows whose lesson is over, how often each move was right in one, and how much of his speed a lesson leaves him now. */ taught: number[]; got: Record<Move, number>; hold: number
+  /** When he pressed last. Whoever presses all the time gets no second chance. */ pressed: number; mashes: boolean
+  /** Touched: seconds that are left for a late press, or below 0, when that was, and by what. */ late: number; since: number; by: (Met & { row: number }) | null
+  /** Rows where he fell, now or in a try before, and those of this run. The share of his speed that he has, and seconds since the last fall. */ before: number[]; fell: number[]; pace: number; well: number; /** The share of it that is left now, for a place where he fell or a late press. */ brake: number
+  /** The lesson at hand: its row, the button that it asked for, and seconds that he has waited. */ lessonAt: number; asked: Move | null; waits: number
+  /** What he had at the last flag. */ at: Omit<Flag, 'misses'> | null
+  /** Rapids and zip lines carry him so much faster now. */ quick: number; /** 1 while he hangs on a zip line, where he does not swing. */ rope: number; /** Where two of them cross he wants the one to this side. */ wish: { way: -1 | 1; left: number } | null
   /** Seconds since the leaves before the lens began to close, or below 0. Only at a boss. */ veil: number
 }
 export type Run = GameState & { rush: RushState; own: Own }
 
 const START = -0.6
+/** Whoever tries a boss again has so many rows to look around before the first round. */
+const LOOK = 3
 /**
  * Where a queen glides: metres before him, metres to the side of where the camera flies, and how high. They stay beside him, nearer than the vines that come,
  * and between those that pass. So no vine crosses them, and they never hide what lies ahead. `ASIDE`: the share of his way that the camera goes to the side, see CHASE.
  */
 const SEATS = [{ far: -0.2, out: 4, up: 4.6 }, { far: -0.2, out: -4, up: 5.1 }, { far: 0, out: 4.05, up: 6.2 }] as const, ASIDE = 0.8
+/** At the end the camera comes closer to him. The queens go this much farther ahead, so that they stay in the picture. */
+const LAND = 5
 
 /** `quick`: he goes by himself, without the first touch. `known`: at a boss he begins right at the first round. */
-export function createRun(level: Level, id: MonkeyId, quick = false, known = false): Run {
-  const { crowns } = level.course!
-  const from = known && level.course!.foe ? roundAt(level) + 0.6 : START
+export function createRun(level: Level, id: MonkeyId, quick = false, { known = false, help = NO_HELP, from: back = null }: Start = {}): Run {
+  const { crowns, flags, foe: boss } = level.course!, stage = boss && back ? Math.min(3, FOE.hearts - back.hearts + 1) as 1 | 2 | 3 : 1, flag = !boss && back && flags[back.flag] ? back.flag : -1
+  const from = boss && (known || back) ? roundAt(level, stage) + 0.6 - (back ? 0 : zOf(LOOK)) : flag >= 0 ? zOf(flags[flag].row) + 0.6 : START, start = Math.max(0, Math.floor(from / PATHS.row)), path = flag >= 0 ? level.course!.good[start] : 2
   const rush: RushState = {
-    clock: 0, z: from, speed: SPEED.from, clean: 0, path: 2, side: 0, slip: 0, free: true, move: 'swing', since: 0, up: 0, fling: -1,
-    queens: Array.from({ length: QUEENS }, () => ({ here: true, pos: vec() })), saver: null, last: false,
-    crowns: crowns.map((pos) => ({ pos: { ...pos }, taken: false })), friend: FRIEND.ahead, caught: 0, eaten: level.trail!.map(() => false),
+    clock: 0, z: from, speed: SPEED.from, clean: 0, path, side: xOf(path), slip: 0, free: true, move: 'swing', since: 0, up: 0, goo: 0, fling: -1, zip: -1,
+    queens: Array.from({ length: queensFor(help) }, () => ({ here: true, pos: vec() })), saver: null, last: false,
+    crowns: crowns.map((pos) => ({ pos: { ...pos }, taken: false })), friend: FRIEND.ahead, caught: flag >= 0 ? back!.caught : 0, eaten: level.trail!.map(() => false), lesson: null, glow: null, flag,
   }
   const s: Run = {
     rush, level, time: 0, phase: quick ? 'hang' : 'ready', phaseTime: 0,
     monkey: { id, pos: vec(), vel: vec(), vine: 0, swing: 0, heading: 0, eating: 0, safe: 0, bounces: 0 },
     aim: { pull: 0, yaw: 0, pumps: 0, ready: false, base: 0, targetVine: null, landing: null, path: [] },
-    bananas: 0, peels: 0, taken: level.vines.map(() => false),
+    bananas: back?.bananas ?? 0, peels: 0, taken: level.vines.map(() => false),
     hazards: level.hazards.map((h) => ({ id: h.id, kind: h.kind, phase: 'away', phaseTime: 0, pos: { ...h.from }, vel: vec() })),
     flying: [], queen: { pos: vec(), sees: true, catching: false },
-    lastFlag: 0, hint: null, hiddenFalls: 0, stats: { hops: 0, misses: 0, bumps: 0, catches: 0, resets: 0 },
+    lastFlag: 0, hint: null, hiddenFalls: 0, stats: { hops: 0, misses: back?.misses ?? 0, bumps: 0, catches: 0, resets: 0 },
     boss: null, goals: { friends: false, bananas: false, hiddenWay: false },
-    own: { from: 0, over: 9, rest: 0, longer: 0, keep: null, passed: Math.floor((from - 1) / PATHS.row), left: { path: 2, time: -9 }, moved: -9, falling: false, lead: FRIEND.ahead, dash: 0, drop: vec(), dive: vec(), meet: vec(), to: vec(), bye: 9, byeFrom: vec(), gift: false, gifts: 0, landing: -1, taught: [], hold: 1, bounces: GIFTS[id].bounces, veil: -1 },
+    own: { from: xOf(path), over: 9, rest: 0, longer: 0, keep: null, passed: Math.floor((from - 1) / PATHS.row), left: { path, time: -9 }, moved: -9, falling: false, lead: FRIEND.ahead, dash: 0, drop: vec(), dive: vec(), meet: vec(), to: vec(), bye: 9, byeFrom: vec(), gift: false, gifts: 0, landing: -1, taught: [], got: { left: 0, right: 0, up: 0, down: 0 }, hold: 1, pressed: -9, mashes: false, late: -1, since: 0, by: null, before: help.falls, fell: [], pace: Math.max(ADAPT.least, 1 - ADAPT.fall * Math.min(2, help.lost)), well: 0, brake: 1, lessonAt: -1, asked: null, waits: 0, at: flag >= 0 ? { flag, bananas: back!.bananas, caught: back!.caught, hearts: 0 } : null, quick: 1, rope: 0, wish: null, veil: -1 },
   }
   if (level.course!.speed) rush.speed = level.course!.speed[0]
-  if (level.course!.foe) meet(s)
+  if (level.course!.foe) meet(s, back?.hearts)
   show(s, 1 / 60); s.monkey.vel = vec(0, 0, 0)
   rush.queens.forEach((q, i) => seat(s, i, q.pos)); put(s.queen.pos, rush.queens[0].pos)
   moveDangers(s, rush.z, rush.speed, 1 / 60, [])
@@ -83,11 +94,16 @@ function press(s: Run, c: Command, events: GameEvent[]): void {
   if (s.phase === 'ready' || s.phase === 'hang') { enter(s, 'swing'); if (c.type !== 'lane') return }
   if (!free(s)) { if (s.phase === 'caught' && (c.type === 'up' || c.type === 'down')) own.keep = { move: c.type === 'up' ? 'leap' : 'slide', left: KIND.keep }; return }
   if (r.foe && s.level.course!.foe!.rules.takes?.(s, c)) return
+  // Only what he has learned. While he learns, only what is asked for.
+  own.pressed = r.clock
+  const move: Move = c.type === 'lane' ? (c.way < 0 ? 'left' : 'right') : c.type
+  if (!(s.level.moves ?? ALL_MOVES).includes(move) || (s.level.practice && r.lesson && r.lesson.wants !== move) || (s.level.practice && !r.lesson && own.taught.length < rowsOf(s).filter((x) => x.lesson).length)) { events.push({ type: 'nope', move }); return }
   // High over the trees only the sides count.
   if (r.fling >= 0 && c.type !== 'lane') return
   if (c.type === 'lane') {
+    if (r.zip >= 0 && !letsGo(s, c.way)) { own.wish = { way: c.way, left: ZIP.wish }; events.push({ type: 'edge', way: c.way }); return }
     if (!isOpen(s, r.path + c.way)) { events.push({ type: 'edge', way: c.way }); return }
-    own.left = { path: r.path, time: r.clock }; r.path += c.way; own.from = r.side; own.over = 0
+    own.left = { path: r.path, time: r.clock }; r.path += c.way; r.zip = -1; own.from = r.side; own.over = 0
     events.push({ type: 'lane', way: c.way })
   } else begin(s, c.type === 'up' ? 'leap' : 'slide', events)
 }
@@ -95,7 +111,7 @@ function begin(s: Run, move: 'leap' | 'slide', events: GameEvent[]): void {
   const { rush: r, own } = s
   // The same again before the end: a little too early is kept, much too early is nothing.
   if (r.move === move) { if (howLong(s) + own.longer - r.since <= KIND.keep) own.keep = { move, left: KIND.keep }; return }
-  own.rest = r.up; own.longer = 0; own.keep = null; own.moved = r.clock; r.move = move; r.since = 0
+  own.rest = r.up; r.goo = 0; own.longer = 0; own.keep = null; own.moved = r.clock; r.move = move; r.since = 0
   events.push({ type: move })
 }
 
@@ -105,8 +121,8 @@ export function stepRun(s: Run, commands: readonly Command[], dt: number): GameE
   monkey.eating = Math.max(0, monkey.eating - dt / 1.6)
   for (const c of commands) if (c.type === 'lane' || c.type === 'up' || c.type === 'down') press(s, c, events)
   const n = rowsOf(s).length
-  const [slow, fast] = s.level.course!.speed ?? [SPEED.from, SPEED.to], pace = r.foe ? (s.phase === 'bossWon' ? 2.6 : paceOf(s)) : mix(slow, fast, clamp(r.z / zOf(n), 0, 1))
-  r.speed += (pace * (1 + SPEED.clean * r.clean) - r.speed) * (1 - Math.exp(-2 * dt))
+  const [slow, fast] = s.level.course!.speed ?? [SPEED.from, SPEED.to], pace = r.foe ? (s.phase === 'bossWon' ? 2.6 : paceOf(s) * own.pace) : mix(slow, fast, clamp(r.z / zOf(n), 0, 1)) * own.pace
+  r.speed += (pace * own.quick * (1 + SPEED.clean * r.clean) - r.speed) * (1 - Math.exp(-2 * dt))
   switch (s.phase) {
     case 'ready': break
     case 'hang': if (s.phaseTime > 0.5) enter(s, 'swing'); break
@@ -118,7 +134,7 @@ export function stepRun(s: Run, commands: readonly Command[], dt: number): GameE
   }
   r.free = !own.falling && own.landing < 0 && s.phase !== 'caught' && s.phase !== 'splash' && s.phase !== 'arrive' && s.phase !== 'won'
   if (r.foe) stepFoe(s, free(s), dt, events)
-  moveDangers(s, r.z, r.speed, dt, events)
+  moveDangers(s, r.z, r.speed, dt, events, own.late >= 0 ? own.by?.hazard : null)
   watch(s, dt); friend(s, dt, events)
   return events
 }
@@ -127,11 +143,11 @@ export function stepRun(s: Run, commands: readonly Command[], dt: number): GameE
 function go(s: Run, dt: number, events: GameEvent[]): void {
   const { rush: r, own, monkey } = s, n = rowsOf(s).length, was = r.side
   monkey.safe = Math.max(0, monkey.safe - dt)
-  learn(s, dt); r.z += r.speed * own.hold * dt; r.since += dt; own.over += dt
+  learn(s, dt, events); adapt(s, dt); r.z += stride(s) * dt; r.since += dt; own.over += dt
   const pad = r.fling < 0 ? s.level.course!.pads.find((row) => r.z >= flingFrom(row) && r.z < midOf(row)) : undefined
   if (pad !== undefined) { r.fling = 0; r.move = 'swing'; r.since = 0; own.rest = own.longer = 0; own.keep = null }
-  if (r.fling >= 0) { const before = r.fling; r.fling += (r.speed * dt) / FLING.far; if (before < FLING.low && r.fling >= FLING.low) events.push({ type: 'fling' }); if (r.fling >= 1) r.fling = -1 }
-  const k = Math.min(1, own.over / GIFTS[monkey.id].aside); r.side = mix(own.from, xOf(r.path), 1 - (1 - k) ** 2); r.slip = (r.side - was) / dt
+  if (r.fling >= 0) { const before = r.fling; r.fling += (stride(s) * dt) / FLING.far; if (before < FLING.low && r.fling >= FLING.low) events.push({ type: falling(s) ? 'dive' : 'fling' }); if (r.fling >= 1) r.fling = -1 }
+  const k = Math.min(1, own.over / GIFTS[monkey.id].aside); if (r.zip < 0) r.side = mix(own.from, xOf(r.path), 1 - (1 - k) ** 2); carried(s, dt, events); r.slip = (r.side - was) / dt
   if (own.keep && (own.keep.left -= dt) < 0) own.keep = null
   if (r.move !== 'swing') {
     const long = howLong(s), left = long + own.longer - r.since
@@ -142,42 +158,120 @@ function go(s: Run, dt: number, events: GameEvent[]): void {
   // The time that was added is spent at the top of the leap, or at the bottom of the slide.
   const long = howLong(s), t = r.since < long - 0.17 ? r.since : Math.max(long - 0.17, r.since - own.longer)
   const want = r.move === 'leap' ? GIFTS[monkey.id].high * leapAt(Math.min(1, t / long)) : r.move === 'slide' ? -SLIDE.deep * Math.min(1 - (1 - Math.min(1, t / SLIDE.down)) ** 2, (SLIDE.time - t) / SLIDE.back) : 0
-  own.rest *= Math.exp(-22 * dt); r.up = want + own.rest + (r.fling >= 0 ? flingAt(r.fling) : 0) + (r.foe ? s.level.course!.foe!.rules.lift?.(s) ?? 0 : 0)
+  if (slides(s, dt)) { if (monkey.safe === 0 && !(r.foe && busy(s))) { fall(s, null, true, events); return } }
+  own.rope += ((r.zip >= 0 ? 1 : 0) - own.rope) * (1 - Math.exp(-14 * dt))
+  own.rest *= Math.exp(-22 * dt);
+  r.up = want + own.rest - goo(r) + own.rope * (FAST.high - heightAt(r.z)) + (r.fling < 0 ? 0 : falling(s) ? diveAt(r.fling) : flingAt(r.fling)) + (r.foe ? s.level.course!.foe!.rules.lift?.(s) ?? 0 : 0)
   if (!r.foe && r.z > zOf(n) - 0.4) { own.landing = 0; put(own.drop, placeOf(r.z, r.side, heightAt(r.z) + r.up)); monkey.vine = null; monkey.swing = r.slip = 0; enter(s, 'fly'); return }
   show(s, dt, events); if (r.move === 'swing' && own.keep) begin(s, own.keep.move, events)
   eat(s, monkey.vine === null ? monkey.pos : placeOf(r.z, r.side, heightAt(r.z) + r.up), events)
   const hit = monkey.safe > 0 || r.fling >= 0 || (r.foe && busy(s)) ? null : met(s, r.side, r.z, r.up)
-  if (hit && hit.sign !== '-' && own.bounces > 0) { own.bounces--; monkey.safe = SOFT; monkey.bounces++; bumped(s, hit.hazard, events) } else if (hit) { fall(s, hit.hazard, hit.sign === '-', events); return }
-  pass(s, events)
-}
-/** Before the first danger of a kind the way almost stands still until he does what helps, and then it goes on at once. */
-function learn(s: Run, dt: number): void {
-  const { rush: r, own } = s, row = Math.floor(r.z / PATHS.row), at = [row, row + 1].find((i) => rowsOf(s)[i]?.lesson && !own.taught.includes(i) && midOf(i) > r.z)
-  let want = 1
-  if (at !== undefined && own.over > SIDE.time) {
-    const sign = rowsOf(s)[at].signs[r.path], left = (midOf(at) - r.z) / r.speed, good = sign === '.' || (LOW.has(sign) && r.move === 'leap') || (HIGH.has(sign) && r.move === 'slide')
-    if (good && left < 0.75) own.taught.push(at); else if (!good) want = mix(LESSON.slow, 1, smooth(LESSON.full, LESSON.from, left))
+  if (hit && !s.level.practice) {
+    if (GIFTS[monkey.id].soft.includes(hit.sign)) { monkey.safe = SOFT; monkey.bounces++; bumped(s, hit.hazard, events) }
+    else if (own.late < 0) { own.late = KIND.late; own.since = r.clock; own.mashes = r.clock - own.pressed < KIND.calm; own.by = { ...hit, row: hit.sign === '-' ? Math.round(r.z / PATHS.row) : Math.floor(r.z / PATHS.row) } }
   }
-  own.hold += (want - own.hold) * (1 - Math.exp((want > own.hold ? -14 : -30) * dt))
+  if (own.late >= 0 && saved(s, dt, events)) return
+  pass(s, events)
+  const { flags } = s.level.course!, next = flags[r.flag + 1]; if (next && r.z >= zOf(next.row)) { r.flag++; own.at = { flag: r.flag, bananas: s.bananas, caught: r.caught, hearts: 0 }; events.push({ type: 'flag', flag: r.flag }) }
+}
+/** Metres per second that he really makes: a lesson, a late press and a place where he fell before make him slower. */
+const stride = (s: Run) => s.rush.speed * s.own.hold * s.own.brake
+/** He has touched something, and the way is slow for a moment: the right press still counts. True: it did not come, and he falls. */
+function saved(s: Run, dt: number, events: GameEvent[]): boolean {
+  const { rush: r, own } = s, { sign, hazard, row } = own.by!, late = !own.mashes && (own.moved >= own.since || own.left.time >= own.since)
+  if (late && (own.left.time >= own.since ? !badVine(rowsOf(s)[row]?.signs[r.path]) && rowsOf(s)[row]?.signs[r.path] === '.' : (r.move === 'leap' && (LOW.has(sign) || badVine(sign))) || (r.move === 'slide' && HIGH.has(sign)))) { own.late = -1; own.by = null; s.monkey.safe = Math.max(s.monkey.safe, KIND.saved); events.push({ type: 'near' }); return false }
+  if ((own.late -= dt) >= 0) return false
+  own.late = -1; own.by = null; fall(s, hazard, sign === '-', events); return true
+}
+/** The button that helps in this row, from where he is. Null: nothing stands there on his path, or nothing helps. */
+export function helps(s: Run, row: number): Move | null {
+  const { course } = s.level, signs = rowsOf(s)[row]?.signs, sign = signs?.[s.rush.path], good = course!.good[row]; if (!signs || !sign || sign === '.' || sign === '#') return null
+  const aside = [s.rush.path - 1, s.rush.path + 1].filter((p) => signs[p] === '.' && (s.level.moves ?? ALL_MOVES).includes(p < s.rush.path ? 'left' : 'right')).sort((a, b) => Math.abs(a - good) - Math.abs(b - good))[0]
+  return aside !== undefined ? (aside < s.rush.path ? 'left' : 'right') : LOW.has(sign) || badVine(sign) ? 'up' : HIGH.has(sign) ? 'down' : null
+}
+const didIt = (s: Run, move: Move | null) => (move === 'up' && s.rush.move === 'leap') || (move === 'down' && s.rush.move === 'slide')
+/** Nobody is told: slower after a fall and slowly back again, and help where he fell before. */
+function adapt(s: Run, dt: number): void {
+  const { rush: r, own } = s; own.well += dt
+  if (own.well > ADAPT.rest) own.pace = Math.min(1, own.pace + ADAPT.back * dt)
+  let want = own.late >= 0 ? KIND.slow : 1; r.glow = r.lesson && (r.lesson.waiting || midOf(own.lessonAt) - r.z < 6) ? r.lesson.wants : null
+  const from = Math.floor(r.z / PATHS.row)
+  for (const row of [from, from + 1, from + 2]) {
+    const far = (badVine(rowsOf(s)[row]?.signs[r.path]) ? zOf(row) : midOf(row)) - r.z; if (far < 0 || far > ADAPT.ahead * r.speed || !(own.before.includes(row) || own.fell.includes(row))) continue
+    const move = helps(s, row); if (move === null || didIt(s, move)) continue
+    want = Math.min(want, ADAPT.slow); r.glow ??= move; break
+  }
+  // The key of a boss turns: the press that beats him.
+  if (r.foe && !r.glow) { const now = r.foe.ride >= 0 ? s.level.course!.foe!.rules.now(s) : null; if (now) r.glow = now.type === 'lane' ? (now.way < 0 ? 'left' : 'right') : now.type }
+  own.brake += (want - own.brake) * (1 - Math.exp((own.late >= 0 ? -40 : -8) * dt))
+}
+/** Metres that the goo has let him down. Slowly at first. */
+const goo = (r: RushState) => GOO.deep * r.goo ** 1.5
+/** He holds a slippery vine and slides down on it. True at its end. A leap, or another path, and he is off it. */
+function slides(s: Run, dt: number): boolean {
+  const { rush: r, own, monkey } = s, row = Math.round(r.z / PATHS.row), on = monkey.vine !== null && r.move !== 'leap' && rowsOf(s)[row]?.signs[r.path] === 's' && s.level.course!.vine[row][r.path] === monkey.vine
+  if (!on) { if (r.goo > 0) { own.rest -= goo(r); r.goo = 0 } return false }
+  r.goo = Math.min(1, r.goo + (stride(s) * dt) / GOO.far); return r.goo === 1
+}
+/** On a zip line over rocks he holds on: a press to the side lets go only where he can go on. */
+const letsGo = (s: Run, way: -1 | 1): boolean => { const row = Math.floor((s.rush.z + 1) / PATHS.row); return [row, row + 1].every((i) => !blocked(rowsOf(s)[i]?.signs[s.rush.path + way])) }
+/** Is this flight one down a waterfall? */
+const falling = (s: Run) => s.level.course!.river.falls.some((row) => s.rush.z >= flingFrom(row) - 0.5 && s.rush.z < flingFrom(row) + FLING.far + 0.5)
+/** What carries him in a river: a zip line takes him along, and rapids make him faster. */
+function carried(s: Run, dt: number, events: GameEvent[]): void {
+  const { rush: r, own } = s, { river } = s.level.course!, was = own.quick
+  if (river.zips.length) {
+    let on = zipOf(river, r.z, r.path, r.side, r.zip)
+    if (own.wish && (own.wish.left -= dt) < 0) own.wish = null
+    if (own.wish && on >= 0) { const { way } = own.wish, other = river.zips.findIndex((q, i) => { const x = zipAt(q, r.z); return i !== on && x !== null && Math.abs(x - r.side) < 0.6 && Math.sign(q.paths[q.paths.length - 1] - q.paths[0]) === way }); if (other >= 0) { on = other; own.wish = null } }
+    if (on >= 0 && r.zip < 0) events.push({ type: 'zip' })
+    // Where it lets go he is right on the path.
+    if (on !== r.zip) { own.from = r.side; own.over = 0 } r.zip = on
+    if (on >= 0) { r.path = zipPath(river.zips[on], r.z); r.side = mix(own.from, zipAt(river.zips[on], r.z)!, Math.min(1, own.over / SIDE.time)) }
+  }
+  own.quick = r.zip >= 0 ? FAST.zip : quickAt(river, r.z, r.path); if (own.quick === FAST.rapids && was !== FAST.rapids) events.push({ type: 'rapids' })
+}
+/** A lesson: before this row the way stands still until the right press comes, and then it goes on at once. */
+function learn(s: Run, dt: number, events: GameEvent[]): void {
+  const { rush: r, own } = s, rows = rowsOf(s), row = Math.floor(r.z / PATHS.row), at = [row, row + 1, row + 2].find((i) => rows[i]?.lesson && !own.taught.includes(i) && midOf(i) > r.z) ?? -1, far = midOf(at) - r.z
+  let want = 1
+  if (at < 0 || far > LESSON.near) r.lesson = null
+  else {
+    const asks = rows[at].lesson!, sign = rows[at].signs[r.path], wants = asks === 'any' ? helps(s, at) : sign === '.' && (asks === 'left' || asks === 'right') ? null : asks, half = (r.speed * LEAP.time) / 2
+    if (own.lessonAt !== at) { own.lessonAt = at; own.asked = wants; own.waits = 0 }
+    // Beside the danger already, or in the right move at the right time: it is done.
+    const done = wants === null || (didIt(s, wants) && far < half * 2)
+    if (done) {
+      own.taught.push(at); const move = own.asked; r.lesson = null
+      if (move) { own.got[move]++; events.push({ type: 'learned', move, got: own.got[move], of: Math.max(own.got[move], rows.filter((x) => x.lesson === move).length) }) }
+    } else {
+      own.asked = wants; const stop = wants === 'up' || wants === 'down' ? half : LESSON.aside; want = clamp((far - stop) / LESSON.soft, 0, 1); if (want < 0.12) want = far - stop < 0.05 ? 0 : 0.12
+      const waiting = want < 0.2; if (waiting) own.waits += dt
+      r.lesson = { wants, got: own.got[wants], of: Math.max(own.got[wants] + 1, rows.filter((x) => x.lesson === wants).length), waiting, waits: own.waits }
+    }
+  }
+  own.hold = want === 1 && own.hold < 1 ? own.hold + (1 - own.hold) * (1 - Math.exp(-14 * dt)) : Math.min(own.hold, want) + (want > own.hold ? (want - own.hold) * (1 - Math.exp(-14 * dt)) : 0)
 }
 /** Is there something right before him, or under him, that this move is good for? */
 function needs(s: Run, move: 'leap' | 'slide'): boolean {
   const { rush: r } = s, rows = rowsOf(s), kind = move === 'leap' ? LOW : HIGH
   for (const i of [Math.floor(r.z / PATHS.row), Math.floor(r.z / PATHS.row) + 1]) {
-    const sign = rows[i]?.signs[r.path], far = (sign === '-' ? zOf(i) : midOf(i)) - r.z
-    if (sign && (kind.has(sign) || (sign === '-' && move === 'leap')) && far > -0.9 && far < KIND.ahead) return true
+    const sign = rows[i]?.signs[r.path], far = (badVine(sign) ? zOf(i) : midOf(i)) - r.z
+    if (sign && (kind.has(sign) || (badVine(sign) && move === 'leap')) && far > -0.9 && far < KIND.ahead) return true
   }
   return false
 }
 /** What one sees: he holds the next vine of his path whenever he is near enough. `pos` is then his hand, and in the air the middle of his body. */
 function show(s: Run, dt: number, events?: GameEvent[]): void {
   const { rush: r, monkey } = s, row = Math.round(r.z / PATHS.row), far = r.z - zOf(row), before = { ...monkey.pos }, held = monkey.vine
-  const vine = r.up < 0.25 && Math.abs(r.side - xOf(r.path)) < SIDE.under * PATHS.wide && Math.abs(far) <= REACH ? s.level.course!.vine[row]?.[r.path] ?? null : null
-  const y = heightAt(r.z) + r.up; let turned = 0
-  if (vine !== null) {
-    const lean = leanAt(far); monkey.swing = lean
+  let vine = r.up < 0.25 && Math.abs(r.side - xOf(r.path)) < SIDE.under * PATHS.wide && Math.abs(far) <= REACH ? s.level.course!.vine[row]?.[r.path] ?? null : null
+  const y = heightAt(r.z) + r.up, handle = r.zip >= 0 && r.move !== 'leap' ? s.level.course!.river.zips[r.zip].vine : null; let turned = 0
+  if (handle !== null) { monkey.swing = -0.25; put(monkey.pos, placeOf(r.z, r.side, y + HAND)) } else if (vine !== null) {
+    // While the way waits for him he swings on the spot.
+    const lean = leanAt(far + 0.4 * Math.sin(s.time * 3) * (1 - s.own.hold)); monkey.swing = lean
     monkey.pos.z = zOf(row) + PATHS.vine * Math.sin(lean); monkey.pos.y = PATHS.top - PATHS.vine * Math.cos(lean) + r.up; monkey.pos.x = r.side + bendOf(monkey.pos.z)
   } else { monkey.swing = 0; put(monkey.pos, placeOf(r.z, r.side, y)); turned = clamp(r.slip * 0.03, -0.5, 0.5) }
+  if (handle !== null) vine = handle
   if (vine !== null && vine !== held && events) { events.push({ type: 'grab', vine, clean: true }) }
   monkey.vine = vine; if (s.phase === 'swing' || s.phase === 'fly') { if ((vine === null) !== (s.phase === 'fly')) enter(s, vine === null ? 'fly' : 'swing') }
   monkey.heading += (Math.atan(slopeOf(r.z)) + turned - monkey.heading) * Math.min(1, 16 * dt)
@@ -199,7 +293,7 @@ function pass(s: Run, events: GameEvent[]): void {
 const TOUCHED = PATHS.row / 2 + 0.7
 
 function eat(s: Run, at: Vec3, events: GameEvent[]): void {
-  const { rush: r, own } = s, { arms } = GIFTS[s.monkey.id]
+  const { rush: r, own } = s, /* At a boss with strings he must be able to leave one, so there he reaches no farther than the others. */ arms = r.foe?.strings ? FRUIT.near : GIFTS[s.monkey.id].arms
   s.level.trail!.forEach((p, i) => {
     if (r.eaten[i] || Math.abs(p.z - at.z) > FRUIT.near || ((p.x - at.x) / arms) ** 2 + ((p.y - at.y) ** 2 + (p.z - at.z) ** 2) / FRUIT.near ** 2 > 1) return
     r.eaten[i] = true; gain(s, 1, events); if (s.monkey.eating === 0) s.monkey.eating = 1
@@ -216,7 +310,8 @@ function gain(s: Run, n: number, events: GameEvent[]): void { s.bananas += n; s.
 /** Hit, or no vine there. */
 function fall(s: Run, hazard: number | null, gap: boolean, events: GameEvent[]): void {
   const { rush: r, own, monkey } = s
-  put(monkey.pos, placeOf(r.z, r.side, heightAt(r.z) + r.up)); monkey.vine = null; monkey.swing = 0; own.falling = true; own.keep = null; r.move = 'swing'; r.slip = 0
+  own.fell.push(gap ? Math.round(r.z / PATHS.row) : Math.floor(r.z / PATHS.row)); own.pace = Math.max(ADAPT.least, own.pace - ADAPT.fall); own.well = 0; r.glow = null
+  put(monkey.pos, placeOf(r.z, r.side, heightAt(r.z) + r.up)); monkey.vine = null; monkey.swing = 0; r.goo = 0; own.falling = true; own.keep = null; r.move = 'swing'; r.slip = 0
   monkey.vel = gap ? vec(0, -2, 5) : vec(0, 3.5, -1.5); enter(s, 'fly')
   if (!gap) bumped(s, hazard, events)
 }
@@ -235,14 +330,14 @@ function tumble(s: Run, dt: number, events: GameEvent[]): void {
   // The last one in the row dives. From now on her crown is gone.
   r.saver = i; r.queens[i].here = false; own.bye = -1; queen.catching = true; put(queen.pos, r.queens[i].pos)
   put(own.drop, monkey.pos); put(own.dive, queen.pos); put(own.meet, monkey.pos); own.meet.y = Math.max(0.9, monkey.pos.y - 0.9); own.meet.z += 0.6
-  if (r.foe) r.foe.ride = -1
+  r.zip = -1; if (r.foe) r.foe.ride = -1
   const next = haven(s); r.z = next.z; r.path = next.path; r.side = own.from = xOf(next.path); r.up = own.rest = 0; r.since = 0; own.over = 9; put(own.to, placeOf(r.z, r.side, heightAt(r.z)))
   enter(s, 'caught')
 }
 /** Where she sets him down: a little way on, on the path that stays free the longest. */
 function haven(s: Run): { z: number; path: number } {
   const { rush: r } = s, rows = rowsOf(s), row = Math.min(rows.length - 1, Math.floor(r.z / PATHS.row) + 1), z = zOf(row) - REACH + 0.2
-  const room = (p: number): number => { if (blocked(rows[row].signs[p]) || rows[row].signs[p] === '-') return -1; let n = 0; while (n < 4 && rows[row + n] && rows[row + n].signs[p] === '.') n++; return n + (p === s.level.course!.good[row] ? 0.6 : 0) - 0.2 * Math.abs(p - r.path) }
+  const room = (p: number): number => { if (blocked(rows[row].signs[p]) || badVine(rows[row].signs[p])) return -1; let n = 0; while (n < 4 && rows[row + n] && rows[row + n].signs[p] === '.') n++; return n + (p === s.level.course!.good[row] ? 0.6 : 0) - 0.2 * Math.abs(p - r.path) }
   return { z: Math.max(z, r.z + 0.5), path: ALL.reduce((a, b) => (room(b) > room(a) ? b : a)) }
 }
 /** She dives under him, carries him on to a free path, sets him down, waves, and flies off. */
@@ -259,7 +354,7 @@ function carry(s: Run, dt: number, events: GameEvent[]): void {
   monkey.pos.x = mix(own.meet.x, to.x, e); monkey.pos.z = mix(own.meet.z, to.z, e); monkey.pos.y = mix(own.meet.y, to.y, e) + 0.7 * Math.sin(Math.PI * k); monkey.vel.z = (monkey.pos.z - z) / dt
   put(queen.pos, monkey.pos); queen.pos.y -= 0.3; monkey.heading += (Math.atan(slopeOf(monkey.pos.z)) - monkey.heading) * Math.min(1, 8 * dt)
   if (k < 1) return
-  queen.catching = false; own.falling = false; own.bye = 0; put(own.byeFrom, queen.pos); monkey.safe = FALL.safe; own.passed = Math.floor(r.z / PATHS.row); r.speed = r.foe ? paceOf(s) : (s.level.course!.speed ?? [SPEED.from])[0]
+  queen.catching = false; own.falling = false; own.bye = 0; put(own.byeFrom, queen.pos); monkey.safe = FALL.safe; own.passed = Math.floor(r.z / PATHS.row); r.speed = (r.foe ? paceOf(s) : (s.level.course!.speed ?? [SPEED.from])[0]) * own.pace
   enter(s, 'swing'); show(s, dt); events.push({ type: 'grab', vine: monkey.vine ?? 0, clean: false })
   if (livesOf(r) > 0) return
   r.last = true; queen.sees = false; own.gift = !r.foe || own.gifts++ < 1; events.push({ type: 'last' })
@@ -267,7 +362,7 @@ function carry(s: Run, dt: number, events: GameEvent[]): void {
 
 /** The place where a queen glides now. */
 function seat(s: Run, i: number, into: Vec3): void {
-  const { far, out, up } = SEATS[i], { z, side } = s.rush, turn = Math.atan((bendOf(z + 16) - bendOf(z - 2)) / 18), x = bendOf(z) + side * ASIDE, sway = 0.18 * Math.sin(s.time * 0.9 + i * 2)
+  const { far: near, out, up } = SEATS[i % SEATS.length], far = near + (s.phase === 'arrive' || s.phase === 'won' ? LAND : 0), { z, side } = s.rush, turn = Math.atan((bendOf(z + 16) - bendOf(z - 2)) / 18), x = bendOf(z) + side * ASIDE, sway = 0.18 * Math.sin(s.time * 0.9 + i * 2)
   into.x = x + Math.sin(turn) * far + Math.cos(turn) * (out + sway); into.y = up + 0.12 * Math.sin(s.time * 1.3 + i * 2); into.z = z + Math.cos(turn) * far - Math.sin(turn) * (out + sway)
 }
 const goal = vec()
@@ -292,7 +387,7 @@ function giftAt(s: Run): Vec3 | null {
   const rows = rowsOf(s), { good } = s.level.course!, first = Math.floor(s.rush.z / PATHS.row) + CROWN.after, last = s.rush.foe ? bendAt(s).to - 1 : rows.length - 2
   for (let row = first; row < Math.min(last, first + 8); row++) for (const p of [good[row] - 1, good[row] + 1, good[row]]) {
     const now = rows[row].signs[p], then = rows[row + 1].signs[p], was = rows[row - 1].signs[p]
-    if (now === '.' && !blocked(was) && was !== '-' && then !== undefined && then !== '-' && !blocked(then)) return placeOf(midOf(row), xOf(p), heightAt(midOf(row)) + 0.4)
+    if (now === '.' && !blocked(was) && was !== '-' && then !== undefined && !badVine(then) && !blocked(then)) return placeOf(midOf(row), xOf(p), heightAt(midOf(row)) + 0.4)
   }
   return null
 }
@@ -312,6 +407,8 @@ function friend(s: Run, dt: number, events: GameEvent[]): void {
   if (s.phase === 'ready' || r.caught === FRIEND.all || r.foe) return
   if (own.dash > 0) { own.dash = Math.max(0, own.dash - dt); own.lead += (FRIEND.ahead - FRIEND.past) * (dt / FRIEND.dash) } else if (free(s)) {
     own.lead = Math.min(FRIEND.most, own.lead + mix(FRIEND.flees, -FRIEND.closes * s.level.course!.chase, r.clean) * dt)
+    // The rapids are the short way: there he gets nearer.
+    if (own.quick === FAST.rapids) own.lead -= ((FAST.rapids - 1) * r.speed * dt) / PATHS.row
     if (own.lead <= FRIEND.touch) {
       s.bananas += FRIEND.gift; events.push({ type: 'tag', friend: r.caught }, { type: 'snack', bananas: s.bananas })
       r.caught++; own.lead = FRIEND.past; own.dash = FRIEND.dash

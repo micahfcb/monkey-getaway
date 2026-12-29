@@ -2,19 +2,23 @@
  * The jungle along a way of vines. It needs a small plain input (`JungleInput` in plan.ts), the height of the ground, and nothing of the rules.
  *   plan.ts    input, sections, and their mood      grow.ts   where everything stands, and what carries the vines
  *   shapes.ts  wood, cushions, leaves               cloth.ts  the one material, with its threads
- *   shafts.ts  light through the roof
+ *   shafts.ts  light through the roof                   plot.ts   what the later worlds share: river.ts, ocean.ts, volcano.ts
  * It is sewn into slabs along the way. Each slab has three forms, and only one of them is drawn: one call per slab.
  */
 import { Group, Mesh, type PerspectiveCamera } from "three";
 import { throwsShade, type Kit } from "../kit.ts";
 import { jungleCloth } from "./cloth.ts";
 import { grow } from "./grow.ts";
+import { growOcean } from "./ocean.ts";
+import { plotOf } from "./plot.ts";
+import { growRiver } from "./river.ts";
+import { growVolcano } from "./volcano.ts";
 import { kindAt, wayOf, type JungleInput, type Section } from "./plan.ts";
 import { Cloth, REACHES, type Fine } from "./shapes.ts";
 import { createShafts } from "./shafts.ts";
 
 /** Depth of a slab, and up to which distance each form is drawn: fine, middle, light. */
-const SLAB = 12, REACH = { low: [0, 2, 70], middle: [0, 17, 96], high: [4, 28, 110] };
+const SLAB = 12, REACH = { low: [0, 0.1, 62], middle: [0, 14, 92], high: [0.5, 20, 104] };
 /** The slabs of the first metres are complete before he starts. The others get so many milliseconds in each picture. */
 const START = 12, STEP = 1;
 /** True for a plant of the ordinary land that the jungle covers or replaces: `shore` metres from the water. */
@@ -24,7 +28,7 @@ export const hides = (sections: Section[], o: { kind: string; z: number; mix: nu
 };
 export type Jungle = { root: Group; frame(camera: PerspectiveCamera): void; /** True once: all of it stands now, so its shade can be drawn. */ grown(): boolean; dispose(): void };
 export async function createJungle(input: JungleInput, kit: Pick<Kit, "quality" | "amount" | "height">, rest: () => Promise<void>): Promise<Jungle> {
-  const { quality, amount } = kit, way = wayOf(input), plants = grow(input, way, kit.height, amount), skin = jungleCloth(quality), root = new Group(), reach = REACH[quality], slabs = new Map<number, typeof plants>();
+  const { quality, amount } = kit, way = wayOf(input), later = { river: growRiver, ocean: growOcean, volcano: growVolcano }, plants = !input.place || input.place === "pond" ? grow(input, way, kit.height, amount) : later[input.place](plotOf(input, way, kit.height, amount)), skin = jungleCloth(quality, !!input.place && input.place !== "pond"), root = new Group(), reach = REACH[quality], slabs = new Map<number, typeof plants>();
   for (const p of plants) { const k = Math.floor(p.z / SLAB); let l = slabs.get(k); if (!l) slabs.set(k, (l = [])); l.push(p); }
   // The camera stays over the way. The opening looks back at the first metres, so those keep all their sides.
   const seen = new Map<number, [number, number, number, number]>(), eyes = (at: number): [number, number, number, number] => { const z = Math.round(at), old = seen.get(z); if (old) return old; let a = Infinity, b = -Infinity; for (let i = 0; i <= 90; i += 10) { const m = way.middle(z - i), h = way.half(z - i); a = Math.min(a, m - h); b = Math.max(b, m + h); } const all: [number, number, number, number] = [a, b, 3.5, 7.5]; seen.set(z, all); return all; };
@@ -44,16 +48,16 @@ export async function createJungle(input: JungleInput, kit: Pick<Kit, "quality" 
   for (const slab of all) if (soon(slab)) { await rest(); for (const f of fines) if (!f || early(slab, f)) for (const _ of sew(slab, f)); light(slab); }
   // All others come while he already plays, a little in each picture: fine ones near him, light ones far away, and then the other fine ones. Until then the light form stands there.
   let stands = false, told = false, sewing = true; const near = (slab: Slab) => slab.from < start + 48;
-  const later = (function* () {
+  const after = (function* () {
     for (const slab of all) if (near(slab)) for (const f of fines) if (f && !early(slab, f)) yield* sew(slab, f);
     for (const slab of all) if (!soon(slab)) { yield* sew(slab, 0); light(slab); } stands = true;
     for (const slab of all) if (!near(slab)) for (const f of fines) if (f) yield* sew(slab, f);
   })();
-  const shafts = createShafts(way, input.seed, amount, input.dangers); root.add(shafts.mesh); root.name = "jungle";
+  const shafts = createShafts(way, input.seed, amount, input.dangers); if (!input.place || input.place === "pond" || input.place === "river") root.add(shafts.mesh); root.name = "jungle";
   return {
     root,
     frame(camera) {
-      if (sewing) { const until = performance.now() + STEP; do sewing = !later.next().done; while (sewing && performance.now() < until); }
+      if (sewing) { const until = performance.now() + STEP; do sewing = !after.next().done; while (sewing && performance.now() < until); }
       const z = -camera.position.z, ahead = camera.matrixWorld.elements[10] > 0.7;
       for (const { from, forms } of all) { const gap = Math.max(from - z, z - from - SLAB, 0); let done = ahead && from + SLAB < z + 1.5; for (const f of forms) { f.mesh.visible = !done && gap <= f.till; done ||= f.mesh.visible; } }
     },

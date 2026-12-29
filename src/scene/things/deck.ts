@@ -9,7 +9,7 @@ export type Deck = { bridge: Bridge; long: number; /** Rotation of the model, wh
 
 export function deckOf(bridge: Bridge, height: (x: number, z: number) => number): Deck {
   const { from, to } = bridge, dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz), ends: Deck["ends"] = [Math.max(0, height(from.x, from.z)) + 0.05, Math.max(0, height(to.x, to.z)) + 0.05];
-  const top = (u: number) => 4 * bridge.height * u * (1 - u) + ends[0] * (1 - smooth(0, 0.4, u)) + ends[1] * smooth(0.6, 1, u);
+  const top = (u: number) => bridge.height * (1 - Math.abs(2 * u - 1) ** (bridge.flat ?? 2)) + ends[0] * (1 - smooth(0, 0.4, u)) + ends[1] * smooth(0.6, 1, u);
   return { bridge, long, yaw: Math.atan2(dz, dx), ends, top, at(x, z) { const u = ((x - from.x) * dx + (z - from.z) * dz) / (long * long); return u < 0 || u > 1 ? null : top(u); } };
 }
 /** The flat model, bent over this bridge and fitted to its length. Its middle is at 0. */

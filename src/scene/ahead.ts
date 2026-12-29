@@ -3,8 +3,9 @@ import type { BufferGeometry, PerspectiveCamera } from "three";
 
 const STEP = 4;
 export type Ahead = { frame(camera: PerspectiveCamera): void };
-/** Sorts `index` in place and puts it into `g`. `place`: x, y, z of the points in renderer axes. `most`: metres before the camera where it ends. */
-export function sortAhead(g: BufferGeometry, index: number[], place: ArrayLike<number>, most = Infinity): Ahead {
+/** Sorts `index` in place and puts it into `g`. `place`: x, y, z of the points in renderer axes. `most`: metres before the camera where it ends, `least`: where it begins.
+ * `high`: above this height the camera sees everything. */
+export function sortAhead(g: BufferGeometry, index: number[], place: ArrayLike<number>, most = Infinity, least = 0, high = 16): Ahead {
   const count = index.length / 3, row = new Int32Array(count); let first = Infinity, last = -Infinity;
   for (let i = 0; i < count; i++) { const z = Math.max(-place[index[i * 3] * 3 + 2], -place[index[i * 3 + 1] * 3 + 2], -place[index[i * 3 + 2] * 3 + 2]); row[i] = Math.floor(z / STEP); first = Math.min(first, row[i]); last = Math.max(last, row[i]); }
   if (!count) return { frame() {} };
@@ -15,8 +16,13 @@ export function sortAhead(g: BufferGeometry, index: number[], place: ArrayLike<n
   const at = (z: number) => starts[Math.max(0, Math.min(starts.length - 1, Math.floor(z / STEP) - first))] * 3;
   return {
     frame(camera) {
-      // What lies behind it is left out only while it looks along the way. In the opening it looks back at the monkey.
-      const z = -camera.position.z, a = camera.matrixWorld.elements[10] < 0.7 ? 0 : at(z - 2), b = most === Infinity || camera.position.y > 16 ? index.length : at(z + most); g.setDrawRange(a, Math.max(0, b - a));
+      // What lies behind it is left out only while it looks along the way, or straight back. In the opening it looks at the monkey, and on the pages of the menu anywhere.
+      const look = camera.matrixWorld.elements[10], z = -camera.position.z, far = most === Infinity || camera.position.y > high ? Infinity : most;
+      // What only begins far away is the coarse twin of something else. Where that one is drawn as a whole, the twin is not needed.
+      if (least) { const none = camera.position.y > high || Math.abs(look) < 0.7, a = look > 0 ? at(z + least) : 0, b = look > 0 ? index.length : at(z - least + STEP * 3); g.setDrawRange(a, none ? 0 : Math.max(0, b - a)); return; }
+      if (Math.abs(look) < 0.7) { g.setDrawRange(0, Infinity); return; }
+      // A triangle is sorted by its far end, so looking back needs a wider margin.
+      const a = look > 0 ? at(z - 2) : far === Infinity ? 0 : at(z - far), b = look < 0 ? at(z + 10) : far === Infinity ? index.length : at(z + far); g.setDrawRange(a, Math.max(0, b - a));
     },
   };
 }

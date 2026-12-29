@@ -1,5 +1,5 @@
 """Makes the cast. Usage: python art/cast/cast.py <name> <folder for pictures> [quick]
-Names: yaya, tiny, long, heavy, bouncy, queen, beaver, loop. `quick` leaves out the files and draws small pictures."""
+Names: yaya, tiny, long, heavy, bouncy, queen, beaver, loop, poop. `quick` leaves out the files and draws small pictures."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plush import noise      # before numpy: it sets the number of threads
@@ -8,6 +8,7 @@ from monkey import A, Monkey, grown
 from queen import Queen
 from beaver import Beaver
 from loop import Loop
+from poop import Poop
 
 FACES = dict(body=720, head=370, hand=90, foot=64)
 CAST = {
@@ -23,6 +24,7 @@ CAST = {
     "queen": lambda: Queen("queen", **grown(body=(.94, 1.0, .94), head=(.98, .98, .98), leg=1.0, limb=.90, arm=1.0, ear=.95, fur="#d06f97", dark="#bd5a86", tan="#e2c078", pad="#eea898", cheek="#ee8896", thread="#eeb8cc", eye="#4a2440", faces=dict(body=360, head=270, hand=60, foot=48), ear_n=10, seed=11)),
     "beaver": Beaver,
     "loop": Loop,
+    "poop": Poop,
 }
 
 
@@ -35,5 +37,5 @@ if __name__ == "__main__":
     name, out, quick = sys.argv[1], sys.argv[2], "quick" in sys.argv; toy = CAST[name]().toy; toy.layout(); toy.bake(1 if quick else 2)
     if not quick or "files" in sys.argv: toy.write(uneven)
     if "nopic" in sys.argv: sys.exit()
-    toy.pose({"mouth": .02}); views = [(0, 5), (90, 5), (180, 12), (-145, 18)]; high = float(max(p.mesh.v[:, 1].max() for p in toy.parts)); look = dict(warp=uneven, size=420 if quick else 640, span=max(1.25, high * 1.15), target=(0, high * .47, 0))
+    toy.pose({k: .02 for k in ("mouth", "swirlL", "swirlR", "tongue") if k in [b[0] for b in toy.bones]}); views = [(0, 5), (90, 5), (180, 12), (-145, 18)]; high = float(max(p.mesh.v[:, 1].max() for p in toy.parts)); look = dict(warp=uneven, size=420 if quick else 640, span=max(1.25, high * 1.15), target=(0, high * .47, 0))
     toy.picture(f"{out}/{name}-gray.png", views, clay=True, **look); toy.picture(f"{out}/{name}-color.png", views, **look)

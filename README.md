@@ -4,7 +4,7 @@ A plushie monkey was left behind. Swing through the jungle on five rows of vines
 
 Play it at https://micahfcb.github.io/monkey-getaway/. Hold the tablet or phone sideways.
 
-**How to play:** he swings by himself. The left thumb changes the row, left or right. The right thumb leaps up or slides down. On a keyboard: the arrow keys. Three queens watch over you, and each one saves you once. A golden crown calls one back.
+**How to play:** he swings by himself. Swipe left or right to change the row, up to leap, and down to slide, anywhere on the glass. The first place teaches it. Whoever likes buttons better can switch them on in the settings. On a keyboard: the arrow keys. Queens watch over you, and each one saves you once. A golden crown calls one back.
 
 ## Work on it
 

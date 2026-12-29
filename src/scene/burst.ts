@@ -10,6 +10,7 @@ const LOOKS: Record<BurstKind, { shape: number; out: number; up: number; fall: n
   cotton: { shape: 0, out: 2.2, up: 1.8, fall: 1.2, drag: 3.2, life: 1.1, size: 0.34, colors: [[0.95, 0.96, 1], [0.86, 0.92, 1]] },
   petal: { shape: 1, out: 1.6, up: 1.5, fall: 1.1, drag: 1.6, life: 2.2, size: 0.2, colors: [[1, 0.36, 0.55], [1, 0.72, 0.2], [1, 0.55, 0.68]] },
   drop: { shape: 2, out: 2.1, up: 4.8, fall: 12, drag: 0.4, life: 0.95, size: 0.17, colors: [[0.35, 0.7, 0.95], [0.75, 0.92, 1]] },
+  goo: { shape: 2, out: 2.6, up: 4.2, fall: 11, drag: 0.5, life: 0.95, size: 0.24, colors: [[0.36, 0.17, 0.08], [0.56, 0.30, 0.15]] },
   leaf: { shape: 1, out: 1.4, up: 1.2, fall: 1.5, drag: 1.8, life: 1.3, size: 0.1, colors: [[0.24, 0.5, 0.12], [0.36, 0.6, 0.18]] },
   spark: { shape: 3, out: 2.6, up: 2.2, fall: 2, drag: 2.4, life: 0.7, size: 0.16, colors: [[1, 0.86, 0.4], [1, 0.95, 0.75]] },
   gold: { shape: 4, out: 2.4, up: 3.4, fall: 5, drag: 2, life: 0.7, size: 0.3, colors: [[1, 0.72, 0.08], [1, 0.9, 0.5]] },

@@ -41,10 +41,10 @@ export const ACTS: Record<string, Act> = {
     const push = smooth(0, 0.18, t) * (1 - smooth(0.28, 0.46, t)), sweep = smooth(0.32, 0.55, t); feet(f, p, 0.17); f.put(p, "hand", "L", mix(0.14, 0.46, sweep), mix(0.58, 0.70, sweep), mix(0.42, 0.12, sweep)); f.put(p, "hand", "R", -mix(0.14, 0.29, sweep), mix(0.58, 0.37, sweep), mix(0.42, 0.06, sweep));
     p.curlL = 0; p.curlR = sweep * 0.6; s.pitch = push * 0.28 - sweep * 0.10; p.headZ = -sweep * 0.16; p.headX = -0.08; p.mouth = 0.6; p.brow = 0.8; p.lid = sweep * 0.3; s.tail = 0.6; s.bend = 0.3;
   },
-  /** He waddles along, belly first, arms out. Steps follow the ground. */
+  /** He waddles along, bent forward, and pumps with his fists close to his body: busy, and no open arms that say "come". Steps follow the ground. */
   run(f, p, s, t, time, steps) {
     const a = steps * Math.PI * 2, l = Math.sin(a), up = Math.abs(Math.cos(a)); f.put(p, "foot", "L", 0.17, 0.08 + Math.max(0, Math.cos(a)) * 0.10, l * 0.13); f.put(p, "foot", "R", -0.17, 0.08 + Math.max(0, -Math.cos(a)) * 0.10, -l * 0.13); p.toeL = Math.max(0, -l) * 0.6; p.toeR = Math.max(0, l) * 0.6;
-    f.put(p, "hand", "L", 0.43, 0.50 - l * 0.10, 0.10 - l * 0.22); f.put(p, "hand", "R", -0.43, 0.50 + l * 0.10, 0.10 + l * 0.22); p.curlL = p.curlR = 0.15;
+    f.put(p, "hand", "L", 0.24, 0.40 - l * 0.09, 0.26 - l * 0.10); f.put(p, "hand", "R", -0.24, 0.40 + l * 0.09, 0.26 + l * 0.10); p.curlL = p.curlR = 0.95;
     s.roll = Math.cos(a) * -0.17; p.headZ = -s.roll * 0.8; s.pitch = 0.22; p.headX = -0.24; p.hipsY = l * 0.16; p.chestY = -l * 0.20; s.lift = up * 0.055; p.long = 0.97 + up * 0.05; p.mouth = 0.45; p.brow = 0.5; p.lid = 0.1; s.belly = 0.3 - up * 0.6; s.tail = 0.55 + up * 0.35; s.aside = -l * 0.35; s.bend = 0.2;
   },
   /** His log rolls: he tips back, to the front, and back, with arms like a windmill, and then he has it. */

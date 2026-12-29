@@ -1,8 +1,9 @@
 /** Scripted players for the rush. They look at the way as a person does, late and with mistakes, and press only what a thumb can press. */
-import type { Command, Level, MonkeyId } from '../types.ts'
-import { ALL, FRIENDS } from './course.ts'
+import type { Command, Level, MonkeyId, Move } from '../types.ts'
+import { ALL, badVine, FRIENDS } from './course.ts'
 import { moveFor, openPaths, type Plan } from './check.ts'
 import { bendOf, midOf, xOf, zOf } from './shape.ts'
+import type { Start } from './help.ts'
 import { createRun, livesOf, stepRun, type Run } from './run.ts'
 import { LEAP, PATHS, QUEENS, SLIDE } from './tuning.ts'
 
@@ -20,10 +21,11 @@ const openOf = (level: Level) => { let o = known.get(level); if (!o) known.set(l
  * `wrong`: share of dangers where he does the wrong thing or nothing. `shaky`: how far his leaps are off, in seconds.
  * `knows`: at a boss he knows the key and goes for it. He makes his mistakes there too.
  * `notices`: share of the wrong presses that he sees one reaction later, and then does the right thing.
+ * `far`: he sees the next danger from so many metres on, instead of `sees` seconds. The slower the way, the more time he has. `two`: his reaction when two things come at once. `again`: seconds between two moves to the side.
  */
-export function person(react: number, wrong: number, seed: number, { sees = 2.2, shaky = 0.1, greedy = 0.5, notices = 0, knows = false } = {}): Player {
+export function person(react: number, wrong: number, seed: number, { sees = 2.2, shaky = 0.1, greedy = 0.5, notices = 0, knows = false, far: view = 0, two = react, again: rest = 0.16 } = {}): Player {
   const roll = dice(seed), bell = () => (roll() + roll() + roll() - 1.5) / 1.5
-  let row = -1, last = 0, press = -1, wait = 0, again: Plan | null = null, look = 0, plan: Plan = { path: 2, move: 'swing' }, off = 0, moved = true, pause = 0
+  let row = -1, last = 0, asked = 0, press = -1, wait = 0, again: Plan | null = null, look = 0, plan: Plan = { path: 2, move: 'swing' }, off = 0, moved = true, pause = 0
   return (s, dt) => {
     const { rush: r, level } = s, rows = level.course!.rows, open = openOf(level)
     const danger = (row: number) => (key?.row === row || rows[row]?.signs.some((x) => x !== '.' && x !== '#')) ?? false
@@ -40,29 +42,39 @@ export function person(react: number, wrong: number, seed: number, { sees = 2.2,
       if (press < 0) press = roll() < wrong * 0.6 ? 9 : react * 0.5 * (0.75 + 0.5 * roll())
       return (press -= dt) < 0 ? [now] : []
     }
+    // The way waits for him. He finds the button after a while, or a wrong one.
+    if (r.lesson?.waiting) {
+      row = -1; if ((asked -= dt) > 0) return []
+      asked = react * (0.75 + 0.5 * roll()); if (r.lesson.waits < react * 0.7) return []
+      return [press4(roll() < wrong ? (['left', 'right', 'up', 'down'] as const)[Math.floor(roll() * 4)] : r.lesson.wants)]
+    }
+    asked = 0
     // The next row that is not free for him.
     let next = row < 0 ? Math.max(0, Math.floor((r.z + 2.9) / PATHS.row)) : row + 1
-    if (row < 0 || r.z > (rows[row]?.signs[plan.path] === '-' ? zOf(row) : midOf(row)) + 0.6) {
+    if (row < 0 || r.z > (badVine(rows[row]?.signs[plan.path]) ? zOf(row) : midOf(row)) + 0.6) {
       // Bananas and crowns only draw his eye when no danger comes right after them.
       while (next < rows.length && !danger(next) && (danger(next + 1) || (!rows[next].fruit.some((f) => f !== '.') && !ALL.some((p) => gold(next, p))))) next++
-      if (next >= rows.length || (midOf(next) - r.z) / r.speed > sees) return []
-      row = next; wait = react * (0.75 + 0.5 * roll()); off = bell() * shaky; moved = false
-      const ways = ALL.filter((p) => moveFor(level, row, p) !== null && open[row][p]).map((p) => ({ path: p, move: moveFor(level, row, p)!, cost: Math.abs(p - r.path) * 1 + (moveFor(level, row, p) === 'swing' ? 0 : 0.9) - (rows[row].fruit[p] === '.' ? 0 : greedy) - (gold(row, p) ? (key?.row === row ? 9 : 3) : 0) + 0.3 * roll() })).sort((a, b) => a.cost - b.cost)
+      if (next >= rows.length || (view ? midOf(next) - r.z > view : (midOf(next) - r.z) / r.speed > sees)) return []
+      const pair = danger(next + 1) || next === row + 1; row = next; wait = (pair ? two : react) * (0.75 + 0.5 * roll()); off = bell() * shaky; moved = false
+      const ways = ALL.filter((p) => moveFor(level, row, p) !== null && open[row][p] && !ALL.some((q) => rows[row].signs[q] === '#' && (q - p) * (q - r.path) < 0)).map((p) => ({ path: p, move: key?.row === row && key.path === p && key.move ? key.move : moveFor(level, row, p)!, cost: Math.abs(p - r.path) * 1 + (moveFor(level, row, p) === 'swing' ? 0 : 0.9) - (rows[row].fruit[p] === '.' ? 0 : greedy) - (gold(row, p) ? (key?.row === row ? 9 : 3) : 0) + 0.3 * roll() })).sort((a, b) => a.cost - b.cost)
       const best = ways[0] ?? { path: r.path, move: 'swing' as const }; plan = { path: best.path, move: best.move }; again = null
       if (roll() < wrong) { const k = roll(); if (roll() < notices) { again = plan; look = wait + react } plan = k < 0.45 ? { path: r.path, move: 'swing' } : k < 0.7 ? { path: r.path, move: (['swing', 'leap', 'slide'] as const)[Math.floor(roll() * 3)] } : { path: Math.max(0, Math.min(4, r.path + (roll() < 0.5 ? -1 : 1))), move: 'swing' } }
     }
     wait -= dt; pause -= dt
     if (again && (look -= dt) < 0) { plan = again; again = null; moved = false }
     if (wait > 0 || pause > 0) return []
-    if (plan.path !== r.path) { pause = 0.16; const way = plan.path > r.path ? 1 : -1; if (rows[Math.max(0, Math.floor((r.z + 1.5) / PATHS.row))]?.signs[r.path + way] === '#') { plan.path = r.path; return [] } return [{ type: 'lane', way }] }
+    if (plan.path !== r.path) { pause = rest; const way = plan.path > r.path ? 1 : -1; if (rows[Math.max(0, Math.floor((r.z + 1.5) / PATHS.row))]?.signs[r.path + way] === '#') { plan.path = r.path; return [] } return [{ type: 'lane', way }] }
     if (moved) return []
     if (plan.move === 'swing') { moved = true; return [] }
     // A leap is best when its middle is over the danger.
-    const gap = rows[row].signs[plan.path] === '-', far = (gap ? zOf(row) : midOf(row)) - r.z, half = (plan.move === 'leap' ? LEAP.time : SLIDE.time) / 2
+    const gap = badVine(rows[row].signs[plan.path]), far = (gap ? zOf(row) : midOf(row)) - r.z, half = (plan.move === 'leap' ? LEAP.time : SLIDE.time) / 2
     if (far / r.speed > half + 0.03 + off) return []
     moved = true; return [{ type: plan.move === 'leap' ? 'up' : 'down' }]
   }
 }
+const press4 = (m: Move): Command => (m === 'left' || m === 'right' ? { type: 'lane', way: m === 'left' ? -1 : 1 } : { type: m })
+/** A small child with a new game, who swipes: slow (1.1 seconds, 1.4 when two things come, and 0.15 for the swipe), 0.4 seconds between two swipes to the side, a third of the presses wrong or missing, and half of the mistakes seen. The table must show this one, and nobody makes this one better. */
+export const small = (seed: number, knows = false): Player => person(1.25, 0.35, seed, { two: 1.55, again: 0.4, far: 16, shaky: 0.22, notices: 0.5, greedy: 0.5, knows })
 /** Never looks. Presses in a steady beat, or wildly. */
 export function blind(kind: 'up' | 'down' | 'up and down' | 'sides' | 'wild' | 'nothing', seed: number): Player {
   const roll = dice(seed); let wait = 0, n = 0
@@ -75,10 +87,10 @@ export function blind(kind: 'up' | 'down' | 'up and down' | 'sides' | 'wild' | '
   }
 }
 
-export type Result = { done: boolean; time: number; falls: number; bananas: number; friends: number; crowns: number; left: number; reached: number; where: string[]; /** At a boss: hearts that he took, and rides without the right end. */ hits: number; missed: number }
+export type Result = { done: boolean; time: number; falls: number; bananas: number; friends: number; crowns: number; left: number; reached: number; where: string[]; /** At a boss: hearts that he took, and rides without the right end. */ hits: number; missed: number; /** The run as it ended, for the next try. */ end: Run }
 /** One run, until the friends or until the last fall. */
-export function play(level: Level, player: Player, monkey: MonkeyId = 'yaya', most = 240): Result {
-  const s = createRun(level, monkey), dt = 1 / 60, where: string[] = []; let crowns = 0, lost = false, hits = 0, missed = 0
+export function play(level: Level, player: Player, monkey: MonkeyId = 'yaya', most = 240, start: Start = {}): Result {
+  const s = createRun(level, monkey, false, start), dt = 1 / 60, where: string[] = []; let crowns = 0, lost = false, hits = 0, missed = 0
   while (s.phase !== 'won' && !lost && s.time < most) for (const e of stepRun(s, player(s, dt), dt)) {
     if (e.type === 'crown' && e.back) crowns++
     if (e.type === 'lost') lost = true
@@ -86,6 +98,6 @@ export function play(level: Level, player: Player, monkey: MonkeyId = 'yaya', mo
     if (e.type === 'bossNo') missed++
     if (e.type === 'fall') { const at = Math.floor((s.rush.z + 0.9) / PATHS.row); where.push(`${at}:${level.course!.rows[at]?.signs.join('') ?? 'end'}`) }
   }
-  return { done: s.phase === 'won', time: s.rush.clock, falls: s.stats.misses, bananas: s.bananas, friends: s.rush.caught, crowns, left: livesOf(s.rush), reached: Math.floor(s.rush.z / PATHS.row), where, hits, missed }
+  return { done: s.phase === 'won', time: s.rush.clock, falls: s.stats.misses, bananas: s.bananas, friends: s.rush.caught, crowns, left: livesOf(s.rush), reached: Math.floor(s.rush.z / PATHS.row), where, hits, missed, end: s }
 }
 export { FRIENDS, QUEENS }
