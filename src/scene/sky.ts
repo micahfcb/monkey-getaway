@@ -22,8 +22,18 @@ export function createSky(light: Light, { sky, sea }: Lay, seed: number, quality
       ${SHADE} varying vec3 vD;
       // Sewn stars: in some fields of a net over the sky a little cross of four points.
       float stars(vec3 d) { vec2 p = vec2(atan(d.x, -d.z) * 11., d.y * 13.), id = floor(p); float a = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), b = fract(a * 57.3); vec2 q = abs(fract(p) - .3 - .4 * vec2(a, b)); return step(.45, b) * smoothstep(.1, .06, sqrt(q.x) * sqrt(q.y) * 1.6 + max(q.x, q.y) * (.45 + .5 * a)); }
+      ${sky.comet ? `
+      vec3 comet(vec3 d) {
+        vec2 p = vec2(atan(d.x, -d.z), asin(d.y)), head = vec2(.15, .105), tail = vec2(.49, .20), axis = tail - head, q = p - head;
+        float t = clamp(dot(q, axis) / dot(axis, axis), 0., 1.), spread = length(q - axis * t), taper = 1. - t;
+        float ribbon = (1. - smoothstep(.002, .015 * taper + .004, spread)) * taper;
+        float thread = (1. - smoothstep(.001, .0035, abs(spread - .007 * taper))) * smoothstep(.12, .48, sin(t * 104.)) * taper;
+        float bead = 1. - smoothstep(.007, .018, length(q));
+        return vec3(.47, .43, .82) * (ribbon * .52 + thread * .75) + vec3(.95, .89, 1.) * bead;
+      }` : ""}
       void main() { vec3 d = normalize(vD); float s = max(dot(d, uKey), 0.);
         vec3 c = shadeSky(d) + uHazeKey * .22 * pow(s, 24.) + vec3(.75, .8, 1.) * (stars(d) * smoothstep(.06, .2, d.y) * ${NIGHT});
+        ${sky.comet ? "c += comet(d);" : ""}
         gl_FragColor = vec4(shadeGrade(c) + (shadeGrain(gl_FragCoord.xy) - .5) / 200., 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -11,7 +11,7 @@ export const GIFT_LINES: Record<MonkeyId, string> = {
 }
 export const BOSS_NAMES: Record<BossId, string> = { beaver: 'Beaver', loop: 'Lu the Loop', soccer: 'Soccer Ball', poop: 'Giant Poop' }
 export const PLACE_NAMES = { pond: 'Pond', river: 'River', ocean: 'Ocean', volcano: 'Volcano' } as const
-export const nameOf = (stop: Stop): string => (stop.level.practice ? 'First swings' : stop.boss ? BOSS_NAMES[stop.boss] : `${PLACE_NAMES[stop.place]} ${stop.number}`)
+export const nameOf = (stop: Stop): string => stop.chapter ? `${stop.chapter} ${stop.boss ? 'Boss' : stop.number}` : (stop.level.practice ? 'First swings' : stop.boss ? BOSS_NAMES[stop.boss] : `${PLACE_NAMES[stop.place]} ${stop.number}`)
 
 export const WORDS = {
   play: 'Play', next: 'Next', again: 'Again', back: 'Back', map: 'Map', pause: 'Pause', settings: 'Settings', goOn: 'Go on',

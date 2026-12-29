@@ -14,6 +14,8 @@ The first place teaches the moves one at a time. If you like buttons better, swi
 
 Queens watch over you, and each one saves you once. A golden crown calls one back. When all of them have gone and you fall, you go on from the last flag. At a boss, the hearts that he has lost stay lost.
 
+There are 50 stages plus practice. After the first celebration, tap the arrow to find Bloom on the map. The seven new chapters each have four courses and a boss rematch. If you finished the original adventure, Bloom is already open in the same browser.
+
 ## Work on it
 
 Vite, React for the pages, TypeScript, and Three.js. Needs Node 24 (`.tool-versions`).

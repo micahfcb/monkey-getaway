@@ -68,10 +68,11 @@ export function Result({ stop, won, best, bananas, record, friends, newFriend, o
 /** Seconds until the first friend hops, and between two of them. */
 const HOPS = { first: 0.9, next: 0.28 }
 /** The end of the whole way: every monkey hangs from the vine, and behind the page all of them dance. A tap tells what one can do. */
-export function End({ onNext }: { onNext(): void }) {
+export function End({ complete, onNext }: { complete: boolean; onNext(): void }) {
+  const message = complete ? 'All 50 won!' : WORDS.allFree
   const play = useContext(Sounds), { told, tell, hop } = useTold()
   useEffect(() => {
-    const clocks = MONKEYS.map((_, i) => setTimeout(() => play('star'), (HOPS.first + i * HOPS.next) * 1000)); clocks.push(setTimeout(() => { play('unlock'); speak(WORDS.allFree, 0, true) }, (HOPS.first + MONKEYS.length * HOPS.next) * 1000))
+    const clocks = MONKEYS.map((_, i) => setTimeout(() => play('star'), (HOPS.first + i * HOPS.next) * 1000)); clocks.push(setTimeout(() => { play('unlock'); speak(message, 0, true) }, (HOPS.first + MONKEYS.length * HOPS.next) * 1000))
     return () => clocks.forEach(clearTimeout)
   }, [])
   return (
@@ -82,7 +83,7 @@ export function End({ onNext }: { onNext(): void }) {
           <Press pic={`face-${m}`} label={MONKEY_NAMES[m]} className={`free ${hop(m)}`} style={{ '--when': `${HOPS.first + i * HOPS.next}s` } as CSSProperties} onTap={() => tell(m, GIFT_LINES[m])} />
         </Hang>
       ))}
-      <p className="ribbon"><Pic name="ribbon" /><span>{WORDS.allFree}</span></p>
+      <p className="ribbon"><Pic name="ribbon" /><span>{message}</span></p>
       <Told told={told} />
       <Press pic="go-next" label={WORDS.map} main className="thumb right on" onTap={onNext} />
     </Page>

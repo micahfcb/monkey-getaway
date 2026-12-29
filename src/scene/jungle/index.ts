@@ -6,8 +6,10 @@
  * It is sewn into slabs along the way. Each slab has three forms, and only one of them is drawn: one call per slab.
  */
 import { Group, Mesh, type PerspectiveCamera } from "three";
+import type { Chapter } from "../../sim/rush/chapters.ts";
 import { throwsShade, type Kit } from "../kit.ts";
 import { jungleCloth } from "./cloth.ts";
+import { dressEncore } from "./encore.ts";
 import { grow } from "./grow.ts";
 import { growOcean } from "./ocean.ts";
 import { plotOf } from "./plot.ts";
@@ -27,8 +29,18 @@ export const hides = (sections: Section[], o: { kind: string; z: number; mix: nu
   return o.kind === "bush" || (o.kind === "tuft" || o.kind === "flower" || o.kind === "stone") && (shore > (open ? 9 : 4) || shore > 1.5 && o.mix > 0.35);
 };
 export type Jungle = { root: Group; frame(camera: PerspectiveCamera): void; /** True once: all of it stands now, so its shade can be drawn. */ grown(): boolean; dispose(): void };
-export async function createJungle(input: JungleInput, kit: Pick<Kit, "quality" | "amount" | "height">, rest: () => Promise<void>): Promise<Jungle> {
-  const { quality, amount } = kit, way = wayOf(input), later = { river: growRiver, ocean: growOcean, volcano: growVolcano }, plants = !input.place || input.place === "pond" ? grow(input, way, kit.height, amount) : later[input.place](plotOf(input, way, kit.height, amount)), skin = jungleCloth(quality, !!input.place && input.place !== "pond"), root = new Group(), reach = REACH[quality], slabs = new Map<number, typeof plants>();
+export async function createJungle(input: JungleInput, kit: Pick<Kit, "quality" | "amount" | "height">, rest: () => Promise<void>, chapter?: Chapter): Promise<Jungle> {
+  const { quality, amount } = kit, way = wayOf(input), { place } = input;
+  const pond = !place || place === "pond", plants = pond ? grow(input, way, kit.height, amount) : [];
+  if (!pond || chapter) {
+    const plot = plotOf(input, way, kit.height, amount);
+    if (place === "river") growRiver(plot, chapter);
+    else if (place === "ocean") growOcean(plot);
+    else if (place === "volcano") growVolcano(plot);
+    if (chapter) dressEncore(plot, chapter);
+    plants.push(...plot.out);
+  }
+  const skin = jungleCloth(quality, !pond), root = new Group(), reach = REACH[quality], slabs = new Map<number, typeof plants>();
   for (const p of plants) { const k = Math.floor(p.z / SLAB); let l = slabs.get(k); if (!l) slabs.set(k, (l = [])); l.push(p); }
   // The camera stays over the way. The opening looks back at the first metres, so those keep all their sides.
   const seen = new Map<number, [number, number, number, number]>(), eyes = (at: number): [number, number, number, number] => { const z = Math.round(at), old = seen.get(z); if (old) return old; let a = Infinity, b = -Infinity; for (let i = 0; i <= 90; i += 10) { const m = way.middle(z - i), h = way.half(z - i); a = Math.min(a, m - h); b = Math.max(b, m + h); } const all: [number, number, number, number] = [a, b, 3.5, 7.5]; seen.set(z, all); return all; };

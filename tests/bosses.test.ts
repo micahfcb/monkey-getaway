@@ -57,3 +57,11 @@ test('the strings of the poop leave two seconds to think before each one, in eve
   }
   assert.ok(seen.size >= FOE.hearts); assert.deepEqual([...won], [...seen])
 })
+
+test('a fast player can finish the Lantern rematch after a late arrival', () => {
+  for (const seed of [9, 42]) {
+    const result = play(LEVELS_BY_NAME.lanternBoss, person(0.3, 0, seed, { knows: true }), 'yaya', 120)
+    assert.ok(result.done, `seed ${seed} got stuck`)
+    assert.equal(result.hits, 3)
+  }
+})

@@ -29,7 +29,7 @@ export type Lay = {
   /** Lanterns on poles beside the way: metres from one to the next. */
   lanterns?: number;
   /** `clouds`: size, and how much the sun lights their edges. `hills`: height of the far hills. `stars`: how many felt stars hang there on threads. `cone`: the great volcano stands on the horizon. */
-  sky: { clouds: number; edge: number; hills: number; stars: number; cone?: true; /** A round moon in place of the sun with its rays. */ moon?: true };
+  sky: { clouds: number; edge: number; hills: number; stars: number; cone?: true; /** A round moon in place of the sun with its rays. */ moon?: true; comet?: true };
   /** What swims on the water: share of lilies, and the colours of the leaves. */
   floats: { lilies: number; leaves: number[] };
 };

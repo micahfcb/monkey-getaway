@@ -18,7 +18,7 @@ const won = (p: Progress, stop: Stop, { bananas = 10, caught = 4, misses = 0 } =
 }
 
 test('the order of the places, and which boss follows which', () => {
-  assert.deepEqual(PLACES.map((p) => p.name), ['swings', 'pond1', 'pond2', 'pond3', 'beaver', 'river1', 'river2', 'river3', 'loop', 'ocean1', 'ocean2', 'ocean3', 'ball', 'volcano1', 'volcano2', 'poop'])
+  assert.deepEqual(PLACES.slice(0, 16).map((p) => p.name), ['swings', 'pond1', 'pond2', 'pond3', 'beaver', 'river1', 'river2', 'river3', 'loop', 'ocean1', 'ocean2', 'ocean3', 'ball', 'volcano1', 'volcano2', 'poop'])
   // A name in the list and the level behind it belong together.
   for (const x of WAY) { assert.equal(x.level, LEVELS_BY_NAME[x.name]); assert.equal(x.level.boss, x.boss); assert.equal(x.level.place, x.place) }
   assert.equal(new Set(WAY.map((x) => x.level.id)).size, WAY.length)
@@ -35,7 +35,7 @@ test('places open one after the other, and behind them hangs one cover', () => {
     p = won(p, whole[i])
   }
   assert.equal(nextStop(p, whole), whole.length); assert.equal(openStops(p, whole), whole.length)
-  assert.deepEqual(onMap(p, whole, false), { clear: 15, last: 14 }, 'all are there: no cover, no unfinished hoop')
+  assert.deepEqual(onMap(p, whole, false), { clear: whole.length, last: whole.length - 1 }, 'all are there: no cover, no unfinished hoop')
 })
 test('where more places will come, the way ends at an unfinished hoop', () => {
   const ponds = whole.slice(0, 4); let p = fresh(); for (const x of ponds.slice(0, 3)) p = won(p, x)
@@ -108,4 +108,27 @@ test('behind the last place, with every friend free, all of them dance at the fi
   for (const stop of WAY) p = won(p, stop)
   assert.equal(allFree(p), true); assert.equal(allFree({ ...p, monkeys: ['yaya'] }), false); assert.equal(allFree(p, WAY, true), false)
   for (const monkey of MONKEYS) { const s = partyOf(LEVELS_BY_NAME.pond1, monkey); assert.equal(s.phase, 'won', monkey); assert.equal(s.rush.caught, 4); assert.equal(s.stats.misses, 0) }
+})
+
+test('a completed original save opens Bloom and keeps its prizes and crew', () => {
+  let p = fresh()
+  for (const stop of WAY.slice(0, 16)) p = won(p, stop)
+  const old = repaired(JSON.parse(JSON.stringify(p)))
+  assert.deepEqual(old.done, p.done)
+  assert.deepEqual(old.monkeys, MONKEYS)
+  assert.equal(nextStop(old), 16)
+  assert.equal(WAY[16].level.id, 'rush-bloom-1')
+  assert.equal(allFree(old), false)
+  assert.deepEqual(onMap(old), { clear: 17, last: 17 })
+  assert.equal(WAY.length, 51)
+  for (const [i, stop] of WAY.entries()) {
+    if (i < 16) continue
+    assert.equal(!!stop.boss, i % 5 === 0)
+    assert.equal(stop.number, i % 5)
+    assert.equal(nextStop(p), i)
+    p = repaired(won(p, stop))
+    assert.deepEqual(p.monkeys, MONKEYS)
+    assert.equal(allFree(p), i === 50)
+  }
+  assert.deepEqual(onMap(p), { clear: 51, last: 50 })
 })

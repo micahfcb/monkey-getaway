@@ -14,7 +14,9 @@ import { bossLevel, along, away, bendAt, follow, hit, leadTo, marksOf, miss, mod
 import { mix, smooth } from '../../math.ts'
 import type { Run } from '../run.ts'
 import { midOf, xOf, zOf } from '../shape.ts'
-import { LEAP, THROWN } from '../tuning.ts'
+import { LEAP, SLIDE, THROWN } from '../tuning.ts'
+import type { Command, Level, Move } from '../../types.ts'
+import type { RematchCourse } from './encoreBosses.ts'
 
 /** Metres that he is ahead: when he is seen first, at a vine that he gnaws, or else, where his face can be read, when a round begins or he laughs, when the flight ends, and after a hit. */
 const FAR = 36, LEAD = 16.5, CLOSE = 14, FACE = 11, TOUCH = 2, FLAT = 5
@@ -42,6 +44,16 @@ function planOf(s: Run): Act[] {
   })
   plans.set(course!, plan); return plan
 }
+type Dismount = 'up' | 'down' | 'side'
+type Rematch = { time: number; dismounts: readonly [Dismount, Dismount, Dismount] }
+const rematches = new WeakMap<Level, Rematch>()
+const attempted = new WeakMap<NonNullable<Run['rush']['foe']>, number>()
+const dismountOf = (s: Run) => rematches.get(s.level)?.dismounts[s.boss!.stage - 1] ?? 'up'
+function dismountCommand(s: Run): Command {
+  const move = dismountOf(s)
+  return move === 'side' ? { type: 'lane', way: s.rush.path >= 2 ? -1 : 1 } : { type: move }
+}
+
 /** Seconds before the vine from which on a leap counts for it. */
 const SOON = 1
 /** A leap that would end now lasts longer. */
@@ -68,9 +80,16 @@ const rules: FoeRules = {
     }
     if (foe.ride >= 0) {
       // The vine has him. The beaver looks at what comes, and his log hangs in the torn end.
-      foe.ride += dt / RIDE; foe.lead = along(Math.min(1, foe.ride), CLOSE, TOUCH); foe.z = r.z + foe.lead; follow(s, r.path, 0.3, dt); modeTo(s, 'wobble', events)
+      foe.ride += dt / (rematches.get(s.level)?.time ?? RIDE); foe.lead = along(Math.min(1, foe.ride), CLOSE, TOUCH); foe.z = r.z + foe.lead; follow(s, r.path, 0.3, dt); modeTo(s, 'wobble', events)
       // A leap from any moment of the flight counts, also one that began just before it: he stays up until he arrives.
-      if (r.move === 'leap') { foe.right = true; if (foe.ride < 1) stayUp(s, dt) }
+      const move = dismountOf(s)
+      if (move === 'up' && r.move === 'leap') {
+        if (!rematches.has(s.level)) foe.right = true
+        if (foe.right && foe.ride < 1) stayUp(s, dt)
+      }
+      if (move === 'down' && r.move === 'slide' && foe.right) {
+        if (foe.ride < 1 && SLIDE.time + own.longer - r.since < 0.17) own.longer += dt
+      }
       if (foe.ride >= 1) { if (foe.right) hit(s, events); else { miss(s, events); own.rest = 0.9; r.clean = 0; modeTo(s, 'laugh', events) } }
       return
     }
@@ -93,9 +112,10 @@ const rules: FoeRules = {
     // He holds it: it tears at the lowest point of the swing.
     if (foe.key >= 0) {
       const { row, path } = marks[foe.key], vine = vineAt(s, row, path)
+      if (rematches.has(s.level) && r.path !== path && zOf(row) - r.z < 12) own.brake = Math.min(own.brake, 0.68)
       // Whoever leaps up at it already before it grabs it too, and is still up there when it tears.
       if (r.path === path && r.move === 'leap' && zOf(row) - r.z < SOON * r.speed) stayUp(s, dt)
-      if ((s.monkey.vine === vine || r.move === 'leap') && r.path === path && r.z > zOf(row) - 0.7) { foe.ride = 0; foe.right = false; s.down![vine] = true; events.push({ type: 'tear', vine }); return }
+      if ((s.monkey.vine === vine || r.move === 'leap') && r.path === path && r.z > zOf(row) - 0.7) { foe.ride = 0; foe.right = false; attempted.delete(foe); s.down![vine] = true; events.push({ type: 'tear', vine }); return }
     }
     const throwing = plan.some((a) => a.kind === 'throw' && at > a.z - SWING * r.speed && at < a.z + 0.3 * r.speed), biting = plan.some((a) => (a.kind === 'cut' || a.kind === 'half') && a.z - at < BITE && at < a.z + 0.4)
     if (b.mode === 'wobble' && b.modeTime < WOBBLE) return
@@ -105,13 +125,41 @@ const rules: FoeRules = {
   },
   takes(s, c) {
     const foe = s.rush.foe!; if (foe.ride < 0) return false
-    // Sideways and down do nothing in this flight. One leap is enough.
-    if (c.type !== 'up' || s.rush.move === 'leap' || foe.right) return true
+    const wanted = dismountCommand(s), rematch = rematches.has(s.level)
+    if (rematch) {
+      const previous = attempted.get(foe) ?? s.own.pressed
+      attempted.set(foe, s.rush.clock)
+      // Let the vine catch before dismounting. The hand gives one clear cue per ride.
+      if (foe.ride < ASK || s.rush.clock - previous < 0.6) return true
+    }
+    if (c.type !== wanted.type || (c.type === 'lane' && wanted.type === 'lane' && c.way !== wanted.way) || foe.right) return true
+    if (!rematch && c.type === 'up' && s.rush.move === 'leap') return true
     foe.right = true; return false
   },
   lift(s) { const { ride } = s.rush.foe!; return ride >= 0 && ride < 1 ? 4 * HIGH * ride * (1 - ride) : 0 },
   key(s) { const { key } = s.rush.foe!, m = marksOf(s)[key]; return m ? { row: m.row, path: m.path } : null },
-  now(s) { const foe = s.rush.foe!; return foe.ride >= ASK && !foe.right ? { type: 'up' } : null },
+  now(s) { const foe = s.rush.foe!; return foe.ride >= ASK && !foe.right ? dismountCommand(s) : null },
+}
+
+export function beaverRematch(course: RematchCourse, rematch: Rematch): Level {
+  const practice: FoeRules = {
+    ...rules,
+    patient: { after: 0.45, slow: 0.52 },
+    teach(s) {
+      const { rush: r } = s, foe = r.foe!
+      if (foe.ride >= ASK && !foe.right) {
+        const move = dismountCommand(s)
+        const wants: Move = move.type === 'lane' ? (move.way < 0 ? 'left' : 'right') : dismountOf(s) === 'down' ? 'down' : 'up'
+        return { wants, far: 0, step: 1, of: 2 }
+      }
+      const mark = marksOf(s)[foe.key]
+      if (!mark || r.path === mark.path || foe.ride >= 0) return null
+      return { wants: r.path < mark.path ? 'right' : 'left', far: zOf(mark.row) - r.z - 1.6, step: 0, of: 2 }
+    },
+  }
+  const level = bossLevel({ ...course, boss: 'beaver', place: 'pond', rules: practice })
+  rematches.set(level, rematch)
+  return level
 }
 
 export const beaver = bossLevel({

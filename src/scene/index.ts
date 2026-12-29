@@ -21,8 +21,8 @@ import { jungleInput } from "./jungle/input.ts";
 import { createStumps, type Stumps } from "./jungle/stumps.ts";
 import { expect, fetchParts, makeCast, makeDen, makeThings, type Cast, type Frame, type Part, type Setup, type Things } from "./parts.ts";
 import { createPicture } from "./picture.ts";
+import { sceneryOf } from "./places/encore.ts";
 import { LIGHT, beach, between, evening, setLight, type Light } from "./places/light.ts";
-import { LAY } from "./places/lay.ts";
 import { createNight } from "./places/night.ts";
 import { createRocks, type Rocks } from "./rocks.ts";
 import { createSky } from "./sky.ts";
@@ -89,7 +89,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
   }
 
   async function build(level: Level, monkey: MonkeyId, say: (done: number) => Promise<void>): Promise<World> {
-    const light = LIGHT[level.place], trash: { dispose(): void }[] = [], space = new Space(), lay = LAY[level.place], land = createLand(level, lay), stones = lay.sea ? reefsOf(level, land, lay) : stonesOf(level, land, lay), tower = lay.lighthouse; setLight(light); fallen.uStillPower.value = 1; picture.glow = light.glow;
+    const { chapter, light, lay } = sceneryOf(level), trash: { dispose(): void }[] = [], space = new Space(), land = createLand(level, lay), stones = lay.sea ? reefsOf(level, land, lay) : stonesOf(level, land, lay), tower = lay.lighthouse; setLight(light); fallen.uStillPower.value = 1; picture.glow = light.glow;
     const models = new Map<string, Promise<Model & { dispose(): void }>>(); floors.begin(level); let water: World["water"] | null = null, burst: World["burst"] | null = null;
     const kit: Kit = {
       quality, amount: TIERS[quality].amount, get reducedMotion() { return calm; },
@@ -106,7 +106,9 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     const parts = Promise.all([ready(makeCast(kit)), ready(makeThings(kit)), toys, makeDen(kit, level).then((d) => d && ready(Promise.resolve(d)))]); parts.catch(() => {});
     try {
       await say(0.05); const fibre = createFibre(quality); look.uFibre.value = fibre; trash.push(fibre); const ground = await createGround(land, light, lay, quality, breathe); trash.push(ground); await say(0.4);
-      water = createWater(level, land, light, lay, stones, quality); trash.push(water); const rocks = createRocks(land, stones, lay.flow || lay.sea ? plants : [], level.seed, quality), seaside = lay.sea ? createSeaside(level, land, stones, level.seed, TIERS[quality].amount) : null, lanterns = lay.lanterns ? createLanterns(level, land, lay.lanterns, level.seed, TIERS[quality].amount) : null; for (const x of [createFalls(land, light, level.seed), rocks, seaside, lanterns]) if (x) { trash.push(x); space.add(x.root); } const jungle = level.sections ? await createJungle(jungleInput(level, level.sections, land.middle), kit, breathe) : null; if (jungle) { trash.push(jungle); space.add(jungle.root); } const stumps = createStumps(level, quality); if (stumps) { trash.push(stumps); space.add(stumps.root); } await breathe(); const sky = createSky(light, lay, level.seed, quality); trash.push(sky); await breathe();
+      water = createWater(level, land, light, lay, stones, quality); trash.push(water); const rocks = createRocks(land, stones, lay.flow || lay.sea ? plants : [], level.seed, quality), seaside = lay.sea ? createSeaside(level, land, stones, level.seed, TIERS[quality].amount) : null, lanterns = lay.lanterns ? createLanterns(level, land, lay.lanterns, level.seed, TIERS[quality].amount) : null; for (const x of [createFalls(land, light, level.seed), rocks, seaside, lanterns]) if (x) { trash.push(x); space.add(x.root); }
+      const jungle = level.sections ? await createJungle(jungleInput(level, level.sections, land.middle), kit, breathe, chapter) : null; if (jungle) { trash.push(jungle); space.add(jungle.root); }
+      const stumps = createStumps(level, quality); if (stumps) { trash.push(stumps); space.add(stumps.root); } await breathe(); const sky = createSky(light, lay, level.seed, quality); trash.push(sky); await breathe();
       const crown = createCrown(light), fall = createFall(renderer, quality), veil = level.course && level.boss ? createVeil() : null, follow = createFollow(), floats = createFloats(land, water, lay, stones, level.seed, TIERS[quality].amount); burst = createBurst(TIERS[quality].amount); trash.push(floats, burst, crown, fall); if (veil) { trash.push(veil); space.add(veil.root); } await say(0.55);
       const [cast, things, box, den] = await parts; await say(0.85);
       space.add(sky.root, ground.root, water.root, contact.root, burst.root, crown.root, things.root, cast.root, floats.root); if (den) space.add(den.root); floors.join(space, burst.root);
@@ -130,7 +132,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
   function lightOf(w: World, dt: number): void {
     const own = PLACES.indexOf(w.level.place), to = wanted < 0 ? own : wanted, moves = Math.abs(hour - to) > 0.001;
     if (moves) { hour += (to - hour) * (1 - Math.exp(-3.5 * dt)); if (Math.abs(hour - to) < 0.001) hour = to; }
-    if (hour !== own) { const i = Math.min(2, Math.floor(hour)), of = (k: number) => (PLACES[k] === "ocean" && own !== k ? SHORE : LIGHT[PLACES[k]]); setLight(between(of(i), of(i + 1), hour - i)); return; }
+    if (hour !== own) { const i = Math.min(2, Math.floor(hour)), of = (k: number) => k === own ? w.light : PLACES[k] === "ocean" ? SHORE : LIGHT[PLACES[k]]; setLight(between(of(i), of(i + 1), hour - i)); return; }
     // On the last life the evening comes early, in the colours of this very place: a low, warm sun and long shade.
     const late = wanted < 0 && last ? 1 : 0, was = w.hour; w.hour += (late - w.hour) * (1 - Math.exp(-2.2 * dt)); if (Math.abs(w.hour - late) < 0.004) w.hour = late;
     const day = w.hour === 0 ? w.light : w.hour === 1 ? w.late : between(w.light, w.late, w.hour), dark = !!frame.state?.rush && wanted < 0 && w.night(frame.state.rush.z, day); if (!dark && (moves || was !== w.hour)) setLight(day);

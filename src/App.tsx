@@ -8,7 +8,7 @@ import { createGame, NO_HELP, partyOf } from './sim/index.ts'
 import { queensFor } from './sim/rush/help.ts'
 import { CREW } from './sim/rush/monkeys.ts'
 import { displayOf } from './sim/rush/run.ts'
-import { MORE, WAY } from './sim/rush/way.ts'
+import { FIRST_END, MORE, WAY } from './sim/rush/way.ts'
 import type { AudioApi, GameEvent, GameState, MonkeyId, Quality, SceneApi, Settings } from './sim/types.ts'
 import { createBack } from './ui/back.ts'
 import { createPace, fillScreen, firstStep, LADDER, stayAwake, thisDevice } from './ui/device.ts'
@@ -82,7 +82,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   const tell = useCallback((name: ScreenName | 'pick', extra?: { stop?: number; monkey?: MonkeyId }) => { g.audio?.screen(name === 'pick' ? 'map' : name); g.scene?.screen?.(name, extra) }, [g])
 
   /** The light behind the map belongs to the place in the middle. Behind a cover it stays at the last open one, so it gives nothing away. */
-  const showStop = useCallback((i: number) => { const x = WAY[Math.min(i, openStops(now.current) - 1)]; tell('map', { stop: PLACE[x.place] * 3 + (x.number || 3) }) }, [tell])
+  const showStop = useCallback((i: number) => { const x = WAY[Math.min(i, openStops(now.current) - 1)]; tell('map', { stop: PLACE[x.place] * 3 + Math.min(3, x.number || 3) }) }, [tell])
 
   const fit = useCallback(() => {
     const u = measure(), root = document.documentElement.style
@@ -195,7 +195,8 @@ export function App({ makeScene, makeAudio }: AppProps) {
   /** Straight to the next place. Behind the last one all friends dance, or the map shows that somebody still sews. */
   const next = useCallback(() => {
     // Whoever only practised again goes back to where he was.
-    const i = g.index + 1; if (i >= END && allFree(now.current)) return party()
+    const i = g.index + 1
+    if (i === FIRST_END || (i >= END && allFree(now.current))) return party()
     if (i >= END || (WAY[g.index].level.practice && WAY[i].level.id in now.current.done)) return toTrip(goalOf(now.current))
     const fresh = i >= seen.current; seen.current = Math.max(seen.current, i + 1)
     return loadSheet(WAY[i].boss ? 'foe' : 'trip').then(() => play(i, { fresh }))
@@ -290,7 +291,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
       {view.at === 'pick' && <Picker saved={progress.monkeys} monkey={progress.monkey} onLook={(monkey) => { keep({ ...now.current, monkey }); tell('pick', { monkey }) }} onPlay={() => go(() => play(Math.min(at, openStops(progress) - 1)))} onBack={() => go(backToTrip)} />}
       {shown && !options && <Pause queens={shown.queens} friends={boss ? null : shown.friends.filter(Boolean).length} bananas={shown.bananas} onGoOn={() => go(goOn)} onAgain={again} onMap={map} onSettings={openOptions} />}
       {view.at === 'result' && <Result stop={WAY[g.index]} {...view} best={progress.done[level.id]} onNext={() => go(next)} onAgain={again} onMap={map} onChoose={(monkey) => keep({ ...now.current, monkey })} />}
-      {view.at === 'end' && <End onNext={() => go(() => toTrip(g.index))} />}
+      {view.at === 'end' && <End complete={allFree(progress)} onNext={() => go(() => toTrip(goalOf(progress)))} />}
       {view.at === 'lost' && <Over foe={boss} queens={queensFor(progress.help[level.id] ?? NO_HELP)} crew={crew} friends={view.friends} flag={progress.flags[level.id]} onGoOn={() => go(() => play(g.index, { again: true }))} onAgain={again} onBack={map} />}
       {options && <Options settings={settings} onChange={(x) => { change(x); ui('tap') }} onErase={() => go(startOver)} onBack={() => setOptions(false)} />}
       {view.at === 'broken' && <Broken onAgain={() => location.reload()} />}

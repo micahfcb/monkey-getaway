@@ -115,6 +115,13 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .stop { transition: opacity 300ms; }
 .stop .sway { animation-delay: calc(var(--i) * -1.3s); }
 .stop .cord { bottom: 95%; height: calc(var(--drop) + var(--s) * 4); width: calc(var(--s) * 2.4) !important; margin-left: calc(var(--s) * -1.2); }
+.chapter-tag {
+  position: absolute; left: 0; bottom: 2%; width: 27%; aspect-ratio: 1;
+  display: grid; place-items: center; border-radius: 50%; color: #fff6cf;
+  font-size: calc(var(--s) * 5.6); font-weight: 900; border: calc(var(--s) * .55) solid #ffe8ac;
+  outline: calc(var(--s) * .22) dashed #ffedbd; outline-offset: calc(var(--s) * -1.2);
+  box-shadow: 0 calc(var(--s) * .65) #542e20; text-shadow: 0 .07em #432443;
+}
 .stop .done { position: absolute; right: -4%; bottom: -6%; width: 46%; }
 /* A closed stop or friend is wrapped in leaves. When it opens, the knot jumps off, and the leaves unfold and drop. */
 .flies { position: absolute; inset: 0; z-index: 1; animation: tug .3s 1.3s both; }

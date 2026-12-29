@@ -10,7 +10,7 @@ He swings on by himself, calm and steady. The way has up to five rows of vines, 
 **Flags:** a level has one or two. After the last fall he goes on from the last flag with new queens, also on another day. At a boss, the hearts that are gone stay gone. To begin again from the start is a small button.
 **Easy to get through:** surviving is never the challenge. The game becomes calmer where he has trouble, and it never says so. Whoever wants more finds it in the prizes and on the risky rows.
 **The chase:** clean play brings him closer to the friend ahead, a fall lets the friend get away. All four are caught, one after another, before the end.
-**The way:** ponds, rivers, oceans, volcano, each with a boss at its end. One list, `src/sim/rush/way.ts`, holds the order. The map shows one covered place ahead and nothing behind it.
+**The way:** ponds, rivers, oceans, volcano, each with a boss at its end. The first celebration opens seven more chapters. Each has four courses and a boss rematch. The second celebration follows stage 50. `src/sim/rush/way.ts` builds the route from the original stops and `chapters.ts`. The map shows one covered place ahead and nothing behind it.
 **Prizes of a place:** got through, all four friends caught, no queen used. A boss has the first and the last one.
 **Bosses** repeat short rounds until their three hearts are gone. Their hearts are always on the screen. Hints come only after a long time without a hit.
 **The monkeys** differ in one small thing each: Tiny darts aside faster, Long arms picks bananas from the next row, flying balls bounce off Big One, Bouncy leaps higher.

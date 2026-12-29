@@ -1,6 +1,8 @@
 /** Every level and boss of the rush, by the name that `way.ts` and `scripts/rush.ts` use. One line each: this is the only file that two authors share. */
 import type { Level } from '../../types.ts'
 import { stretch } from '../stretch.ts'
+import { encoreCourses } from './encore.ts'
+import { encoreBosses } from './encoreBosses.ts'
 import { ball } from './ball.ts'
 import { beaver } from './beaver.ts'
 import { loop } from './loop.ts'
@@ -19,6 +21,8 @@ import { volcano1 } from './volcano1.ts'
 import { volcano2 } from './volcano2.ts'
 
 export const LEVELS_BY_NAME: Record<string, Level> = {
+  ...encoreCourses,
+  ...encoreBosses,
   stretch,
   swings,
   beaver,
