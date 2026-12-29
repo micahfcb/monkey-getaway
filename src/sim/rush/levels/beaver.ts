@@ -105,7 +105,7 @@ const rules: FoeRules = {
 }
 
 export const beaver = bossLevel({
-  id: 'rush-beaver', boss: 'beaver', place: 'pond', number: 3, seed: 21, speed: [7.2, 7.8, 8.4], mirror: true, rules,
+  id: 'rush-beaver', boss: 'beaver', place: 'pond', number: 3, seed: 21, speed: [5.2, 5.5, 5.8], mirror: true, rules,
   way: `
 .....
 ..... ..o..

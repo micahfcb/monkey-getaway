@@ -64,7 +64,7 @@ export function check(level: Level): string[] {
   // A boss: each bend by itself, because after its end comes any other one of them.
   return foe.bends.filter((b) => b.stage > 0).map((b) => {
     const seconds = ((b.to - b.from) * PATHS.row) / (foe.speed?.[b.stage - 1] ?? speed![0]), bad = badBend(level, b)
-    return `stage ${b.stage}, rows ${b.from} to ${b.to - 1}, ${seconds.toFixed(1)} s: ${[...(seconds > 12.1 ? ['longer than 12 s'] : []), ...bad].join(' | ') || 'fine'}`
+    return `stage ${b.stage}, rows ${b.from} to ${b.to - 1}, ${seconds.toFixed(1)} s: ${[...(seconds > 17 ? ['longer than 17 s'] : []), ...bad].join(' | ') || 'fine'}`
   }).concat(`traps, one path per row: ${traps(level, 1).join(' | ') || 'none'}`)
 }
 const isFree = (level: Level, row: number) => level.course!.rows[row]?.signs.every((s) => s === '.')

@@ -11,6 +11,7 @@ for (const { name, level, boss } of WAY) {
   const share = (make: (seed: number) => Player, monkey: MonkeyId = 'yaya', rounds = ROUNDS) => Array.from({ length: rounds }, (_, i) => play(level, make(i + 1), monkey)).filter((r) => r.done).length / rounds
   test(`${name}: every row can be passed`, () => { for (const line of check(level)) assert.ok(!line.startsWith('traps') || line.endsWith('none'), line); if (boss) assert.ok(check(level).every((l) => /none$|fine$/.test(l)), check(level).join('\n')) })
   for (const monkey of MONKEYS) test(`${name}: a careful player gets through as ${monkey}`, () => assert.ok(share((n) => person(0.35, 0.05, n, { knows: !!boss }), monkey) >= 0.85))
-  test(`${name}: a child gets through in a few tries`, () => { const p = share((n) => person(0.6, 0.25, n, { shaky: 0.18, knows: !!boss })); assert.ok(p >= 0.4 && p < 1, `${p}`) })
-  test(`${name}: nobody gets through without looking`, () => { for (const kind of ['up', 'down', 'up and down', 'sides', 'wild', 'nothing'] as const) assert.ok(share((n) => blind(kind, n)) <= 0.1, kind) })
+  test(`${name}: a child gets through in a few tries`, () => { const p = share((n) => person(0.6, 0.25, n, { shaky: 0.18, knows: !!boss })); assert.ok(p >= 0.6, `${p}`) })
+  // The first level only teaches: wild tapping may get through now and then.
+  test(`${name}: nobody gets through without looking`, () => { for (const kind of ['up', 'down', 'up and down', 'sides', 'wild', 'nothing'] as const) assert.ok(share((n) => blind(kind, n)) <= (name === 'pond1' ? 0.2 : 0.1), kind) })
 }

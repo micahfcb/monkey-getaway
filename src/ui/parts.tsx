@@ -12,7 +12,14 @@ export const s = (n: number): string => `calc(var(--s) * ${n})`
 
 /** A finger that comes too late for the last page must not press something on the new one. */
 const GUARD = 250
-let openedAt = -1e9
+/** After play the thumbs still press moves. So these pages wait longer, and each early press makes them wait a little more, but never longer than `most`. */
+const PLAYED = { pages: ['over', 'result', 'pause'], first: 900, quiet: 450, most: 2500 }
+let openedAt = -1e9, readyAt = -1e9
+const early = () => {
+  const now = performance.now(); if (now >= readyAt) return false
+  readyAt = Math.min(openedAt + PLAYED.most, Math.max(readyAt, now + (readyAt - openedAt > GUARD ? PLAYED.quiet : 0)))
+  return true
+}
 
 type PressProps = {
   pic: PicName; label: string; onTap(): void
@@ -28,7 +35,6 @@ export function Press({ pic, label, onTap, size, sound = 'tap', main, className 
   const play = useContext(Sounds), el = useRef<HTMLButtonElement>(null), finger = useRef(-1)
   useEffect(() => { if (main) el.current?.focus({ preventScroll: true }) }, [main])
   const set = (down: boolean) => el.current?.classList.toggle('down', down)
-  const early = () => performance.now() - openedAt < GUARD
   const go = () => { if (sound) play(sound); onTap() }
   const inside = (e: PointerEvent) => {
     const r = el.current!.getBoundingClientRect(), slop = 12
@@ -52,7 +58,7 @@ export function Press({ pic, label, onTap, size, sound = 'tap', main, className 
 
 /** One full page over the picture of the world. */
 export function Page({ name, children, ...rest }: { name: string; children: ReactNode } & React.HTMLAttributes<HTMLElement>) {
-  useEffect(() => { openedAt = performance.now() }, [])
+  useEffect(() => { openedAt = performance.now(); readyAt = openedAt + (PLAYED.pages.includes(name) ? PLAYED.first : GUARD) }, [name])
   return <section className={`page ${name}`} data-screen={name} {...rest}>{children}</section>
 }
 

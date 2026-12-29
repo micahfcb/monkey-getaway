@@ -14,6 +14,7 @@ const boss = !!level.course!.foe
 const PLAYERS: [string, (seed: number) => Player][] = [
   ...(boss ? [['only dodges, perfect', (n) => person(0.2, 0, n, { shaky: 0.03 })]] as [string, (n: number) => Player][] : []),
   ['perfect', (n) => person(0.2, 0, n, { shaky: 0.03, greedy: 0.9, knows: boss })], ['careful', (n) => person(0.35, 0.05, n, { knows: boss })], ['child', (n) => person(0.6, 0.25, n, { shaky: 0.18, knows: boss })], ['child who notices', (n) => person(0.6, 0.25, n, { shaky: 0.18, notices: 0.5, knows: boss })], ['child, tired', (n) => person(0.75, 0.35, n, { shaky: 0.22, knows: boss })],
+  ['small', (n) => person(1.1, 0.35, n, { shaky: 0.22, notices: 0.5, sees: 3.2, knows: boss })],
   ...(['up', 'down', 'up and down', 'sides', 'wild', 'nothing'] as const).map((k): [string, (n: number) => Player] => [`blind: ${k}`, (n) => blind(k, n)]),
 ]
 const mid = (a: number[]) => (a.length ? a.sort((x, y) => x - y)[a.length >> 1] : NaN)

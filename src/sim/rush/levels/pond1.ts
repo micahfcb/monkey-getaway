@@ -59,4 +59,4 @@ export const pond1 = buildCourse('rush-pond-1', `
 #...# .....
 #...# .ooo.
 #...# .ooo.
-`, 11, { place: 'pond', number: 1, speed: [6.4, 7.2], chase: 2, sections: [{ from: -20, kind: 'clearing' }, { from: zOf(13), kind: 'dense' }, { from: zOf(18), kind: 'trunk' }, { from: zOf(22), kind: 'dense' }, { from: zOf(33), kind: 'clearing' }] })
+`, 11, { place: 'pond', number: 1, speed: [4.8, 5.2], chase: 2, sections: [{ from: -20, kind: 'clearing' }, { from: zOf(13), kind: 'dense' }, { from: zOf(18), kind: 'trunk' }, { from: zOf(22), kind: 'dense' }, { from: zOf(33), kind: 'clearing' }] })

@@ -118,7 +118,7 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .stop .done { position: absolute; right: -4%; bottom: -6%; width: 46%; }
 /* A closed stop or friend is wrapped in leaves. When it opens, the knot jumps off, and the leaves unfold and drop. */
 .flies { position: absolute; inset: 0; z-index: 1; animation: tug .3s 1.3s both; }
-.flies > .pic { position: absolute; inset: 0; animation: .75s 1.55s cubic-bezier(.5, 0, .85, .6) both; }
+.flies > .pic { position: absolute; inset: 0; animation-duration: .75s; animation-delay: 1.55s; animation-timing-function: cubic-bezier(.5, 0, .85, .6); animation-fill-mode: both; }
 .flies > .left { transform-origin: 40% 96%; animation-name: left; }
 .flies > .right { transform-origin: 60% 96%; animation-name: right; }
 .flies > .front { transform-origin: 50% 100%; animation-name: front; }
