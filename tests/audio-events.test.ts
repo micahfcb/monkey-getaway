@@ -4,6 +4,8 @@ import { ALL, beside, KINDS, level, still } from '../src/audio/lab/script.ts'
 import { TELL } from '../src/audio/events.ts'
 import { actOf } from '../src/audio/boss.ts'
 import { createGame, step } from '../src/sim/index.ts'
+import { buildCourse } from '../src/sim/rush/course.ts'
+import { midOf } from '../src/sim/rush/shape.ts'
 import { person } from '../src/sim/rush/players.ts'
 import type { Run } from '../src/sim/rush/run.ts'
 import { WAY } from '../src/sim/rush/way.ts'
@@ -97,4 +99,91 @@ test('whole levels never use more than 24 voices, and warnings leave room for th
     let loud = 0; for (const h of k.hits) if (h.p.group === 'danger') loud += 1.5
     assert.ok(loud / 70 < 0.5, `${s.level.id}: ${loud} s of 70 are loud warnings`)
   }
+})
+
+test('a harmless deflection sounds like a bounce and preserves the clean grab chain', () => {
+  const k = desk(), s = createGame(WAY[1].level, 'heavy')
+  k.d.screen('play')
+  s.rush!.free = true
+  const grab = () => {
+    k.hits.length = 0
+    k.d.event({ type: 'grab', vine: 0, clean: true }, s)
+    return k.named('marimba')[0].p.note!
+  }
+  const before = grab()
+  k.d.event({ type: 'bump', hazard: 1 }, s)
+  assert.equal(k.named('ball.land').length, 1)
+  assert.equal(k.named('me.oof').length, 0)
+  assert.ok(grab() > before)
+  s.rush!.free = false
+  k.d.event({ type: 'bump', hazard: 1 }, s)
+  assert.equal(k.named('me.oof').length, 1)
+  assert.equal(grab(), before)
+})
+
+function approach(sign: string) {
+  const level = buildCourse('test', ['.....', '.....', '.....', '.....', '..' + sign + '..', '.....'].join('\n'), 3)
+  const s = createGame(level), k = desk()
+  k.d.screen('play')
+  s.phase = 'swing'
+  s.rush!.speed = 9
+  s.rush!.z = midOf(4) - 18
+  return { k, s, r: s.rush! }
+}
+
+test('oncoming threats give one early mono cue for their height, even beyond sound range', () => {
+  for (const [sign, name] of [['U', 'over'], ['D', 'under'], ['B', 'across'], ['j', 'over'], ['w', 'across']]) {
+    const { k, s, r } = approach(sign)
+    r.z -= 4
+    k.frame(s)
+    assert.equal(k.named('path.').length, 0)
+    r.z += 4
+    for (let i = 0; i < 100; i++) k.frame(s)
+    const hits = k.named('path.')
+    assert.equal(hits.length, 1)
+    assert.equal(hits[0].name, 'path.' + name)
+    assert.equal(hits[0].p.group, 'danger')
+    assert.equal(hits[0].p.take, 0)
+    assert.equal(hits[0].p.pan, undefined)
+  }
+})
+
+test('warnings respect the current lane, opened gates and learned moves', () => {
+  const { k, s, r } = approach('U')
+  r.gadget = { chapter: 'bloom', row: 3, path: 2, target: 4 }
+  k.d.update(s)
+  r.gadget = undefined
+  r.path = 3
+  k.d.update(s)
+  r.path = 2
+  r.free = false
+  k.d.update(s)
+  assert.equal(k.named('path.').length, 0)
+  r.free = true
+  s.level.moves = ['left', 'right']
+  k.d.update(s)
+  assert.equal(k.named('path.across').length, 1)
+  const voice = k.named('path.across')[0].voice!
+  k.d.screen('pause')
+  assert.ok(voice.end - k.clock.t < 0.06)
+})
+
+test('changing lanes corrects the warning only when the same row needs a different move', () => {
+  const level = WAY.find(({ level }) => level.id === 'rush-lantern-3')!.level
+  const row = 9, k = desk(), state = createGame(level), r = state.rush!
+  assert.equal(level.course!.rows[row].signs.join(''), 'DUUUD')
+  k.d.screen('play')
+  state.phase = 'swing'
+  r.speed = 8
+  const listen = (time: number, lane: number, distance: number) => {
+    k.clock.t = time
+    r.path = lane
+    r.z = midOf(row) - distance
+    k.d.update(state)
+    return k.named('path.').map(hit => hit.name)
+  }
+  assert.deepEqual(listen(0, 0, 16), ['path.under'])
+  assert.deepEqual(listen(0.5, 1, 12), ['path.under'])
+  assert.deepEqual(listen(1.2, 1, 5), ['path.under', 'path.over'])
+  assert.deepEqual(listen(2.4, 2, 4), ['path.under', 'path.over'])
 })

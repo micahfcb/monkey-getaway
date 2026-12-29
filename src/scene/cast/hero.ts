@@ -30,7 +30,7 @@ export class Hero {
   /** Has he reached his friends on the land? Behind a boss he never does, so there he hangs on: on this vine, for so many seconds. */
   private ashore = false; private perch: Vector3 | null = null; private perched = 0;
   private hung = false; private started = false; private body = new Vector3(); private slip = new Spring3(); private hang = new Spring3(); private lean = new Spring3(); private grip = new Spring(); private squeeze = new Spring();
-  private bumped = 9; private wet = 0; private shaking = 0; private sinceGrab = 9; private peekIn = 7; private peeking = 0; private glance = 0; private drops = 0; private spin = 0; private landing = new Vector3(); private speed = new Vector3(); private last = new Vector3();
+  private bumped = 9; private wet = 0; private shaking = 0; private sinceGrab = 9; private peekIn = 7; private peeking = 0; private glance = 0; private drops = 0; private facing = new Quaternion(); private landing = new Vector3(); private speed = new Vector3(); private last = new Vector3();
   constructor(figure: Figure, kit: Kit, manner: Manner) { this.figure = figure; this.kit = kit; this.manner = manner; }
 
   middle(out: Vector3): Vector3 { return out.copy(this.body); }
@@ -38,7 +38,11 @@ export class Hero {
   event(e: GameEvent, s: GameState): void {
     const p = this.follow, soft = 1 / this.manner.firm;
     if (e.type === "grab") { this.sinceGrab = 0; this.peekIn = 5; this.squeeze.v = 26; p.kick("long", 3.2 * soft); p.kick("footLz", 2.2); p.kick("footRz", 2.6); p.kick("headX", 3); p.kick("ears", 6); p.kick("shrugL", 4); }
-    else if (e.type === "bump") { this.bumped = 0; this.spin = 0; p.kick("long", -5); }
+    else if (e.type === "bump" || e.type === "wall") {
+      // A ball bouncing off a strong belly gets a squash, never a fall.
+      if (!s.rush?.free) this.bumped = 0;
+      p.kick("long", -5);
+    }
     else if (e.type === "splash") { this.wet = 1; }
     else if (e.type === "restart") { this.shaking = 1; this.started = this.ashore = false; this.perch = null; }
     else if (e.type === "catch") p.kick("long", -4);
@@ -81,12 +85,20 @@ export class Hero {
     } else if (phase === "arrive" || phase === "won" || phase === "bossWon") {
       // A hop down to his friends, and then the banana dance.
       const t = phase === "arrive" ? s.phaseTime : 9, a = act.smooth(0, 0.55, t), ground = this.landing; toView(k.pos, v); w.lerpVectors(v, ground, a); w.y += Math.sin(Math.PI * a) * 0.5 + f.middle * a;
-      if (a < 1) act.fly(p, time, 0.4 - a * 1.4, 0); else height = act.dance(p, time, 0, this.manner.jump); if (a >= 1) p.long = Math.min(p.long, 0.9 + (t - 0.55) * 1.2); fwd.set(0, 0, 1).lerp(v.set(Math.sin(k.heading), 0, -Math.cos(k.heading)), 1 - act.smooth(0.55, 1.1, t)).normalize();
+      if (a < 1) act.fly(p, time, 0.4 - a * 1.4, 0); else height = act.dance(p, time, 0, this.manner.jump); if (a >= 1) p.long = Math.min(p.long, 0.9 + (t - 0.55) * 1.2);
+      // Turn through an arc. Blending opposite vectors snapped halfway through.
+      const turn = k.heading + (Math.PI - k.heading) * act.smooth(0.55, 1.1, t);
+      fwd.set(Math.sin(turn), 0, -Math.cos(turn));
     } else {
       toView(k.pos, w); const rise = clamp(k.vel.y / 5, -1.2, 1.2), next = this.nextVine(s), hit = goes ? false : this.bumped < 1.4;
-      long = act.fly(p, time, rise, next.near); if (k.eating > 0) act.eat(p, time, k.eating, 1); act.flyHand(p, k.eating > 0);
+      // Most obstacles sit halfway between vines. Keep the tuck visible
+      // through that gap, with the free hand low and the knees pulled up.
+      if (goes && rush.move === "slide") act.slide(p, time);
+      else long = act.fly(p, time, rise, next.near);
+      if (k.eating > 0) act.eat(p, time, k.eating, 1);
+      act.flyHand(p, k.eating > 0);
       turnUp = up.copy(UP).multiplyScalar(0.86).addScaledVector(fwd, 0.16 + 0.22 * long).addScaledVector(left, 0.52 * long).normalize();
-      if (hit || s.aim.targetVine === null && k.vel.y < -4.5 && !next.near) act.tumble(p, time, 1);
+      if (!goes && (hit || (s.aim.targetVine === null && k.vel.y < -4.5 && !next.near))) act.tumble(p, time, 1);
       if (next.near > 0 && !hit) { f.holdL.at.copy(next.at).addScaledVector(left, 0.30 * (1 - next.near));      // beside his head, so that the arm shows from behind
         f.holdL.up.set(0, 1, 0); }
     }
@@ -107,12 +119,19 @@ export class Hero {
     this.alive.face(p, dt, time); if (first) this.follow.jump(p); this.follow.to(p, dt, phase === "fly" ? pace * 1.6 : phase === "swing" ? pace * 1.25 : pace); f.legStretch = 1.12 + 0.22 * long;
     this.lean.to(turnUp, phase === "fly" ? 18 : 14, 0.6, dt); up.copy(this.lean.x).normalize();
     v.copy(fwd).addScaledVector(up, -fwd.dot(up)).normalize(); left.crossVectors(up, v); m.makeBasis(left, up, v); q.setFromRotationMatrix(m); const root = f.root;
-    root.position.copy(this.body); root.quaternion.slerp(q, first || dt === 0 ? 1 : 1 - Math.exp(-26 * dt));
+    root.position.copy(this.body);
+    // Smooth only the base pose. Feeding a somersault back into the next
+    // frame multiplies the number of turns by the frame rate.
+    this.facing.slerp(q, first || dt === 0 ? 1 : 1 - Math.exp(-26 * dt));
+    root.quaternion.copy(this.facing);
     // Over the trees he turns two somersaults.
-    const flight = rush ? Math.max(rush.fling, thrownAt(rush.high, rush.z)) : -1; if (flight > 0.2 && !calm) root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), act.smooth(0.2, 0.78, flight) * Math.PI * 4));
-    if (this.bumped < 0.9 && !onVine && !calm) { this.spin = act.smooth(0, 0.85, this.bumped) * Math.PI * 2; root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), -this.spin)); }
-    f.holdL.power = clamp(onVine || hangs ? Math.max(this.grip.x, 0.55 + this.sinceGrab * 8) : this.holdAhead, 0, 1); f.wet.value = this.wet; f.squeeze = this.squeeze.to(0.45 * f.holdL.power, 22, 0.35, dt);
-    this.food(k.eating);
+    const flight = rush?.free ? Math.max(rush.fling, thrownAt(rush.high, rush.z)) : -1; if (flight > 0.2 && !calm) root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), act.smooth(0.2, 0.78, flight) * Math.PI * 4));
+    if (this.bumped < 0.56 && !onVine && !calm && !goes) {
+      const spin = act.smooth(0, 0.56, this.bumped) * Math.PI * 2;
+      root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), -spin));
+    }
+    f.holdL.power = clamp(onVine || hangs ? Math.max(this.grip.x, 0.55 + this.sinceGrab * 8) : goes ? this.holdAhead : 0, 0, 1); f.wet.value = this.wet; f.squeeze = this.squeeze.to(0.45 * f.holdL.power, 22, 0.35, dt);
+    this.food(k.eating, dt);
     this.gaze(s, onVine, time); this.alive.frame(f, dt); f.apply(this.follow.now);
   }
 
@@ -162,8 +181,8 @@ export class Hero {
   readonly eye = new Vector3();
 
   /** Banana in the free hand while he eats, in three bites. */
-  private food(eating: number): void {
-    this.figure.fist += ((eating > 0 ? 1 : 0) - this.figure.fist) * 0.2; const f = this.figure, eaten = (1 - eating) * 3; const show = (n: string, on: boolean, size = 1) => f.bones.get(n)?.scale.setScalar(on ? size : 0.001);
+  private food(eating: number, dt: number): void {
+    this.figure.fist += ((eating > 0 ? 1 : 0) - this.figure.fist) * (1 - Math.exp(-13 * dt)); const f = this.figure, eaten = (1 - eating) * 3; const show = (n: string, on: boolean, size = 1) => f.bones.get(n)?.scale.setScalar(on ? size : 0.001);
     show("food", eating > 0, BANANA); for (let i = 0; i < 3; i++) show(`bite${i}`, eating > 0 && eaten < 2 - i + 0.42);
   }
 }

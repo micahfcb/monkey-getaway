@@ -16,7 +16,7 @@ const story: Record<Chapter,string> = {
   ghost:'Find the hidden path!', whale:'Swim with the current!', turbo:'Start your engines!', dream:'Follow the stars home!',
 }
 export function Story({stop,calm}:{stop:Stop;calm:boolean}) {
-  const line = stop.boss ? 'Free your friend!' : story[stop.chapter!]
+  const line = stop.boss ? 'Find the trick!' : story[stop.chapter!]
   useEffect(()=>{speak(line)},[line])
   return <aside className={'story sewn-pill'+(calm?' still':'')}>
     <Pic name={hoopOf(stop)} />

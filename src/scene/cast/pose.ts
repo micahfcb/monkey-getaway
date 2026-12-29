@@ -36,9 +36,13 @@ export class Follower {
   readonly now = newPose(); private speed = new Float64Array(FIELDS.length);
   /** `pace` above 1 for small quick monkeys, below 1 for heavy ones. */
   to(goal: Pose, dt: number, pace = 1): Pose {
-    const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n;
+    // The fastest lids need smaller steps than the rest. A fixed 90 Hz
+    // integrator diverges on a quick character even at a steady 30 fps.
+    const steps = Math.max(1, Math.ceil(dt * 90));
     for (let i = 0; i < FIELDS.length; i++) {
-      const k = FIELDS[i], w = SPEED[i] * pace, d = 2 * DAMP[i] * w; let x = this.now[k], v = this.speed[i];
+      const k = FIELDS[i], w = SPEED[i] * pace, d = 2 * DAMP[i] * w;
+      const n = Math.max(steps, Math.ceil(dt * w * 2)), h = dt / n;
+      let x = this.now[k], v = this.speed[i];
       for (let j = 0; j < n; j++) { v += (w * w * (goal[k] - x) - d * v) * h; x += v * h; }
       this.now[k] = x; this.speed[i] = v;
     }

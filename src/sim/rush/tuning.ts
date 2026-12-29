@@ -15,7 +15,7 @@ export const SLIDE = { deep: 1.15, time: 0.72, down: 0.09, back: 0.13 }
  * In case of doubt for the player. `keep`: a press so early is kept until he is free. `longer`: a leap or a slide that would end just before a danger lasts so much longer.
  * `ahead`: and so near that danger must be, in metres. `late`: touched, he has so many seconds left for the right press, and `slow` is the share of his speed in them. Not if he has pressed anything in the last `calm` seconds.
  */
-export const KIND = { keep: 0.3, longer: 0.4, ahead: 2.4, late: 0.3, slow: 0.3, saved: 0.6, calm: 0.7 }
+export const KIND = { keep: 0.3, starting: 0.05, longer: 0.4, ahead: 2.4, late: 0.3, slow: 0.3, saved: 0.6, calm: 0.7 }
 /** What touches him, about 70 % of what one sees: half the depth and half the width of a danger, and how high he must be over a low one, or how deep under a high one. The edges do not count. */
 export const TOUCH = { deep: 0.4, wide: 0.6, over: 0.65, under: 0.4, gap: 0.55, rock: 0.65 }
 /** Dangers that cross. Seconds: when it shows itself, and how long before and after him it is in the air. `low`, `ball`: heights. `giant`: how much bigger the giant truck is. */

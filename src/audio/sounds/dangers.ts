@@ -4,7 +4,7 @@
  */
 import { between, drive, filter, hiss, loop, ring, tone, voice, walls, type Buf, type Rng } from "../render/dsp.ts";
 import type { Recipe } from "../render/recipe.ts";
-import { boing, creak, drops, plop, squeak, strain, thump, whoosh, wood } from "./materials.ts";
+import { boing, brush, creak, drops, plop, squeak, strain, thump, whoosh, wood } from "./materials.ts";
 
 /** Seconds from the start of each warning to its last beat. */
 export const CUES = { "truck.warn": 1.5, "jeep.warn": 1.3, "ball.warn": 1.2, "horse.warn": 1.3, "trex.warn": 1.3, "pig.warn": 1.2, "cow.warn": 1.4, "rock.warn": 1.4 } as const;
@@ -16,6 +16,24 @@ const hoof = (o: Buf, r: Rng, at: number, f: number, gain = 1) => { wood(o, r, a
 const knock = (o: Buf, r: Rng, at: number, f: number, gain = 1) => { ring(o, f, [[1, 0.7, 0.06], [1.9, 0.5, 0.04]], gain, at); hiss(o, r, { at, f: 1900, q: 0.9, rise: 0.001, fall: 0.03, gain: 0.7 * gain }); };
 
 export const dangers: Recipe[] = [
+  // Warnings on the course. Direction survives mono playback. The two taps
+  // mean "blocked", without choosing the left or right path for the player.
+  { name: "path.across", seconds: 0.35, lufs: -18, make(o, r) {
+    for (const t of [0, 0.13]) { wood(o, r, t, 715, 0.88); thump(o, r, t, 0.7, 0.8); }
+    drive(o, 1.7);
+  } },
+  { name: "path.over", seconds: 0.38, lufs: -18, make(o, r) {
+    thump(o, r, 0, 0.65, 0.65);
+    strain(o, r, 0.025, 0.28, 420, 1350, 1.15, 85);
+    brush(o, r, 0.04, 0.31, 620, 2300, 0.5);
+    drive(o, 1.8);
+  } },
+  { name: "path.under", seconds: 0.38, lufs: -18, make(o, r) {
+    wood(o, r, 0, 1150, 0.4);
+    strain(o, r, 0.025, 0.28, 1350, 420, 1.15, 85);
+    brush(o, r, 0.04, 0.31, 2300, 620, 0.65);
+    drive(o, 1.8);
+  } },
   // vroom, vroom, VROOOM: up it goes
   { name: "truck.warn", seconds: 1.55, lufs: -15.5, make(o, r) {
     motor3(o, r, 0, 0.36, 95, 165, 0.75); motor3(o, r, 0.42, 0.36, 100, 190, 0.85); motor3(o, r, 0.84, 0.66, 105, 285, 1.1); for (const t of [0, 0.42, 0.84]) thump(o, r, t, 1.2, 0.5); drive(o, 1.8); filter(o, "band", 900, 0.6, 0.6, 0.8); } },

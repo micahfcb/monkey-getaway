@@ -3,14 +3,14 @@ import type { GameState } from '../sim/types.ts'
 import { WAY } from '../sim/rush/way.ts'
 
 export const heroes = [
-  { id: 'knight', name: 'Knight', after: 0, power: 'Your shield stops one hit.' },
+  { id: 'knight', name: 'Knight', after: 0, power: 'Shield blocks one hit.' },
   { id: 'ninja', name: 'Ninja', after: 1, power: 'Swipe up twice to jump again!' },
-  { id: 'bee', name: 'Honeybee', after: 2, power: 'Dodge close for extra bananas.' },
-  { id: 'baby', name: 'Baby', after: 3, power: 'Ride a duck over low bumps.' },
-  { id: 'pirate', name: 'Pirate', after: 4, power: 'Hook fruit and cross gaps.' },
-  { id: 'diver', name: 'Diver', after: 6, power: 'Swipe down for a long dive.' },
+  { id: 'bee', name: 'Honeybee', after: 2, power: 'Dodge close for two bananas!' },
+  { id: 'baby', name: 'Baby', after: 3, power: 'Float over low bumps.' },
+  { id: 'pirate', name: 'Pirate', after: 4, power: 'Hook gaps. Jump for fruit!' },
+  { id: 'diver', name: 'Diver', after: 6, power: 'Swipe down to dive longer!' },
   { id: 'scout', name: 'Scout', after: 8, power: 'Catch crowns one lane away.' },
-  { id: 'space', name: 'Space', after: 10, power: 'Swipe up for a rocket flight!' },
+  { id: 'space', name: 'Space', after: 10, power: 'Swipe up to fly!' },
   { id: 'clock', name: 'Timekeeper', after: 12, power: 'Time slows near danger.' },
   { id: 'wizard', name: 'Wizard', after: 15, power: 'Turn a toy into bananas!' },
 ] as const

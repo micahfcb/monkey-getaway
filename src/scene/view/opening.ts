@@ -10,7 +10,7 @@ import { CREW } from "../../sim/rush/monkeys.ts";
 import { CLOUDS } from "../../sim/rush/ocean.ts";
 import { rivalAt, ride } from "../cast/riding.ts";
 import { REACH, slopeOf, bendOf, xOf, zOf } from "../../sim/rush/shape.ts";
-import { PATHS } from "../../sim/rush/tuning.ts";
+import { FRIEND, PATHS } from "../../sim/rush/tuning.ts";
 import * as act from "../cast/acts.ts";
 import { Alive } from "../cast/alive.ts";
 import type { Figure } from "../cast/figure.ts";
@@ -51,7 +51,7 @@ export function createOpening(level: Level, kit: Kit, follow: Follow, friends: F
   }
   function draw(r: Runner, f: Figure, s: GameState, time: number, dt: number, camera: PerspectiveCamera, wave: boolean, laugh: boolean): void {
     let i = Math.min(way.length - 1, Math.floor(r.at)), n = i + 1; while (i > 0 && way[i].id === AIR) i--; while (n < way.length - 1 && way[n].id === AIR) n++;
-    const k = r.at - i, holds = i >= 1 && k < HOLD, last = i === way.length - 1, p = rest(r.goal); let flip = 0, power = 1, faces = 0;
+    const k = r.at - i, holds = i >= 1 && k < HOLD, last = i === way.length - 1, p = rest(r.goal); let flip = 0, power = 1, faces = 0, greeting = false;
     if (r.leads && course?.gadgets?.chapter === "turbo") {
       const rival = rivalAt(s.rush!);
       toView(rival, body);
@@ -67,10 +67,19 @@ export function createOpening(level: Level, kit: Kit, follow: Follow, friends: F
       if (last) to.copy(r.bank); else { hang(n, -LEAN, s.time, f); to.copy(body); } body.lerpVectors(from, to, u); body.y += Math.sin(Math.PI * u) * (i < 1 ? 0.2 : Math.max(HIGH, from.distanceTo(to) * 0.2)); body.addScaledVector(left, (i < 1 || last ? 0 : r.aside * 0.5) * Math.sin(Math.PI * u)); dir.copy(to).sub(from).setY(0).normalize();
       act.fly(p, time, 1 - 2 * u, act.smooth(0.65, 1, u)); power = act.smooth(0.82, 1, u); p.mouth = 0.8; if (r.aside > 1 && !kit.reducedMotion) flip = act.smooth(0.1, 0.8, u) * Math.PI * 2;
     }
+    // As the gap closes, look back over the shoulder and reach out.
+    // Keep the left hand on its vine and leave the next obstacle clear.
+    if (r.leads && course?.gadgets?.chapter !== "turbo") {
+      const gap = s.rush!.friend - s.rush!.z / PATHS.row;
+      const joy = act.smooth(FRIEND.touch + 1.2, FRIEND.touch, gap) * act.smooth(0, FRIEND.touch, gap);
+      act.greet(p, time, joy);
+      greeting = joy > 0.35;
+      if (joy > 0) dir.applyAxisAngle(UP, -joy * 1.95);
+    }
     body.y += r.sky; hand.y += r.sky; f.distance(camera.position.distanceToSquared(body) > 90); f.shade(false); f.holdL.at.copy(hand); f.holdL.up.copy(down).negate(); f.holdL.power = power; f.root.position.copy(body); r.mine.copy(body);
     // Whoever waits and laughs looks back at the monkey, so the child sees the face.
     if (faces) dir.copy(front() ? camera.position : hero).sub(body).setY(0).normalize(); left.crossVectors(UP, dir); f.root.quaternion.setFromRotationMatrix(turn.makeBasis(left, UP, dir)); if (flip) f.root.quaternion.multiply(q.setFromAxisAngle(look.set(1, 0, 0), flip));
-    r.alive.face(p, dt, time); r.follow.to(p, dt, 1.7); r.alive.look(faces ? (on ? camera.position : hero) : null); r.alive.frame(f, dt); f.apply(r.follow.now);
+    r.alive.face(p, dt, time); r.follow.to(p, dt, 1.7); r.alive.look(faces ? (on ? camera.position : hero) : greeting ? hero : null); r.alive.frame(f, dt); f.apply(r.follow.now);
   }
   /** A still view beside the first two vines. Metres along the way, to its right, and over the hand of the hero. */
   function still(eye: [number, number, number], at: [number, number, number], fov: number): Still {
@@ -110,14 +119,16 @@ export function createOpening(level: Level, kit: Kit, follow: Follow, friends: F
       for (let i = 0; i < here.length && i < run.length; i++) {
         // In the rush he catches one after the other, always in the same order. The next one comes back from the bank and flies past.
         const chase = s.rush && !on && s.phase !== "ready" ? s.rush : null, leads = !!chase && i === chase.caught && s.phase !== "arrive" && s.phase !== "won";
-        const r = run[i], f = (s.rush ? here.find((x) => x.name === CREW[s.monkey.id][i]) : here[here.length - 1 - i])?.figure; if (!f) continue; if (leads && r.home) { r.home = false; r.lift = OVER; r.follow.jump(rest(r.goal)); r.alive.cut(); } r.leads = leads; if (r.home) continue; if (r.figure !== f || !f.root.position.equals(r.mine)) r.bank.copy(f.root.position); r.figure = f; const most = i === 0 && !chase && near < way.length - 2 ? near + AHEAD : 1e9, waits = r.wait > 0 || (r.at >= most && r.at === Math.floor(r.at)); r.stay = waits ? r.stay + dt : 0; r.lift += ((waits && r.wait <= 0 ? CLIMB : 0) - r.lift) * (1 - Math.exp(-5 * dt));
+        const r = run[i], f = (s.rush ? here.find((x) => x.name === CREW[s.monkey.id][i]) : here[here.length - 1 - i])?.figure; if (!f) continue; if (leads && r.home) { r.home = false; r.lift = OVER; r.follow.jump(rest(r.goal)); r.alive.cut(); } r.leads = leads; if (r.home) continue; if (r.figure !== f || !f.root.position.equals(r.mine)) r.bank.copy(f.root.position); r.figure = f; const most = i === 0 && !chase && near < way.length - 2 ? near + AHEAD : 1e9, waits = r.wait > 0 || (r.at >= most && r.at === Math.floor(r.at)); r.stay = waits ? r.stay + dt : 0; if (!leads) r.lift += ((waits && r.wait <= 0 ? CLIMB : 0) - r.lift) * (1 - Math.exp(-5 * dt));
         // In the rush the rules say how far the friend is ahead.
         if (chase && leads) { const to = chase.friend + SWING / 2, row = Math.floor(to), k = to - row; r.stay = 0; r.lift += (OVER - r.lift) * (1 - Math.exp(-2 * dt)); const { high } = chase; r.sky += ((high?.on === "sky" && chase.z < high.to ? CLOUDS.high : 0) - r.sky) * (1 - Math.exp(-2.5 * dt)); r.at = row + (k < SWING ? Math.max(0.001, (k / SWING) * HOLD) : HOLD + ((k - SWING) / (1 - SWING)) * (1 - HOLD)); }
         else if (r.wait > 0) r.wait -= dt;
         // In front of the hero stands only the one who waves. He stops on a vine, and goes on when the hero comes nearer.
         else if (!waits) { const was = Math.floor(r.at), leaves = r.at >= way.length - 1 + HOLD, far = leaves ? Math.max(1, Math.hypot(way[way.length - 1].anchor.x - r.bank.x, way[way.length - 1].anchor.z + r.bank.z) / 6) : 1; r.at += dt / HOP / far; if (Math.floor(r.at) > was && Math.floor(r.at) >= 1) { if (i === 0 && r.at >= most) r.at = Math.floor(r.at); toView(anchorAt(way[Math.min(way.length - 1, Math.floor(r.at))], s.time, spot), look); kit.burst("leaf", { x: look.x, y: 3.4, z: -look.z }, 3); } }
         draw(r, f, s, time, dt, camera, i === 0 && r.stay % EVERY < WAVE, i > 0 || r.stay % EVERY < WAVE);
-        if (leads) { f.root.scale.multiplyScalar(BIG); f.root.updateMatrixWorld(true); if ((glint -= dt) <= 0) { glint = 0.16; kit.burst("gold", { x: f.root.position.x, y: f.root.position.y, z: -f.root.position.z }, 1); } }
+        // The bank hides uncaught friends near the finish. This friend
+        // is still on the course and must remain visible until the tag.
+        if (leads) { f.root.visible = true; f.root.scale.multiplyScalar(BIG); f.root.updateMatrixWorld(true); if ((glint -= dt) <= 0) { glint = 0.16; kit.burst("gold", { x: f.root.position.x, y: f.root.position.y, z: -f.root.position.z }, 1); } }
         if ((!leads && r.at >= way.length) || (!leads && (i > 0 || !!chase) && camera.position.distanceTo(f.root.position) > GONE)) { r.home = true; f.holdL.power = 0; }
       }
     },

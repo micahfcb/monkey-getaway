@@ -25,7 +25,7 @@ export const turbo = {
  * fruit from floor to ceiling, or jump and duck as usual. */
 export const dream = {
   dream1: encoreCourse('dream', 1, [5.3, 5.7], 3.45, `
-    3 ^3 A3 A3 U 3 24 . ..B..! 24 4 . D 3 . U 24 3 . D
+    3 ^3 A3 A3 U 3 24 . ..B..! 24 4 . D! 3 . U 24 3 . D
     F3 24 ^24 A24 V3 D 3 . U 24 2 . B.B.B 24 . D 4 C4
     F3 ^3 A3 V24 D 3 . U! 2 24 . D 3 . U 24 3 . D 3 24 3`),
   dream2: encoreCourse('dream', 2, [5.4, 5.8], 3.45, `

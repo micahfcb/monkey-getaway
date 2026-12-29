@@ -42,7 +42,9 @@ test('free play never runs out of queens even if a player falls repeatedly',()=>
   const s=createGame(WAY[game.index].level)
   game.start(s)
   for(let n=0;n<60*130;n++){
-    for(const e of step(s,n%60===0?[{type:'up'}]:[])){
+    // A stationary jumper now gets a steering lesson. Keep steering into danger
+    // so the test actually exercises more rescues than a normal run allows.
+    for(const e of step(s,n%60===0?[{type:'lane',way:n%120===0?1:-1}]:[])){
       assert.notEqual(e.type,'lost')
       game.event(e,s)
     }
@@ -71,4 +73,56 @@ test('personal bests stay separate and reset even without persistent storage',()
   assert.equal(record('fruit',Infinity),35)
   resetRecords()
   assert.equal(record('fruit'),0)
+})
+
+test('fruit display and rewards expire together, including after a rescue',()=>{
+  const session = new SideGame('fruit',old)
+  const s = createGame(WAY[1].level)
+  session.start(s)
+  session.event({type:'snack',bananas:1},s)
+  session.event({type:'snack',bananas:2},s)
+  assert.equal(session.chainAt(s.time + 3.99),2)
+  s.time += 4
+  assert.equal(session.chainAt(s.time),0)
+  session.event({type:'snack',bananas:3},s)
+  assert.equal(session.total,4)
+  session.event({type:'snack',bananas:4},s)
+  session.event({type:'catch'},s)
+  assert.equal(session.chainAt(s.time),0)
+  session.event({type:'snack',bananas:5},s)
+  assert.equal(session.total,7)
+})
+
+test('endless carries the last chance across the finish line without a free queen',()=>{
+  const session = new SideGame('endless',old)
+  const s = createGame(WAY[session.index].level)
+  session.start(s)
+  s.rush!.queens.forEach(q=>q.here=false)
+  session.advance(s)
+  const next = createGame(WAY[session.index].level)
+  session.start(next)
+  assert.ok(next.rush!.queens.every(q=>!q.here))
+  assert.equal(next.rush!.last,true)
+  assert.equal(next.queen.sees,false)
+})
+
+import { lastPage, stickerGoal } from '../src/club/album.ts'
+
+test('the book offers only collected stops, with real goals and no friend chase on bosses',()=>{
+  const p=fresh()
+  const best={through:true,friends:false,queens:false,bananas:9}
+  assert.equal(stickerGoal(p,1),undefined)
+  assert.equal(lastPage(p),0)
+  for(let i=0;i<WAY.length;i++){
+    p.done[WAY[i].level.id]={...best}
+    assert.equal(lastPage(p),Math.max(0,Math.floor((i-1)/10)))
+    if (!i) {assert.equal(stickerGoal(p,i),undefined);continue}
+    assert.equal(stickerGoal(p,i)?.kind,WAY[i].boss?'queens':'friends')
+    const record=p.done[WAY[i].level.id]
+    if (!WAY[i].boss) record.friends=true
+    assert.equal(stickerGoal(p,i)?.kind,'queens')
+    record.queens=true
+    assert.equal(stickerGoal(p,i)?.kind,'through')
+    assert.equal(stickerGoal(p,i)?.index,i)
+  }
 })

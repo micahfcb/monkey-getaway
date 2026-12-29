@@ -143,3 +143,8 @@
 .pg-discard>div {display:grid;justify-items:center;gap:5vmin;padding:7vmin 8vmin;font-size:6vmin}
 .pg-discard .pg-btn {--h:max(48px,12vmin);font-size:4.8vmin}
 .pg-btn .pg-stitch { width:1.25em; height:1.25em; object-fit:contain }
+.pg-sign.pg-goal {width:36vmin}
+.pg-goal strong {right:10vmin}
+.pg-goal small {right:3vmin;font-size:3.7vmin}
+.pg-lane>b+b {bottom:46%;display:flex;justify-content:center;gap:.4vmin}
+.pg-lane>b img,.pg-lane>b .pic,.pg-lesson img {width:9vmin}

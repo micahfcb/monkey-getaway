@@ -64,6 +64,7 @@ export class Director {
     if (!chapter) this.desk.voices.bed(`air.${s.level.place}`, "world", 1);
     // On the last life his heart beats under the thin music.
     if (s.rush?.last && playing && s.phase !== "splash" && this.desk.seldom("heart", 0.85)) { this.desk.say("knee", "action", { rate: 0.6, gain: 1.3 }); this.desk.say("knee", "action", { rate: 0.52, gain: 0.9, delay: 0.2 }); }
+    this.memory.hazards.ahead(s);
     this.memory.hazards.engine(s);
     bossBeds(this.desk, s.boss, playing && !chapter);
   }
@@ -71,7 +72,8 @@ export class Director {
     if (name === this.screenNow) return;
     const from = this.screenNow; this.screenNow = name;
     this.mixer.hold(name === "pause");
-    if (name === "pause") { this.memory.hazards.calm(); this.voices.hush(); return; }
+    if (name !== "play") this.memory.hazards.calm();
+    if (name === "pause") { this.voices.hush(); return; }
     if (from === "pause" && name === "play") return;
     if (name === "title" || name === "map") { this.level = null; this.voices.hush(); this.player.change(name === "title" ? title : map, "beat", 0.3); }
     else if (name === "result") { this.voices.hush(); this.ended = true; }

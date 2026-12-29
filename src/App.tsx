@@ -1,3 +1,4 @@
+import { SideScore } from './club/SideScore.tsx'
 import clubhouse from './village/art/house.webp'
 import bestStar from './club/art/star.webp'
 import { record, resetRecords } from "./club/records.ts"
@@ -34,7 +35,7 @@ import { allowVoice, hush } from './ui/voice.ts'
 
 export type AppProps = { makeScene(canvas: HTMLCanvasElement, quality: Quality): Promise<SceneApi>; makeAudio(): Promise<AudioApi> }
 type Won = Pick<ResultProps, 'won' | 'bananas' | 'record' | 'friends' | 'newFriend'>
-type View = { at: 'loading'; /** The place is new, and its cover opens. */ opens?: boolean } | { at: 'title' | 'trip' | 'pick' | /** Every friend is free. */ 'end' | 'play' | 'pause' | 'broken' } | ({ at: 'result' } & Won) | { at: 'lost'; friends: boolean[] }
+type View = { at: 'end'; stage: number } | { at: 'loading'; /** The place is new, and its cover opens. */ opens?: boolean } | { at: 'title' | 'trip' | 'pick' | 'play' | 'pause' | 'broken' } | ({ at: 'result' } & Won) | { at: 'lost'; friends: boolean[] }
 type ScreenName = Parameters<AudioApi['screen']>[0]
 type Start = {
   /** Not the first time in a row: without the opening, and at a boss without the way to him. */ again?: boolean
@@ -66,8 +67,19 @@ const homeOf = (p: Progress): number => { let i = Math.min(nextStop(p), END - 1)
 /** Where the map opens. */
 const goalOf = (p: Progress): number => Math.min(nextStop(p), MORE ? END : END - 1)
 
+const motionQuery = '(prefers-reduced-motion: reduce)'
+const reduceMotion = () => matchMedia(motionQuery).matches
+
 export function App({ makeScene, makeAudio }: AppProps) {
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), hud = useRef<HudHandle>(null)
+  // A device preference applies immediately, without writing it to the child's save.
+  const [deviceCalm, setDeviceCalm] = useState(reduceMotion)
+  useEffect(() => {
+    const query = matchMedia(motionQuery)
+    const update = () => setDeviceCalm(query.matches)
+    query.addEventListener?.('change', update)
+    return () => query.removeEventListener?.('change', update)
+  }, [])
   const [progress, setProgress] = useState(loadProgress), now = useRef(progress)
   const [view, setView] = useState<View>({ at: 'loading' }), viewNow = useRef(view); viewNow.current = view
   const side = useRef<SideGame|null>(null)
@@ -183,7 +195,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
         if (g.won && (g.wonFor += dt) > SHOW_WIN) { tell('result'); setView({ at: 'result', ...g.won }); g.won = null }
       },
     })
-    g.loop.setReducedMotion(settings.reducedMotion)
+    g.loop.setReducedMotion(settings.reducedMotion || reduceMotion())
     hud.current?.begin(state, been)
     setView({ at: 'play' }); tell('play')
     if (document.hidden) { g.loop.frame(0); setView({ at: 'pause' }) } else { g.input!.live = true; g.loop.run(true); void stayAwake(true) }
@@ -201,14 +213,14 @@ export function App({ makeScene, makeAudio }: AppProps) {
     keep({ ...p, offered: true }); return toTrip(0)
   }, [keep, play, toTrip])
   /** The end of the way: at the first pond, where it began, all friends dance together. The map opens there too, because that world stands now. */
-  const party = useCallback(async () => {
+  const party = useCallback(async (stage: number) => {
     const { monkey } = now.current; stopGame(); g.index = PARTY; setAt(PARTY); setView({ at: 'loading' })
     try { if (!(await build(PARTY, monkey))) return } catch (e) { console.warn('This level could not be built', e); setView({ at: 'broken' }); return }
     const s = g.idle = partyOf(WAY[PARTY].level, monkey), scene = g.scene!
     scene.event({ type: 'restart', vine: 0 }, s); scene.event({ type: 'arrive' }, s); tell('result')
     // Behind the page of the needle his friends come to the bank, one in each picture.
     for (let i = 0; i < GUESTS; i++) { scene.render(s, s, 1, 0.6); await seconds(0.12) }
-    setView({ at: 'end' })
+    setView({ at: 'end', stage })
   }, [build, g, stopGame, tell])
   /** Straight to the next place. Behind the last one all friends dance, or the map shows that somebody still sews. */
   const next = useCallback(() => {
@@ -220,7 +232,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
     }
     // Whoever only practised again goes back to where he was.
     const i = g.index + 1
-    if (i === FIRST_END || i === 51 || (i >= END && allFree(now.current))) return party()
+    if (i === FIRST_END || i === 51 || (i >= END && allFree(now.current))) return party(g.index)
     if (i >= END || (WAY[g.index].level.practice && WAY[i].level.id in now.current.done)) return toTrip(goalOf(now.current))
     const fresh = i >= seen.current; seen.current = Math.max(seen.current, i + 1)
     return loadSheet(WAY[i].boss ? 'foe' : 'trip').then(() => play(i, { fresh }))
@@ -242,7 +254,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
       try {
         const [scene] = await Promise.all([makeScene(canvas.current!, LADDER[g.step].quality), loadSheet('play'), loadSheet('rush')])
         if (gone) { scene.dispose(); return }
-        g.scene = scene; scene.setReducedMotion(now.current.settings.reducedMotion); fit()
+        g.scene = scene; scene.setReducedMotion(now.current.settings.reducedMotion || reduceMotion()); fit()
         if (!(await build(g.index, now.current.monkey)) || gone) return
         g.idle = createGame(WAY[g.index].level, now.current.monkey)
         setView({ at: 'title' }); tell('title')
@@ -274,9 +286,9 @@ export function App({ makeScene, makeAudio }: AppProps) {
   useEffect(() => {
     const { settings: x } = progress
     if (g.input) g.input.far = measure().hand * (x.shortSwipe ? 2.35 : SWIPES)
-    g.audio?.settings(x); allowVoice(x.sound); g.scene?.setReducedMotion(x.reducedMotion); g.loop?.setReducedMotion(x.reducedMotion)
-    document.documentElement.classList.toggle('calm', x.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches)
-  }, [g, progress])
+    g.audio?.settings(x); allowVoice(x.sound); g.scene?.setReducedMotion(x.reducedMotion || deviceCalm); g.loop?.setReducedMotion(x.reducedMotion || deviceCalm)
+    document.documentElement.classList.toggle('calm', x.reducedMotion || deviceCalm)
+  }, [g, progress, deviceCalm])
   const onMove = useCallback((m: Move) => g.input?.press(m), [g]), spot = useCallback((who: 'queen' | 'monkey') => g.scene?.spot?.(who) ?? null, [g])
   const calm = useCallback(() => document.documentElement.classList.contains('calm'), [])
 
@@ -317,15 +329,15 @@ export function App({ makeScene, makeAudio }: AppProps) {
     <Sounds.Provider value={ui}>
       <div ref={stage} className="stage"><canvas ref={canvas} /><Hud ref={hud} hidden={view.at !== 'play' || opening} buttons={!!progress.settings.buttons} crew={crew} onMove={onMove} onPause={rest} onSkip={WAY[g.index].level.practice && view.at === 'play' ? () => go(skip) : undefined} calm={calm} spot={spot} /></div>
       {(view.at === 'title' || view.at === 'trip') && !options && <button className="club-open" onClick={()=>{if (!g.going) { ui('open'); void loadSheet('trip'); void loadSheet('foe'); setClub(true) }}}><img className="pic" src={clubhouse} alt=""/>Clubhouse</button>}
-      {club && <Hub progress={progress} start={(mode,i)=>go(()=>{setClub(false);side.current=new SideGame(mode,now.current,i);return play(i)})} close={()=>setClub(false)} travel={i=>{setClub(false);go(()=>toTrip(i))}} />}
-      {opening && view.at === "play" && WAY[g.index].chapter && (boss || WAY[g.index].number === 1) && <Story stop={WAY[g.index]} calm={settings.reducedMotion} />}
+      {club && <Hub progress={deviceCalm ? {...progress, settings:{...settings, reducedMotion:true}} : progress} start={(mode,i)=>go(()=>{setClub(false);side.current=new SideGame(mode,now.current,i);return play(i)})} close={()=>setClub(false)} travel={i=>{setClub(false);go(()=>toTrip(i))}} />}
+      {opening && view.at === "play" && WAY[g.index].chapter && (boss || WAY[g.index].number === 1) && <Story stop={WAY[g.index]} calm={settings.reducedMotion || deviceCalm} />}
       {count > 0 && <Label key={count} className="count">{count}</Label>}
       {view.at === 'loading' && <Loading done={done} opens={view.opens} pic={view.opens || (g.idle && at < END && at < seen.current) ? hoopOf(WAY[at]) : 'face-yaya'} />}
       {view.at === 'title' && !options && <Title sound={settings.sound || settings.music} onPlay={() => go(start)} onSettings={openOptions} onSound={() => { const on = !(settings.sound || settings.music); change({ ...settings, sound: on, music: on }) }} />}
       {view.at === 'trip' && !options && <Trip progress={progress} seen={seen.current} onSeen={(n) => { seen.current = n }} at={at} onAt={(i) => { setAt(i); ui('tap'); showStop(i) }} onPlay={(i) => go(() => play(i))} onBack={() => go(toTitle)} onPick={() => go(() => { setView({ at: 'pick' }); tell('pick', { monkey: progress.monkey }) })} onSettings={openOptions} />}
       {view.at === 'pick' && <Picker saved={progress.monkeys} monkey={progress.monkey} onLook={(monkey) => { keep({ ...now.current, monkey }); tell('pick', { monkey }) }} onPlay={() => go(() => play(Math.min(at, openStops(progress) - 1)))} onBack={() => go(backToTrip)} />}
       {shown && !options && <Pause queens={shown.queens} friends={boss ? null : shown.friends.filter(Boolean).length} bananas={shown.bananas} onGoOn={() => go(goOn)} onAgain={again} onMap={map} onSettings={openOptions} />}
-      {side.current && view.at==='play' && !opening && <output className="score-ribbon">{games[side.current.mode][0]} · {side.current.mode==='fruit'?'×'+Math.max(1,side.current.multiplier):side.current.round+1} · {score}</output>}
+      {side.current && view.at==='play' && !opening && <SideScore session={side.current} score={score} state={g.state!}/>}
       {side.current && (view.at==='result'||view.at==='lost') && <div className="club-summary" data-screen="side">
         <strong>{view.at==='lost'?'Nice try!':side.current.final?'You did it!':'Keep going!'}</strong>
         <span>{games[side.current.mode][0]} · {side.current.round+1}</span><span className="round-best"><img alt="" src={bestStar}/> {score} · Best {record(side.current.mode)}</span>
@@ -333,7 +345,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
         <button aria-label="Again" onClick={()=>{if (view.at==='lost' && side.current?.mode==='endless') side.current=new SideGame('endless',now.current,g.index);again()}}><Pic name="b-again"/></button>
         {view.at==='result' && <button aria-label="Next" onClick={()=>go(next)}><Pic name="go-next"/></button>}</div></div>}
       {view.at === 'result' && !side.current && <Result stop={WAY[g.index]} {...view} best={progress.done[level.id]} onNext={() => go(next)} onAgain={again} onMap={map} onChoose={(monkey) => keep({ ...now.current, monkey })} />}
-      {view.at === 'end' && <End complete={allFree(progress)} onNext={() => go(() => toTrip(goalOf(progress)))} />}
+      {view.at === 'end' && <End stage={view.stage} onNext={() => go(() => toTrip(goalOf(progress)))} />}
       {view.at === 'lost' && !side.current && <Over foe={boss} portrait={hoopOf(WAY[g.index])} queens={queensFor(progress.help[level.id] ?? NO_HELP)} crew={crew} friends={view.friends} flag={progress.flags[level.id]} onGoOn={() => go(() => play(g.index, { again: true }))} onAgain={again} onBack={map} />}
       {options && <Options settings={settings} onChange={(x) => { change(x); ui('tap') }} onErase={() => go(startOver)} onBack={() => setOptions(false)} />}
       {view.at === 'broken' && <Broken onAgain={() => location.reload()} />}

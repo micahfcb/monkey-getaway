@@ -17,7 +17,7 @@ export function hang(p: Pose, time: number, forward: number, aside: number): voi
 /** Ducks: knees up to the belly and the head down, so that he passes under things. */
 export function slide(p: Pose, time: number): void {
   hang(p, time, 0, 0); const shake = Math.sin(time * 34) * 0.006;
-  p.long = 1.08; p.hipsX = 0.44; p.chestX = -0.12; p.headX = -0.30; p.headZ = -0.10; put(p, "foot", "L", 0.13, -0.265, 0.17 + shake); put(p, "foot", "R", -0.13, -0.245, 0.19 - shake);
+  p.long = 0.88; p.hipsX = 0.44; p.chestX = -0.12; p.headX = -0.30; p.headZ = -0.10; put(p, "foot", "L", 0.13, -0.265, 0.17 + shake); put(p, "foot", "R", -0.13, -0.245, 0.19 - shake);
   p.toeL = p.toeR = 0.1; p.tailAside = -1; p.tailDown = 1.2; p.tailRoll = 0.20; p.frown = 0.5; p.brow = -0.2; p.lid = 0.14; p.ears = -0.5;
 }
 
@@ -56,6 +56,20 @@ export function idleHand(p: Pose, time: number, forward: number): void {
 /** Still on his vine, and he has won: the free fist goes up and down, and the legs kick. */
 export function cheer(p: Pose, time: number): void {
   const beat = Math.sin(time * 9); put(p, "hand", "R", -0.34, 0.46 + beat * 0.12, 0.10); p.bite = 0; p.curlR = 0.8; p.footLz += beat * 0.14; p.footRz -= beat * 0.14; p.mouth = 0.65; p.brow = 0.8; p.long = 1 + beat * 0.03;
+}
+
+/** The friend in front recognizes the player coming up behind. */
+export function greet(p: Pose, time: number, joy: number): void {
+  const wave = Math.sin(time * 9);
+  p.handRx = mix(p.handRx, -0.39 + wave * 0.09, joy);
+  p.handRy = mix(p.handRy, 0.49 + wave * 0.06, joy);
+  p.handRz = mix(p.handRz, 0.16, joy);
+  p.curlR *= 1 - joy;
+  p.shrugR = mix(p.shrugR, 0.44, joy);
+  p.headZ += joy * 0.18;
+  p.mouth = mix(p.mouth, 0.92, joy);
+  p.brow = mix(p.brow, 1, joy);
+  p.ears += joy * 0.55;
 }
 
 /** Hit: everything flies apart, then he falls. */

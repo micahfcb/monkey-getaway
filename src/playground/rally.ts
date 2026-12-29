@@ -10,10 +10,23 @@ export type Track = Tile[]
 export type Book = (Track | null)[]
 const legend: Record<string, Tile> = { b: 'banana', s: 'star', n: 'bee', c: 'cap', '.': 'empty' }
 export const courses: Track[] = [
-  '.b. b.. b.c .sb c.b .b. .cb b.c .s.',
+  '.b. b.. b.c .sb c.b .b. .cb b.c ..s',
   '.s. cbb sn. .cb bbc .n. .bs nc. s.b',
   'b.b nsc bcc .nb cns snc bcs nnb csc',
 ].map(s => s.replaceAll(' ', '').split('').map(x => legend[x]))
+
+const pointsFor = (tile:Tile) => tile === 'star' ? 3 : tile === 'empty' ? 0 : 1
+
+/** One pickup per row. Allow missed rows, and leave a drawing with no choices as a free ride. */
+export function targetFor(track:Track) {
+  let possible = 0, automatic = 0
+  for (let i = 0; i < track.length; i += lanes) {
+    possible += Math.max(...track.slice(i,i+lanes).map(pointsFor))
+    const center = track[i+1]
+    if (center === 'star' || center === 'banana') automatic += pointsFor(center)
+  }
+  return possible > automatic ? Math.max(automatic+1, Math.ceil(possible*.7)) : 0
+}
 
 export function loadBook(): Book {
   let saved: unknown
@@ -30,6 +43,7 @@ export function saveBook(book: Book) {
 export function start() {
   return {
     lane: 1, x: 1, distance: 0, next: 0, fruit: 0, elapsed: 0,
+    pending: 0, missed: null as 'cap' | 'bee' | null,
     action: 'up' as 'up'|'down', air: 0, boost: 0, bump: 0, pop: 0, points: 0, finished: false,
   }
 }
@@ -44,7 +58,20 @@ export function steer(d: Driver, move: Move) {
 // Distance in rows. The boost lasts less than one row, including on adjacent stars.
 // A move counts on press, even while the kart is still leaning across to the next ribbon.
 export const finish = rows + .7
+// Both players spend exactly the same time boosted, even when the tablet drops a frame.
+const tick = 1 / 60
 export function advance(d: Driver, track: Track, dt: number) {
+  if (d.finished) return
+  d.pending += dt
+  let event
+  while (d.pending + 1e-10 >= tick && !d.finished) {
+    d.pending -= tick
+    event = advanceTick(d,track,tick) ?? event
+  }
+  return event
+}
+
+function advanceTick(d: Driver, track: Track, dt: number) {
   if (d.finished) return
   const speed = (d.bump > 0 ? .22 : d.boost > 0 ? 1.48 : 1) / 2.85
   d.x += Math.sign(d.lane - d.x) * Math.min(Math.abs(d.lane - d.x), dt * 6)
@@ -65,10 +92,11 @@ export function advance(d: Driver, track: Track, dt: number) {
   d.next++
   if (tile === 'empty') return
   if (obstacle && !dodge) {
+    d.missed = tile
     d.bump = .9
     return 'bump'
   }
-  d.points = tile === 'star' ? 3 : 1
+  d.points = pointsFor(tile)
   d.fruit += d.points
   d.boost = tile === 'star' ? 1.4 : .65
   d.pop = .72

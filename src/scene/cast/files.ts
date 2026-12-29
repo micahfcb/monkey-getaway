@@ -14,7 +14,13 @@ type Head = { bones: Joint[]; meshes: { name: string; verts: number; tris: numbe
 export async function loadPattern(name: string, quality: Quality): Promise<Pattern> {
   const path = `models/cast/${name}`;
   const [file, color, relief] = await Promise.all([get(asset(`${path}.bin`)), loadPicture(`${path}-color.webp`, quality, true), loadPicture(`${path}-relief.webp`, quality, false)]);
-  const data = await new Response(file.body!.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer(), { head, meshes } = read(data);
+  const data = await new Response(file.body!.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
+  return readPattern(data, color, relief);
+}
+
+/** Decode a model independently of how it was loaded. */
+export function readPattern(data: ArrayBuffer, color: Texture, relief: Texture): Pattern {
+  const { head, meshes } = read(data);
   const near = meshes.get("near")!, far = meshes.get("far") ?? near;
   return { joints: head.bones, near, far, color, relief, dispose() { near.dispose(); far.dispose(); color.dispose(); relief.dispose(); } };
 }

@@ -46,10 +46,10 @@ export default function Heroes({ progress, close }: { progress: Progress; close(
       </button>
       <div className="hero-power" aria-live="polite">
         {selected === 'ninja' && <><Pic name="go-up"/><Pic name="go-up"/></>}
-        {selected === 'space' && <Pic name="go-up"/>}
+        {(selected === 'space' || selected === 'pirate') && <Pic name="go-up"/>}
         {selected === 'diver' && <Pic name="go-down"/>}
         {selected === 'scout' && <Pic name="queen-crown"/>}
-        {(selected === 'bee' || selected === 'wizard') && <Pic name="banana"/>}
+        {(selected === 'bee' || selected === 'wizard' || selected === 'pirate') && <Pic name="banana"/>}
         <span>{seen.power}</span>
       </div>
     </div>

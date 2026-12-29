@@ -91,6 +91,7 @@ export function puzzleRules(toy: PuzzleRules): FoeRules {
         if (f.key < 0) f.key = marksOf(s).findIndex(m => m.row === p.row && m.sign === '*')
         if (left < -1.6) return fail(s, events)
         if (r.path !== p.origin) {
+          if (f.hint === 3) r.glow = toward(r.path, p.origin)
           if (left < 12) s.own.brake = Math.min(s.own.brake, 0.65)
           return
         }
@@ -103,6 +104,9 @@ export function puzzleRules(toy: PuzzleRules): FoeRules {
       toy.play(s, p, dt, events)
       p.gesture = null
       if (f.ride >= 0 && r.z > zOf(bend.to) - r.speed * 0.85) fail(s, events)
+      // The toy demonstrates first, then the arrow, then the hand. Read
+      // the new beat after the gesture so a quick swipe never repeats it.
+      if (f.hint === 3 && f.ride >= 0) r.glow = ask(s)
     },
     key(s) {
       const f = s.rush.foe!
@@ -115,12 +119,6 @@ export function puzzleRules(toy: PuzzleRules): FoeRules {
     takes(s, c) {
       if (s.rush.foe!.ride >= 0) puzzleOf(s).gesture = swipe(c)
       return false
-    },
-    teach(s) {
-      const f = s.rush.foe!, p = f.puzzle!
-      if (f.key < 0 || f.hint === 0) return null
-      const wants = f.ride >= 0 ? ask(s) : toward(s.rush.path, p.origin)
-      return wants && { wants, step: f.ride < 0 ? 0 : p.beat + 1, of: 4, far: f.ride >= 0 ? 0 : midOf(p.row) - s.rush.z - 2 }
     },
   }
 }

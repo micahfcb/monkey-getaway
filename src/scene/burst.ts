@@ -20,7 +20,7 @@ const LOOKS: Record<BurstKind, { shape: number; out: number; up: number; fall: n
 };
 const MOST = 160;
 export type Burst = { root: Mesh; at: (kind: BurstKind, pos: Vec3, amount: number) => void; dispose(): void };
-export function createBurst(share: number): Burst {
+export function createBurst(share: number, calm: () => boolean = () => false): Burst {
   const g = new InstancedBufferGeometry(), slot = (size: number) => { const a = new InstancedBufferAttribute(new Float32Array(MOST * size), size); a.setUsage(DynamicDrawUsage); return a; };
   const from = slot(4), speed = slot(4), form = slot(4), tint = slot(4); let next = 0;
   g.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -53,11 +53,12 @@ export function createBurst(share: number): Burst {
   return {
     root,
     at(kind, pos, amount) {
-      const l = LOOKS[kind];
-      for (let i = 0; i < Math.max(1, Math.round(amount * share)); i++) {
+      const l = LOOKS[kind], reduced = calm();
+      const count = Math.max(1, Math.round(amount * share * (reduced ? 0.5 : 1)));
+      for (let i = 0; i < count; i++) {
         const a = Math.random() * 6.283, o = l.out * (0.35 + Math.random() * 0.8), n = next; next = (next + 1) % MOST; const c = l.colors[(i + (next >> 3)) % l.colors.length];
         from.setXYZW(n, pos.x + Math.cos(a) * 0.12, pos.y, -pos.z + Math.sin(a) * 0.12, look.uTime.value); speed.setXYZW(n, Math.cos(a) * o, l.up * (0.5 + Math.random() * 0.7), Math.sin(a) * o, l.fall);
-        form.setXYZW(n, l.life * (0.7 + Math.random() * 0.5), l.size * (0.65 + Math.random() * 0.7) * 0.6, l.drag, Math.random()); tint.setXYZW(n, c[0], c[1], c[2], l.shape);
+        form.setXYZW(n, l.life * (0.7 + Math.random() * 0.5), l.size * (0.65 + Math.random() * 0.7) * (reduced ? 0.45 : 0.6), l.drag, Math.random()); tint.setXYZW(n, c[0], c[1], c[2], l.shape);
       }
       from.needsUpdate = speed.needsUpdate = form.needsUpdate = tint.needsUpdate = true;
     },

@@ -86,3 +86,33 @@ test('a ride hands the monkey back without dropping a full body height in one fr
     }
   }
 })
+
+test('the puzzle lets players experiment, then guides a swipe even on a later heart', () => {
+  const level = encoreBosses.bloomBoss
+  const dodge = person(.35, 0, 5)
+  let tried = false, guided = false, cleared = false, wait = 0
+  const result = play(level, (s, dt) => {
+    const { foe, lesson, glow } = s.rush
+    if (foe!.struck >= 0) {
+      assert.equal(foe!.hint, 0)
+      assert.equal(lesson, null)
+      assert.equal(glow, null)
+      cleared = true
+      return []
+    }
+    if (foe!.key < 0) return dodge(s, dt)
+    if (foe!.hint < 3) {
+      tried = true
+      assert.equal(lesson, null)
+      assert.equal(glow, null)
+      return []
+    }
+    if (!glow || (wait += dt) < .65) return []
+    guided = true
+    wait = 0
+    const m = glow
+    return m === 'left' || m === 'right' ? [{ type: 'lane', way: m === 'left' ? -1 : 1 }] : [{ type: m }]
+  }, 'yaya', 120, { from: { flag: -1, bananas: 0, caught: 0, misses: 1, hearts: 2 } })
+  assert.ok(tried && guided && cleared)
+  assert.equal(result.hits, 1)
+})

@@ -7,6 +7,7 @@ import { Pic } from '../ui/pic.tsx'
 import { MONKEY_NAMES } from '../ui/words.ts'
 import { balance, gift, hidden, place, prices, shelf, titles, village, type Home, type Toy } from './home.ts'
 import { Round } from '../club/Cloth.tsx'
+import check from '../club/art/check.webp'
 import minus from '../club/art/minus.webp'
 import moon from '../club/art/moon.webp'
 import plus from '../club/art/plus.webp'
@@ -34,7 +35,7 @@ function Doll({ who, home }: { who: MonkeyId; home: Home }) {
 }
 
 type Props = { progress: Progress; close(): void }
-type Reaction = { target?: number | MonkeyId; text: string; item?: Toy; play?: MonkeyId }
+type Reaction = { target?: number | MonkeyId; text: string; short?:number; item?: Toy; play?: MonkeyId }
 export default function Village({ progress, close }: Props) {
   const [home, update] = useState(village.read)
   const [chosen, choose] = useState<Toy | null>(null)
@@ -73,8 +74,9 @@ export default function Village({ progress, close }: Props) {
       if (progress.settings.sound) speak(toy === 'cap' ? 'Tap the sun!' : 'Put up star lights and tap them!')
       cheer({ text: toy === 'cap' ? 'Tap the sun!' : 'Tap the lights!', item: toy === 'bunny' ? 'lights' : undefined })
     } else if (!home.owned.includes(toy) && prices[toy] > funds) {
-      if (progress.settings.sound) speak('Win more bananas on your adventures!')
-      cheer({ text: 'Win more bananas!' })
+      const short = prices[toy] - funds
+      if (progress.settings.sound) speak('Get ' + short + ' more on a new path, or beat your banana best!')
+      cheer({ text: 'Need ' + short + ' more', short })
     } else {
       cheer(null)
       if (chosen !== toy) {
@@ -132,6 +134,7 @@ export default function Village({ progress, close }: Props) {
     <div className="v-coins v-label sewn-pill cream" aria-label={funds+' bananas'}><Pic name="banana" />{funds}</div>
     <div className="v-title v-label sewn-pill cream" role="status">
       {show && <ToyPic name={show} />}
+      {reaction?.short && <Pic name="banana"/>}
       {reaction?.text ?? (chosen ? build ? 'Tap a spot' : 'Tap a monkey' : 'My village')}
     </div>
     <button className="v-sun sinks" aria-label={evening ? 'Day' : 'Sun'} onClick={sunlight}>
@@ -158,9 +161,10 @@ export default function Village({ progress, close }: Props) {
       {progress.monkeys.map(id => {
         const active = reaction?.target === id
         const ready = chosen && !build
-        return <button key={id} aria-label={MONKEY_NAMES[id]} onClick={()=>visitFriend(id)}
+        return <button key={id} aria-label={MONKEY_NAMES[id]} aria-pressed={friend===id} onClick={()=>visitFriend(id)}
           className={'v-friend sinks' + (ready ? ' v-ready' : '') + (active ? ' v-hop' : '') + (id === reaction?.play ? ' v-away' : '')}>
           <Doll who={id} home={home}/>
+          {friend===id && !ready && !active && progress.monkeys.length>1 && <img src={check} alt="" className="v-chosen"/>}
           {active && <Pic className="v-heart" name="heart" />}
           {ready && <Marker off={home.dress[id]===chosen || home.pets[id]===chosen} />}
         </button>

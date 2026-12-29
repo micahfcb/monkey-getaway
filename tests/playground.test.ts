@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { advance, courses, finish, key, keyMove, loadBook, rows, saveBook, start, steer, swipe, tiles, winner, type Track } from '../src/playground/rally.ts'
+import { advance, courses, finish, key, keyMove, loadBook, rows, saveBook, start, steer, swipe, tiles, winner, targetFor, type Track } from '../src/playground/rally.ts'
 
 test('three ready courses and arbitrary drawings can finish without input',()=>{
   for (const track of [...courses,...tiles.map(t=>Array(27).fill(t) as Track)]) {
@@ -94,4 +94,48 @@ test('each toy stays centered on its quilt patch as the road approaches',()=>{
       assert.ok(half(y)>half(y-.01))
     }
   }
+})
+
+test('each rally rewards reading the route, while idle and single-swipe repeats still finish',()=>{
+  for (const track of courses) {
+    const target = targetFor(track)
+    for (const move of [null,'left','right','up','down'] as const) {
+      const d = start()
+      for (let frame=0; frame<2400 && !d.finished; frame++) {
+        if (move && frame%10===0) steer(d,move)
+        advance(d,track,1/60)
+      }
+      assert.ok(d.finished)
+      assert.ok(d.fruit<target)
+    }
+    const d = start()
+    for (let frame=0; frame<2400 && !d.finished; frame++) {
+      const row = track.slice(d.next*3,d.next*3+3)
+      const wanted = (['star','banana','cap','bee'] as const).find(t=>row.includes(t))
+      if (wanted && d.next+1-d.distance<.25) {
+        const x = row.indexOf(wanted)
+        if (x!==d.lane) steer(d,x<d.lane?'left':'right')
+        else if (!d.air && (wanted==='cap'||wanted==='bee')) steer(d,wanted==='cap'?'up':'down')
+      }
+      advance(d,track,1/60)
+    }
+    assert.ok(d.finished && d.fruit>=target)
+    assert.equal(d.missed,null)
+  }
+})
+
+test('a custom ride with no choice has no target, even with automatic stars',()=>{
+  assert.equal(targetFor(Array(27).fill('empty')),0)
+  assert.equal(targetFor(Array(27).fill('star')),0)
+  assert.equal(targetFor(Array(27).fill('bee')),7)
+})
+
+test('a boost and a bump last the same time at different frame rates',()=>{
+  const times = [13,30,60,90,120].map(fps=>{
+    const d=start()
+    for(let f=0; f<40*fps && !d.finished; f++) advance(d,courses[1],1/fps)
+    assert.ok(d.finished && d.missed)
+    return d.elapsed
+  })
+  assert.equal(new Set(times).size,1)
 })

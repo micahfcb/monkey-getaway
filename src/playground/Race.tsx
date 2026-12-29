@@ -4,7 +4,7 @@ import { Pic } from '../ui/pic.tsx'
 import { badges, line, picture, places } from './cloth.ts'
 import { pave, place, SEEN } from './road.ts'
 import { Kart, Toy } from './Toys.tsx'
-import { advance, steer, keyMove, start, finish, swipe, rows, winner, type Driver, type Track } from './rally.ts'
+import { advance, steer, keyMove, start, finish, swipe, rows, winner, targetFor, type Driver, type Track } from './rally.ts'
 
 type Props = {
   count: number; world: number; track: Track; settings: Settings
@@ -25,8 +25,8 @@ function stand(band: HTMLElement, ahead: number) {
 
 function draw(view: HTMLDivElement, d: Driver, still: boolean) {
   const [verge, rail, sign, track, lane] = view.children as HTMLCollectionOf<HTMLElement>
-  const [shade, kart, reward] = lane.children as HTMLCollectionOf<HTMLElement>
-  const score = sign.lastElementChild as HTMLElement, way = still ? 0 : d.distance
+  const [shade, kart, reward, jumpHint, duckHint] = lane.children as HTMLCollectionOf<HTMLElement>
+  const score = sign.children[3] as HTMLElement, way = still ? 0 : d.distance
   for (let n = 0; n < BESIDE; n++) stand(verge.children[n] as HTMLElement, SEEN - ((way + n) % BESIDE))
   ;(rail.firstElementChild as HTMLElement).style.transform = 'translateX('+(d.distance/finish-1)*100+'%)'
   if (score.textContent !== String(d.fruit)) score.textContent = String(d.fruit)
@@ -49,15 +49,18 @@ function draw(view: HTMLDivElement, d: Driver, still: boolean) {
   kart.style.transform = 'translate(-50%,'+(-50-high*57)+'%) rotate('+(lean+wobble)+'deg) scaleY('+(1-(d.action === 'down'?jump*.48:0))+')'
   const speed = d.bump ? 'slow' : d.boost ? 'fast' : ''
   if (kart.dataset.speed !== speed) kart.dataset.speed = speed
-  reward.hidden = !d.pop && !d.bump && !d.finished
+  jumpHint.hidden = !(d.bump && d.missed === 'cap')
+  duckHint.hidden = !(d.bump && d.missed === 'bee')
+  reward.hidden = !d.pop && !d.finished
   if (!reward.hidden) {
-    const words = d.finished ? 'Done' : d.bump ? 'Oops' : '+'+d.points
+    const words = d.finished ? 'Done' : '+'+d.points
     if (reward.textContent !== words) reward.textContent = words
     reward.style.bottom = (still || d.finished ? 46 : 50 - d.pop * 9)+'%'
   }
 }
 
 export function Race({ count, world, track, settings, back, replay, ui }: Props) {
+  const goal = count===1 ? targetFor(track) : 0
   const [drivers] = useState(() => Array.from({length:count}, start))
   const [pause, setPause] = useState(false)
   const [over, setOver] = useState(false)
@@ -102,7 +105,7 @@ export function Race({ count, world, track, settings, back, replay, ui }: Props)
       })
       if (drivers.every(d=>d.finished)) {
         setOver(true)
-        audio.current?.('unlock')
+        audio.current?.(count===1 && (!goal || drivers[0].fruit < goal) ? 'open' : 'unlock')
       } else frame = requestAnimationFrame(tick)
     }
     tick(previous)
@@ -113,9 +116,13 @@ export function Race({ count, world, track, settings, back, replay, ui }: Props)
       document.removeEventListener('visibilitychange',hide)
       fingers.current.clear()
     }
-  }, [count, drivers, over, pause, settings.gentle, settings.reducedMotion, track, road])
+  }, [count, drivers, over, pause, settings.gentle, settings.reducedMotion, track, road, goal])
 
   const won = winner(drivers)
+  const solo = drivers[0]
+  const hint = solo.missed ?? (track.includes('star') ? 'star' : track.find(t=>t!=='empty') ?? 'banana')
+  const hints = {cap:'Jump over caps', bee:'Duck under bees', star:'Stars give three!', banana:'Follow the bananas!'}
+  const result = !goal ? 'Finish line!' : solo.fruit>=goal ? 'You filled the basket!' : hints[hint]
   return <div className="pg-race">
     {drivers.map((d, i)=><div className="pg-player" key={i} aria-label={'Player '+(i+1)} style={{backgroundImage:`url("${land}")`}}
       onPointerDown={e=>{
@@ -139,15 +146,18 @@ export function Race({ count, world, track, settings, back, replay, ui }: Props)
           <div>{[0,1].map(side=><img key={side} src={beside[(n+side)%2]} alt="" draggable={false}/>)}</div>
         </div>)}</div>
         <div className="pg-rail"><i/></div>
-        <div className="pg-sign"><Pic name="tag"/><img src={badges[i]} alt="" draggable={false}/><Pic name="banana"/><strong aria-label="Bananas">0</strong></div>
+        <div className={goal ? "pg-sign pg-goal" : "pg-sign"}><Pic name="tag"/><img src={badges[i]} alt="" draggable={false}/><Pic name="banana"/><strong aria-label="Bananas">0</strong>{!!goal && <small> / {goal}</small>}</div>
         <div>
           {Array.from({length:rows+1},(_,n)=><div key={n} className="pg-band" hidden>
             {n === rows ? <div><img className="pg-line" src={line} alt="" draggable={false}/></div> : <div>{track.slice(n*3,n*3+3).map((tile,x)=><span key={x}><Toy tile={tile}/></span>)}</div>}
           </div>)}
         </div>
-        <div className="pg-lane"><i/><div className="pg-kart"><Kart player={i}/></div><b hidden/></div>
+        <div className="pg-lane"><i/><div className="pg-kart"><Kart player={i}/></div><b hidden/>
+          <b hidden><Toy tile="cap"/><Pic name="go-up"/></b>
+          <b hidden><Toy tile="bee"/><Pic name="go-down"/></b>
+        </div>
       </div>
-      {!!light && <div className="pg-ready pg-board"><span>Player {i+1}</span>
+      {!!light && <div className="pg-ready pg-board">{goal ? <span><Pic name="banana"/>Get {goal}</span> : <span>Player {i+1}</span>}
         <strong>{light}</strong>
         <span><Pic name="swipe"/> Swipe <small>{i ? '← ↑ ↓ →' : 'W A S D'}</small></span>
       </div>}
@@ -160,10 +170,14 @@ export function Race({ count, world, track, settings, back, replay, ui }: Props)
     {!pause && !over ? <button className="pg-pause" aria-label="Pause" onClick={()=>setPause(true)}><Pic name="b-pause"/></button> :
       <div className="pg-shade">
         <div className="pg-result pg-board">
-          <strong>{pause ? 'Pit stop' : count===1 ? 'You did it!' : won===-1 ? 'Tie!' : 'Player '+(won+1)+' wins!'}</strong>
+          <strong>{pause ? 'Pit stop' : count===1 ? result : won===-1 ? 'Tie!' : 'Player '+(won+1)+' wins!'}</strong>
           <div>{drivers.map((d,i)=><div className="pg-score" key={i}>
-            <Kart player={i}/><span><Pic name="banana"/>{d.fruit}</span><small>{d.elapsed.toFixed(2)} s</small>
+            <Kart player={i}/><span><Pic name="banana"/>{d.fruit}{!!goal && ' / '+goal}</span><small>{d.elapsed.toFixed(2)} s</small>
           </div>)}</div>
+          {!pause && goal>0 && solo.fruit<goal && <div className="pg-lesson">
+            <Toy tile={hint}/>
+            {hint==='star' ? <><Pic name="banana"/>×3</> : <Pic name={hint==='cap'?'go-up':hint==='bee'?'go-down':'swipe'}/>}
+          </div>}
           <div>
             <button className="pg-btn" onClick={back}>Tracks</button>
             <button className="pg-btn pg-go" onClick={replay}><Pic name="go-again"/>Again</button>

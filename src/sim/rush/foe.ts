@@ -103,11 +103,17 @@ export function leadTo(s: Run, metres: number, rate: number, dt: number): void {
 /** The key has turned: a heart is gone. */
 export function hit(s: Run, events: GameEvent[]): void {
   const foe = s.rush.foe!, b = s.boss!; if (foe.hearts <= 0) return
+  s.rush.glow = null; s.rush.lesson = null
   foe.hearts--; foe.idle = 0; foe.hint = 0; foe.struck = 0; foe.ride = -1; foe.key = -1; s.hint = null; s.monkey.safe = 9; s.rush.clean = Math.min(1, s.rush.clean + 0.3)
   events.push({ type: 'bossHit', stage: b.stage }); b.dizzy = 1
 }
 /** He tried the key and it did not turn. It costs nothing but the round. */
-export function miss(s: Run, events: GameEvent[]): void { const foe = s.rush.foe!; foe.ride = -1; foe.key = -1; events.push({ type: 'bossNo', pos: { ...s.boss!.pos } }) }
+export function miss(s: Run, events: GameEvent[]): void {
+  const foe = s.rush.foe!
+  s.rush.glow = null; s.rush.lesson = null
+  foe.ride = -1; foe.key = -1
+  events.push({ type: 'bossNo', pos: { ...s.boss!.pos } })
+}
 
 /** The boss stands where the way says. */
 function stand(s: Run, dt: number): void {

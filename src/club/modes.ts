@@ -6,7 +6,7 @@ export const games = {
   free: ['Free play','Endless saves'],
   rush: ['Boss rush','Beat them all'],
   endless: ['Endless escape','Keep your queens'],
-  fruit: ['Banana bonanza','Chain your catches'],
+  fruit: ['Banana bonanza','Link bananas for more'],
 } as const
 export type Mode = keyof typeof games
 
@@ -35,9 +35,15 @@ export class SideGame {
   get index(){return this.pool[this.round%this.pool.length]}
   get final(){return this.mode==='fruit' || (this.mode==='rush' && this.round+1===this.pool.length)}
   get total(){return this.score+this.bonus}
+  // Use simulation time so pausing never breaks a chain.
+  chainAt(time:number){return time-this.last < 4 ? this.multiplier : 0}
   start(s:GameState){
     this.bonus=0; this.last=-99; this.multiplier=0; this.previous=0
-    if(this.mode==='endless') s.rush!.queens.forEach((q,i)=>{q.here=i<this.lives})
+    if(this.mode==='endless') {
+      s.rush!.queens.forEach((q,i)=>{q.here=i<this.lives})
+      s.rush!.last = this.lives === 0
+      s.queen.sees = this.lives > 0
+    }
   }
   event(e:GameEvent,s:GameState){
     if (e.type==='catch') {
@@ -49,7 +55,7 @@ export class SideGame {
       }
     }
     if (e.type==='snack') {
-      this.multiplier=this.mode==='fruit' && s.time-this.last<4 ? Math.min(5,this.multiplier+1) : 1
+      this.multiplier=this.mode==='fruit' ? Math.min(5,this.chainAt(s.time)+1) : 1
       this.last=s.time
       this.bonus+=Math.max(0,e.bananas-this.previous)*this.multiplier
       this.previous=e.bananas
@@ -57,7 +63,7 @@ export class SideGame {
     if (e.type==='won') this.bonus+=this.mode==='rush'?100:0
   }
   advance(s:GameState){
-    if(this.mode==='endless')this.lives=Math.max(1,s.rush!.queens.filter(q=>q.here).length)
+    if(this.mode==='endless')this.lives=s.rush!.queens.filter(q=>q.here).length
     this.score=this.total; this.bonus=0; this.round++
   }
 }

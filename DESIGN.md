@@ -46,3 +46,12 @@ Use `chapterOf(level.id)` to select the scenery, character, cues and sounds. Exi
 ## Clubhouse
 
 The hub in `src/club/Hub.tsx` loads the village, outfit picker and race editor on demand. Adventure saves remain separate from those features. Playroom sessions use the same simulation with their own score and recovery rules. Keep all optional powers out of practice and boss puzzles. Check both touch halves of the race with comfort settings enabled.
+
+## Learning by playing
+
+- The first pond rewards steering. Compare purposeful beginners with idle, random and steady alternating swipes, including after multiple losses. Keep practice safe.
+- Feedback follows the current lane. A change from duck to jump can replace an earlier cue after the cooldown. Keep every danger readable with the device muted.
+- Chapter bosses give the player a chance to solve each beat. The final hand follows the current puzzle state and never forces a pause. Test from a saved heart count too.
+- Celebrate the stage just won. Tapping all five friends completes an optional reunion. The sticker book points back to earned places and unfinished goals.
+- In solo rally use the course's reachable fruit for a goal. If a custom course offers no choices, leave it open for free play. Both players share a fixed simulation step.
+- Honor device motion preferences without writing them into a save. Retry prompts report only the checkpoint or hearts actually kept.

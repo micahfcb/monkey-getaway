@@ -132,7 +132,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
         await breathe(); sky = createSky(light, lay, level.seed, quality);
       } else throw new Error("Missing scenery");
       trash.push(sky); await breathe();
-      const crown = createCrown(light), fall = createFall(renderer, quality), veil = level.course && level.boss ? createVeil() : null, follow = createFollow(); burst = createBurst(TIERS[quality].amount); trash.push(burst, crown, fall); if (veil) { trash.push(veil); space.add(veil.root); } await say(0.55);
+      const crown = createCrown(light), fall = createFall(renderer, quality), veil = level.course && level.boss ? createVeil() : null, follow = createFollow(); burst = createBurst(TIERS[quality].amount, () => calm); trash.push(burst, crown, fall); if (veil) { trash.push(veil); space.add(veil.root); } await say(0.55);
       const [cast, things, box, den] = await parts; await say(0.85);
       space.add(sky.root, contact.root, burst.root, crown.root, things.root, cast.root); if (den) space.add(den.root); floors.join(space, burst.root);
       if (quality !== "low") fall.use(createCasters(space, box));
@@ -200,7 +200,11 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     event(event, state) {
       const w = world; if (!w) return; w.things.event(event, state); w.den?.event(event, state); w.cast.event(event, state); const { pos } = state.monkey;
       if (event.type === "splash") { w.water?.ripple(event.pos.x, event.pos.z, 1.3); w.crown.at(event.pos, 1.15); w.burst.at("drop", { ...event.pos, y: 0.3 }, 22); w.burst.at("cotton", { ...event.pos, y: 0.1 }, 9); }
-      else if (event.type === "bump") { w.burst.at("cotton", pos, 12); if (!calm) w.follow.kick(0.9); }
+      else if (event.type === "bump" || event.type === "wall") {
+        const bounced = state.rush?.free && event.type === "bump";
+        w.burst.at(bounced ? "gold" : "cotton", { ...pos, z: pos.z + 0.45 }, bounced ? 7 : 12);
+        if (!calm) w.follow.kick(bounced ? 0.35 : 0.9);
+      }
       else if (event.type === "restart") { w.follow.cut(); w.opening.arm(state); }
       else if (event.type === "bend") w.follow.cut();
       else if (event.type === "tear") { const { x, y, z } = state.level.vines[event.vine].anchor; w.burst.at("leaf", { x, y: y - 1.6, z }, 16); w.burst.at("cotton", { x, y: y - 1.9, z }, 7); }
@@ -212,7 +216,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
         const r = state.rush, wand = r?.hero?.id === "wizard" && r.hero.pulse === r.clock;
         w.burst.at(wand ? "banana" : "spark", { ...pos, y: pos.y + 0.3 }, wand ? 8 : 4);
       }
-      else if (event.type === "near") w.burst.at("gold", { ...pos, y: pos.y + 0.2 }, 7);
+      else if (event.type === "near") w.burst.at("gold", { ...pos, y: pos.y + 0.2, z: pos.z + 0.45 }, 7);
       else if (event.type === "fling") { const p = { ...pos, y: 0.2 }; w.water?.ripple(p.x, p.z, 1.8); w.burst.at("drop", p, 20); w.burst.at("petal", p, 18); w.burst.at("star", { ...p, y: 1 }, 10); if (!calm) w.follow.kick(0.5); }
       else if (event.type === "dive" || event.type === "rapids") { w.burst.at("drop", { ...pos, y: 0.4 }, 24); if (!calm) w.follow.kick(0.4); }
       else if (event.type === "stomp") { const { x, z } = event.pos, k = event.power; w.water?.ripple(x, z, 0.5 + 1.1 * k); w.burst.at("drop", { x, y: 0.25, z }, Math.round(6 + 16 * k)); if (k === 1) w.crown.at(event.pos, 2.2); if (!calm) w.follow.kick(0.12 + 0.4 * k * k); }
@@ -220,7 +224,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       else if (event.type === "lift") { w.burst.at("cotton", { ...pos, y: 1 }, 20); if (!calm) w.follow.kick(0.35); }
       else if (event.type === "smash") { w.burst.at("cotton", event.pos, event.great ? 20 : 5); if (event.great) { w.burst.at("star", event.pos, 6); if (!calm) w.follow.kick(0.45); } }
       else if (event.type === "lane") w.burst.at("leaf", { ...pos, y: pos.y + 0.5 }, 2);
-      else if (event.type === "crown") { w.burst.at("star", pos, 14); w.burst.at("petal", pos, 16); }
+      else if (event.type === "crown") { const at = { ...pos, z: pos.z + 0.5 }; w.burst.at("gold", at, 8); if (event.back) w.burst.at("petal", at, 12); }
       else if (event.type === "tag") { const p = w.opening.leader(); if (p) { w.burst.at("star", p, 6); w.burst.at("banana", p, 8); } if (!calm) w.follow.kick(0.5); }
       else if (event.type === "catch") w.burst.at("petal", pos, 16);
     },

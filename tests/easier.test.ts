@@ -124,3 +124,62 @@ test('each level has one or two flags, with a quiet piece of way behind each, an
     })
   }
 })
+
+test('one swipe just before, on or after contact dodges exactly once', () => {
+  for (const [sign, move] of [['ttttt', 'up'], ['bbbbb', 'down'], ['..w..', 'left']] as const) {
+    const level = buildCourse('timing', `${open(6)}${sign} .....\n${open(8)}`, 1, {})
+    const reference = createGame(level) as Run
+    run(reference, () => reference.own.late >= 0)
+    assert.ok(reference.own.by)
+    const contact = Math.round(reference.time * 60) - 1
+    for (const offset of [-2, -1, 0, 1, 2, 8]) {
+      const s = createGame(level)
+      let frame = 0
+      const events = run(s, () => s.rush!.z > midOf(6) + 8, () => frame++ === contact + offset ? [press(move)] : [])
+      assert.equal(falls(events), 0, move + ' ' + offset)
+      assert.equal(events.filter(e => e.type === 'near').length, 1, move + ' ' + offset)
+    }
+  }
+})
+
+test('a lesson can guide the player across two lanes without asking for a locked jump', () => {
+  const level = buildCourse('narrow', `${open(5)}.tttt ..... !\n${open(6)}`, 1, { moves: ['left', 'right'] })
+  const s = createGame(level)
+  for (let i = 0; i < 2; i++) {
+    run(s, () => !!s.rush!.lesson?.waiting)
+    assert.equal(s.rush!.lesson?.wants, 'left')
+    step(s, [press('left')])
+  }
+  const events = run(s, () => s.phase === 'won')
+  assert.equal(falls(events), 0)
+  assert.equal(s.phase, 'won')
+})
+
+test('extra queens never turn one opening swipe into a full run', () => {
+  for (const [level, move] of [[pond1, 'left'], [LEVELS_BY_NAME.silk2, 'right']] as const) {
+    const s = createGame(level, 'yaya', { help: { lost: 3, falls: [] } })
+    step(s, [press(move)])
+    run(s, () => s.rush!.lesson?.waiting === true)
+    assert.ok(s.rush!.lesson?.waiting, level.id)
+    const z = s.rush!.z
+    run(s, () => false, () => [], 4)
+    assert.ok(s.rush!.z - z < 1, level.id)
+    step(s, [press(s.rush!.lesson!.wants)])
+    run(s, () => s.rush!.z > z + 2, () => [], 4)
+    assert.ok(s.rush!.z > z + 2, level.id)
+  }
+})
+
+test('a repeated left-right beat cannot coast through the first pond', () => {
+  for (const sequence of [[-1, 1], [1, -1], [-1, -1, 1, 1], [1, 1, -1, -1], [-1, 1, 1, -1], [1, -1, -1, 1]] as const) {
+    for (let phase = 0; phase < 4; phase++) {
+      let next = 1 + phase * .95 / 4, i = 0
+      const result = play(pond1, s => {
+        if (s.time < next) return []
+        next += .95
+        return [{ type: 'lane', way: sequence[i++ % sequence.length] }]
+      }, 'yaya', 120)
+      assert.equal(result.done, false, `${sequence} phase ${phase}`)
+    }
+  }
+})

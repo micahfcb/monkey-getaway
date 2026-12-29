@@ -1,3 +1,4 @@
+import { milestone } from '../milestones.ts'
 /** The moments between playing: the result, loading, a turned device, and trouble. */
 import { useContext, useEffect, useState, type CSSProperties } from 'react'
 import type { Best, Prizes } from '../../game/progress.ts'
@@ -68,8 +69,10 @@ export function Result({ stop, won, best, bananas, record, friends, newFriend, o
 /** Seconds until the first friend hops, and between two of them. */
 const HOPS = { first: 0.9, next: 0.28 }
 /** The end of the whole way: every monkey hangs from the vine, and behind the page all of them dance. A tap tells what one can do. */
-export function End({ complete, onNext }: { complete: boolean; onNext(): void }) {
-  const message = complete ? 'All 100 won!' : WORDS.allFree
+export function End({ stage, onNext }: { stage: number; onNext(): void }) {
+  const message = milestone(stage)
+  const [greeted, greet] = useState<MonkeyId[]>([])
+  const together = greeted.length === MONKEYS.length
   const play = useContext(Sounds), { told, tell, hop } = useTold()
   useEffect(() => {
     const clocks = MONKEYS.map((_, i) => setTimeout(() => play('star'), (HOPS.first + i * HOPS.next) * 1000)); clocks.push(setTimeout(() => { play('unlock'); speak(message, 0, true) }, (HOPS.first + MONKEYS.length * HOPS.next) * 1000))
@@ -80,10 +83,20 @@ export function End({ complete, onNext }: { complete: boolean; onNext(): void })
       <Garland />
       {MONKEYS.map((m, i) => (
         <Hang key={m} x={(i - 2) * 25} drop={i % 2 ? 17 : 14} size={21} late={0.08 * i}>
-          <Press pic={`face-${m}`} label={MONKEY_NAMES[m]} className={`free ${hop(m)}`} style={{ '--when': `${HOPS.first + i * HOPS.next}s` } as CSSProperties} onTap={() => tell(m, GIFT_LINES[m])} />
+          <Press pic={`face-${m}`} label={MONKEY_NAMES[m]} className={`free ${hop(m)}`} style={{ '--when': `${HOPS.first + i * HOPS.next}s` } as CSSProperties} onTap={() => {
+            if (!greeted.includes(m)) {
+              greet([...greeted, m])
+              if (greeted.length + 1 === MONKEYS.length) {
+                play('unlock')
+                tell(m, 'Together again!')
+                return
+              }
+            }
+            tell(m, GIFT_LINES[m])
+          }}>{greeted.includes(m) && <Pic name="pip-on" className="mark"/>}</Press>
         </Hang>
       ))}
-      <p className="ribbon"><Pic name="ribbon" /><span>{message}</span></p>
+      <p className="ribbon" style={{visibility:told ? "hidden" : "visible"}}><Pic name="ribbon" /><span>{together ? 'Together again!' : message}</span></p>
       <Told told={told} />
       <Press pic="go-next" label={WORDS.map} main className="thumb right on" onTap={onNext} />
     </Page>

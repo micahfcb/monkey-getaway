@@ -27,7 +27,7 @@ export function Club({ progress, close, travel, start, initial }: Props) {
     return () => el.close()
   }, [])
   return <dialog className="club sewn" ref={sheet} aria-label="Clubhouse" onCancel={e=>{e.preventDefault();close()}}>
-    {arcade ? <Arcade progress={progress} back={()=>play(false)} start={start}/> : book ? <Book progress={progress} back={()=>read(false)} /> : <>
+    {arcade ? <Arcade progress={progress} back={initial==='arcade'?close:()=>play(false)} start={start}/> : book ? <Book progress={progress} travel={travel} back={initial==='book'?close:()=>read(false)} /> : <>
     <header>
       <Round pic="b-back" label="Back" sound={null} onTap={close}/>
       <strong>My islands</strong>

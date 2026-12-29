@@ -17,16 +17,16 @@ export function Arcade({progress,back,start}:{progress:Progress;back():void;star
   return <>
     <header><Round pic="b-back" label="Back" sound="back" onTap={()=>mode?pick(undefined):back()}/><strong>{mode?games[mode][0]:'Playroom'}</strong><span/></header>
     {mode ? <div className="arcade-pick">
-      <Round pic="b-left" label="Previous" onTap={()=>select((at+choices.length-1)%choices.length)}/>
+      <Round pic="b-left" label="Previous" disabled={choices.length<2} onTap={()=>select((at+choices.length-1)%choices.length)}/>
       <button className="pick-place sinks" onClick={()=>{ui('open');start(mode,choices[at])}}><Pic name={hoopOf(stop)}/>{nameOf(stop)}</button>
-      <Round pic="b-right" label="Next" onTap={()=>select((at+1)%choices.length)}/>
+      <Round pic="b-right" label="Next" disabled={choices.length<2} onTap={()=>select((at+1)%choices.length)}/>
     </div> :
     <div className="island-grid arcade">
       {(Object.keys(games) as Mode[]).map(m=>{
         const open=available(m,progress).length>0
         return <button key={m} className="sewn sinks" disabled={!open} onClick={()=>{ui('open');select(0);pick(m)}}>
           <Pic name={open?art[m]:'cover'}/><strong>{games[m][0]}</strong>
-          <small>{open?games[m][1]:m==='rush'?'Reach Beaver':'Try practice first'}</small>
+          <small>{open?games[m][1]:m==='rush'?'Reach a boss':'Try practice first'}</small>
         </button>
       })}
     </div>}

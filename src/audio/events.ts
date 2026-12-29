@@ -31,7 +31,13 @@ export const TELL: Tell = {
   sign: (_d, e, s, m) => m.hazards.sign(s, e.hazard),
   active: (_d, e, s, m) => m.hazards.active(s, e.hazard),
   land: (_d, e, s, m) => m.hazards.land(s, e.hazard),
-  bump: (d, _e, _s, m) => { m.chain = 0; d.hush(5, 0.35); d.say("bump", "action"); d.speak("oof", { delay: 0.04 }); },
+  bump: (d, _e, s, m) => {
+    if (s.rush?.free) {
+      d.say("ball.land", "action", { rate: 1.25, gain: 0.85 });
+      return;
+    }
+    m.chain = 0; d.hush(5, 0.35); d.say("bump", "action"); d.speak("oof", { delay: 0.04 });
+  },
   wall: (d, e, _s, m) => { m.chain = 0; d.say("bump", "action", { from: e.pos, gain: 0.7 }); d.speak("oof", { delay: 0.04 }); },
   // ------------------------------------------------ falling: with her it is a game, without her it is wet
   fall: (d, e, _s, m) => { m.chain = 0; d.say("fall", "action", { gain: e.seen ? 0.7 : 1 }); if (e.seen) d.say("queen.there", "voice", { delay: 0.25 }); else d.speak("whoa", { delay: 0.05 }); },
