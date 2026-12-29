@@ -200,7 +200,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
     g.audio?.settings(x); allowVoice(x.sound); g.scene?.setReducedMotion(x.reducedMotion); g.loop?.setReducedMotion(x.reducedMotion)
     document.documentElement.classList.toggle('calm', x.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches)
   }, [g, progress])
-  const onMove = useCallback((m: Move) => g.input?.press(m), [g]), spot = useCallback((who: 'queen' | 'monkey') => g.scene?.spot?.(who) ?? null, [g])
+  const spot = useCallback((who: 'queen' | 'monkey') => g.scene?.spot?.(who) ?? null, [g])
   const calm = useCallback(() => document.documentElement.classList.contains('calm'), [])
 
   const backToTrip = () => { setView({ at: 'trip' }); showStop(at) }
@@ -231,7 +231,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   const { boss, level } = WAY[g.index], crew = CREW[progress.monkey], { settings } = progress, shown = g.state && view.at === 'pause' ? displayOf(g.state) : null
   return (
     <Sounds.Provider value={ui}>
-      <div ref={stage} className="stage"><canvas ref={canvas} /><Hud ref={hud} hidden={view.at !== 'play' || opening} crew={crew} onMove={onMove} onPause={rest} calm={calm} spot={spot} /></div>
+      <div ref={stage} className="stage"><canvas ref={canvas} /><Hud ref={hud} hidden={view.at !== 'play' || opening} crew={crew} onPause={rest} calm={calm} spot={spot} /></div>
       {view.at === 'loading' && <Loading done={done} opens={view.opens} pic={view.opens || (g.idle && at < END && at < seen.current) ? hoopOf(WAY[at]) : 'face-yaya'} />}
       {view.at === 'title' && !options && <Title sound={settings.sound || settings.music} onPlay={start} onSettings={openOptions} onSound={() => { const on = !(settings.sound || settings.music); change({ ...settings, sound: on, music: on }) }} />}
       {view.at === 'trip' && !options && <Trip progress={progress} seen={seen.current} onSeen={(n) => { seen.current = n }} at={at} onAt={(i) => { setAt(i); ui('tap'); showStop(i) }} onPlay={(i) => void play(i)} onBack={toTitle} onPick={() => { setView({ at: 'pick' }); tell('pick', { monkey: progress.monkey }) }} onSettings={openOptions} />}

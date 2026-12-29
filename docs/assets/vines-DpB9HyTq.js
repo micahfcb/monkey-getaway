@@ -1,4 +1,4 @@
-import"./index-CS1Wbihs.js";import{$ as e,H as t,K as n,N as r,Q as i,R as a,X,Y,at as c,et as l,ht as u,mt as d,q,rt as p,st as m,tt as h,z}from"./scene-BvLSWoKa.js";var _=1.35,v=30;function y(e,t,n){e.vertexShader=e.vertexShader.replace(`void main() {`,`varying vec3 vStem;
+import"./index-DYkQyXib.js";import{$ as e,H as t,K as n,N as r,Q as i,R as a,X,Y,at as c,et as l,ht as u,mt as d,q,rt as p,st as m,tt as h,z}from"./scene-Bc0aQr_2.js";var _=1.35,v=30;function y(e,t,n){e.vertexShader=e.vertexShader.replace(`void main() {`,`varying vec3 vStem;
 void main() {`).replace(`#include <project_vertex>`,`#include <project_vertex>
 ${t}`),e.fragmentShader=e.fragmentShader.replace(`void main() {`,`varying vec3 vStem;
 void main() {`).replace(`shadeWindow(vW);`,`${n} { shadeWindow(vW); shadeWindow(vStem); }`)}function b(e,n,r=!1){let i=e.quality===`low`?``:`vec3 faces = abs((vec4(plain, 0.) * viewMatrix).xyz); vec4 wool = texture2D(uFibre, (faces.y > max(faces.x, faces.z) ? vW.xz : faces.x > faces.z ? vW.zy : vW.xy) * 1.05);

@@ -15,9 +15,9 @@ import { WORDS } from './words.ts'
 /** Where something of the world is on the page, in px. */
 export type Spot = { x: number; y: number }
 export type HudHandle = { begin(state: GameState): void; event(e: GameEvent, state: GameState): void; frame(state: GameState, dt: number): void; answer(move: Move): void }
-type Props = { hidden: boolean; /** The four whom he chases. */ crew: readonly MonkeyId[]; onMove(move: Move): void; onPause(): void; /** Is movement switched off? */ calm(): boolean; /** The queen who comes now, or the monkey when a queen comes back. */ spot(who: 'queen' | 'monkey'): Spot | null }
+type Props = { hidden: boolean; /** The four whom he chases. */ crew: readonly MonkeyId[]; onPause(): void; /** Is movement switched off? */ calm(): boolean; /** The queen who comes now, or the monkey when a queen comes back. */ spot(who: 'queen' | 'monkey'): Spot | null }
 
-export const Hud = memo(function Hud({ hidden, crew, onMove, onPause, calm, spot, ref }: Props & { ref: Ref<HudHandle> }) {
+export const Hud = memo(function Hud({ hidden, crew, onPause, calm, spot, ref }: Props & { ref: Ref<HudHandle> }) {
   const root = useRef<HTMLDivElement>(null), says = useRef<HTMLSpanElement>(null), point = useRef<HTMLDivElement>(null), display = useRef<DisplayHandle>(null)
   // The coach remembers over all tries of this visit what the thumbs know already.
   const now = useRef({ help: null as Help, said: false, coach: createCoach(), queens: 3 }).current
@@ -47,7 +47,7 @@ export const Hud = memo(function Hud({ hidden, crew, onMove, onPause, calm, spot
   }))
   return (
     <div ref={root} className="hud-root">
-      <Display ref={display} hidden={hidden} crew={crew} onMove={onMove} onPause={onPause} calm={calm} />
+      <Display ref={display} hidden={hidden} crew={crew} onPause={onPause} calm={calm} />
       <div ref={point} className={`help point ${hidden ? 'away' : ''}`}><Label long><span ref={says} /></Label></div>
     </div>
   )

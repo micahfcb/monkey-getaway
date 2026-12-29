@@ -1,5 +1,6 @@
 /**
- * The display of the rush. Three queens at the top left are his lives, four buttons in the lower corners are his moves, and the middle stays free.
+ * The display of the rush. Three queens at the top left are his lives, and he is steered by swipes, so the rest stays free.
+ * An arrow glides over the lower middle only while a move is being taught.
  * It gets one small state in every picture, compares it with the last one, and touches the page only where something has changed.
  * A state of a queen is one word on her element. Each of them ends as a still picture, so nothing here needs a clock.
  */
@@ -10,7 +11,7 @@ import { Pic, type PicName } from '../pic.tsx'
 import { speak } from '../voice.ts'
 import { WORDS } from '../words.ts'
 import { Foe, type FoeHandle } from './Foe.tsx'
-import { createPad, type Move } from './moves.ts'
+import type { Move } from '../../game/thumbs.ts'
 import './rush.css'
 
 export type RushView = {
@@ -29,7 +30,7 @@ export type DisplayHandle = {
   begin(view: RushView): void
   /** Call it in every picture. */
   show(view: RushView): void
-  /** A flick or a key made this move: its button answers too, so the player learns that they are the same. */
+  /** A swipe or a key made this move. */
   answer(move: Move): void
 }
 /** `leaving` ends as `gone` and `coming` as `there`. The other two are for a new run, without a movement. */
@@ -42,22 +43,20 @@ export const Queen = ({ i, state, late = 0 }: { i: number; state?: QueenState; /
     <span className="dive"><Pic name="queen-dive" /></span>
   </span>
 )
-const MOVES: [Move, string][] = [['left', WORDS.left], ['right', WORDS.right], ['up', WORDS.up], ['down', WORDS.down]]
+const MOVES: Move[] = ['left', 'right', 'up', 'down']
 
 type Props = {
   hidden: boolean
   /** The four whom he chases. */
   crew: readonly MonkeyId[]
-  onMove(move: Move): void
   onPause(): void
   /** Is movement switched off? */
   calm(): boolean
 }
-export const Display = memo(function Display({ ref, hidden, crew, onMove, onPause, calm }: Props & { ref: Ref<DisplayHandle> }) {
+export const Display = memo(function Display({ ref, hidden, crew, onPause, calm }: Props & { ref: Ref<DisplayHandle> }) {
   const root = useRef<HTMLDivElement>(null), queens = useRef<HTMLDivElement>(null), friends = useRef<HTMLDivElement>(null), number = useRef<HTMLSpanElement>(null), count = useRef<HTMLDivElement>(null), foe = useRef<FoeHandle>(null)
-  const buttons = useRef({} as Record<Move, HTMLButtonElement>).current
+  const buttons = useRef({} as Record<Move, HTMLElement>).current
   const now = useRef({ queens: -1, last: false, friends: crew.map(() => false), bananas: -1, hops: new Map<HTMLElement, Animation>() }).current
-  const props = useRef({ hidden, onMove }); props.current = { hidden, onMove }
 
   /** One small hop. It is made once for each element, and then only started again. */
   const hop = (el: HTMLElement) => {
@@ -66,12 +65,8 @@ export const Display = memo(function Display({ ref, hidden, crew, onMove, onPaus
     if (!a) now.hops.set(el, a = el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2, .88)', offset: 0.25 }, { transform: 'scale(.95, 1.09)', offset: 0.55 }, { transform: 'scale(1)' }], { duration: 340, easing: 'ease-out' }))
     a.currentTime = 0; a.play()
   }
-  const answer = (move: Move) => {
-    const el = buttons[move]; let a = now.hops.get(el)
-    // It begins pressed: a tap that is shorter than one picture still shows.
-    if (!a) now.hops.set(el, a = el.animate([{ transform: 'scale(.84)' }, { transform: 'scale(.84)', offset: 0.3 }, { transform: 'scale(1.07)', offset: 0.65 }, { transform: 'scale(1)' }], { duration: 260 }))
-    a.currentTime = 0; a.play()
-  }
+  /** The swipe that an arrow asks for has come. */
+  const answer = (move: Move) => { if (buttons[move].classList.contains('called')) hop(buttons[move]) }
 
   const paint = (v: RushView, fresh: boolean) => {
     if (v.queens !== now.queens) {
@@ -89,10 +84,7 @@ export const Display = memo(function Display({ ref, hidden, crew, onMove, onPaus
   }
   useImperativeHandle(ref, (): DisplayHandle => ({ begin: (v) => paint(v, true), show: (v) => paint(v, false), answer }))
 
-  useEffect(() => {
-    const pad = createPad({ area: root.current!.closest<HTMLElement>('.stage')!, buttons, live: () => !props.current.hidden, onMove(move) { answer(move); props.current.onMove(move) } })
-    return () => { pad.dispose(); for (const a of now.hops.values()) a.cancel(); now.hops.clear() }
-  }, [])
+  useEffect(() => () => { for (const a of now.hops.values()) a.cancel(); now.hops.clear() }, [])
 
   return (
     <div ref={root} className={`display ${hidden ? 'away' : ''}`} aria-hidden={hidden || undefined}>
@@ -104,8 +96,8 @@ export const Display = memo(function Display({ ref, hidden, crew, onMove, onPaus
         <div ref={count} className="bananas" role="status" aria-label={WORDS.bananas}><Pic name="tag" /><Pic name="banana" className="thing" /><span ref={number}>0</span></div>
       </div>
       <Press pic="b-pause" label={WORDS.pause} onTap={onPause} className="halt" />
-      {MOVES.map(([move, label]) => (
-        <button key={move} ref={(el) => { if (el) buttons[move] = el }} type="button" className="move" data-move={move} aria-label={label} tabIndex={-1} onClick={(e) => { if (e.detail === 0 && !hidden) { answer(move); onMove(move) } /* a helper program */ }}><Pic name={`go-${move}`} /></button>
+      {MOVES.map((move) => (
+<span key={move} ref={(el) => { if (el) buttons[move] = el }} className="guide" data-move={move} aria-hidden><i /><Pic name={`go-${move}`} /></span>
       ))}
     </div>
   )
