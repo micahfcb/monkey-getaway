@@ -88,7 +88,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     back();
   }
 
-  async function build(level: Level, monkey: MonkeyId, say: (done: number) => Promise<void>): Promise<World> {
+  async function build(level: Level, monkey: MonkeyId, say: (done: number) => Promise<void>, hero?: Setup["hero"]): Promise<World> {
     const { chapter, light, lay } = sceneryOf(level), trash: { dispose(): void }[] = [], space = new Space(), tower = lay.lighthouse;
     const terrain = chapter ? null : createLand(level, lay);
     // The suspended tracks have a level surface. No shore, water or river geometry is needed.
@@ -103,7 +103,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     };
     const live: Part[] = [], free = () => { for (const p of live) p.clear(); for (const t of trash) t.dispose(); for (const m of models.values()) m.then((x) => x.dispose(), () => {}); space.remove(contact.root); };
     // The files of the toys come first and unpack while the land is built, because the network is the slowest of all.
-    const toys = kit.loadModel("models/world/toys"), { goal } = level, plants = terrain ? dress(level, terrain, lay, kit.amount) : [], setup: Setup = { level, monkey, placements: plants.filter((o) => !((lay.flow || lay.sea) && o.kind === "stone") && !(terrain && level.sections && hides(level.sections, o, terrain.shore(o.x, o.z)))), lighthouse: { x: goal.x + (level.sections && lay.sea ? -26 : tower.aside), y: 0, z: goal.z + tower.behind, size: tower.size }, planet: { size: chapter === "comet" ? 10.1 : 7.5 } };
+    const toys = kit.loadModel("models/world/toys"), { goal } = level, plants = terrain ? dress(level, terrain, lay, kit.amount) : [], setup: Setup = { level, monkey, hero, placements: plants.filter((o) => !((lay.flow || lay.sea) && o.kind === "stone") && !(terrain && level.sections && hides(level.sections, o, terrain.shore(o.x, o.z)))), lighthouse: { x: goal.x + (level.sections && lay.sea ? -26 : tower.aside), y: 0, z: goal.z + tower.behind, size: tower.size }, planet: { size: chapter === "comet" ? 10.1 : 7.5 } };
     // Its foot goes into the hill at the lowest side, so that it stands and does not float.
     setup.lighthouse.y = Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => land.height(setup.lighthouse.x + Math.sin(i * 0.785) * tower.size * 0.15, setup.lighthouse.z + Math.cos(i * 0.785) * tower.size * 0.15))) - 0.4;
     const ready = async <T extends Part>(making: Promise<T>): Promise<T> => { const p = await making; live.push(p); await p.prepare(setup); return p; };
@@ -180,10 +180,10 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
 
   Object.assign(bench, { world: () => world, picture, bytes: () => { let sum = 0; if (world) for (const t of texturesOf(world.space)) { const i = t.image as { width?: number; height?: number } | undefined; sum += (i?.width ?? 0) * (i?.height ?? 0) * 4 * (t.generateMipmaps ? 1.33 : 1); } return sum; } });
   return {
-    async load(level, monkey, onProgress) {
+    async load(level, monkey, onProgress, hero) {
       const mine = ++newest, say = async (k: number) => { if (mine !== newest) throw new Error("Another level was asked for"); onProgress(k); await breathe(); };
       world?.baking?.return(undefined); world?.dispose(); world = null; planet.y = 0; picture.setQuality(quality, true);
-      const w = await build(level, monkey, say); try { if (loads++) await gather(w); await warm(w); await say(1); } catch (e) { w.dispose(); throw e; } world = w;
+      const w = await build(level, monkey, say, hero); try { if (loads++) await gather(w); await warm(w); await say(1); } catch (e) { w.dispose(); throw e; } world = w;
     },
     expect,
     render(before, now, alpha, dt) {
@@ -208,7 +208,10 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       else if (event.type === "bossNo") { w.burst.at("cotton", { ...pos, z: pos.z + 0.6 }, 10); if (!calm) w.follow.kick(0.6); }
       else if (event.type === "string") { w.burst.at("gold", { ...pos, y: pos.y + 1, z: pos.z + 2.5 }, event.good ? 12 : 4); if (!calm) w.follow.kick(0.4); }
       else if (event.type === "land") { const h = state.hazards.find((x) => x.id === event.hazard); if (h) w.burst.at("cotton", { ...h.pos, y: h.pos.y + 0.1 }, 8); }
-      else if (event.type === "snack") w.burst.at("spark", { ...pos, y: pos.y + 0.3 }, 4);
+      else if (event.type === "snack") {
+        const r = state.rush, wand = r?.hero?.id === "wizard" && r.hero.pulse === r.clock;
+        w.burst.at(wand ? "banana" : "spark", { ...pos, y: pos.y + 0.3 }, wand ? 8 : 4);
+      }
       else if (event.type === "near") w.burst.at("gold", { ...pos, y: pos.y + 0.2 }, 7);
       else if (event.type === "fling") { const p = { ...pos, y: 0.2 }; w.water?.ripple(p.x, p.z, 1.8); w.burst.at("drop", p, 20); w.burst.at("petal", p, 18); w.burst.at("star", { ...p, y: 1 }, 10); if (!calm) w.follow.kick(0.5); }
       else if (event.type === "dive" || event.type === "rapids") { w.burst.at("drop", { ...pos, y: 0.4 }, 24); if (!calm) w.follow.kick(0.4); }

@@ -1,3 +1,6 @@
+import { record, resetRecords } from "./club/records.ts"
+import { village } from './village/home.ts'
+import { clearHero, dress, equipped } from './heroes/gear.ts'
 import { SideGame, games } from './club/modes.ts'
 import { Story } from "./club/Story.tsx"
 /** The way through the game: title, map, play, result. It joins rules, scene, sound, and pages, and each of them knows only itself. */
@@ -16,7 +19,7 @@ import { createBack } from './ui/back.ts'
 import { createPace, fillScreen, firstStep, LADDER, stayAwake, thisDevice } from './ui/device.ts'
 import { Hud, type HudHandle } from './ui/Hud.tsx'
 import { hoopOf, Label, Sounds, type UiSound } from './ui/parts.tsx'
-import { Club } from './club/Club.tsx'
+import { Hub } from './club/Hub.tsx'
 import { Pic, loadSheet } from './ui/pic.tsx'
 import { Over } from './ui/rush/Over.tsx'
 import { Broken, End, Loading, Result, Turn, type ResultProps } from './ui/screens/Moments.tsx'
@@ -106,11 +109,11 @@ export function App({ makeScene, makeAudio }: AppProps) {
   }, [g])
   /** Builds the world of a place, unless it stands there already. False when another wish came in between. */
   const build = useCallback(async (index: number, monkey: MonkeyId): Promise<boolean> => {
-    const mine = ++g.asked, { level } = WAY[index], key = `${level.id} ${monkey}`
+    const mine = ++g.asked, { level } = WAY[index], key = `${level.id} ${monkey} ${equipped(now.current) ?? ""}`
     if (g.loaded === key) return true
     g.loaded = ''; setDone(0)
     // The scene stops a load with an error when another one comes in between. That is no failure.
-    try { await g.scene!.load(level, monkey, (d) => { if (mine === g.asked) setDone(d) }) } catch (e) { if (mine === g.asked) throw e }
+    try { await g.scene!.load(level, monkey, (d) => { if (mine === g.asked) setDone(d) }, equipped(now.current)) } catch (e) { if (mine === g.asked) throw e }
     if (mine !== g.asked) return false
     g.loaded = key; setDone(1)
     return true
@@ -138,6 +141,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   const onEvent = useCallback((e: GameEvent, state: GameState) => {
     if (side.current) {
       side.current.event(e,state)
+      if(e.type==="won" || e.type==="lost") record(side.current.mode,side.current.total)
       if (e.type==='snack' || e.type==='won') setScore(side.current.total)
     }
     g.scene!.event(e, state); g.audio?.event(e, state); hud.current?.event(e, state)
@@ -155,12 +159,13 @@ export function App({ makeScene, makeAudio }: AppProps) {
   const play = useCallback(async (index: number, { again = false, fresh = false, over = false }: Start = {}) => {
     const { monkey, settings } = now.current, { level } = WAY[index]
     stopGame(); fillScreen(); g.index = index; setAt(index)
-    if (g.loaded !== `${level.id} ${monkey}`) setView({ at: 'loading', opens: fresh })
+    if (g.loaded !== `${level.id} ${monkey} ${equipped(now.current) ?? ""}`) setView({ at: 'loading', opens: fresh })
     try {
       const [mine] = await Promise.all([build(index, monkey), loadSheet('menu'), level.boss || settings.buttons ? loadSheet('foe') : null, fresh ? seconds(UNVEIL) : null])
       if (!mine) return
     } catch (e) { console.warn('This level could not be built', e); setView({ at: 'broken' }); return }
     const from = over || side.current ? null : now.current.flags[level.id] ?? null, been = again || !!from || level.id in now.current.done, state = createGame(level, monkey, { known: !!level.boss && been, help: side.current ? NO_HELP : now.current.help[level.id] ?? NO_HELP, from }), scene = g.scene!, pace = createPace(lighter)
+    dress(state,equipped(now.current))
     side.current?.start(state); setScore(side.current?.total ?? 0)
     if (again) state.time = NO_OPENING
     // The same level again keeps its world, so nothing else tells the camera that the monkey is back at the start.
@@ -220,7 +225,8 @@ export function App({ makeScene, makeAudio }: AppProps) {
   }, [g, party, play, toTrip])
 
   /** Everything is as on the first day. A level that still waits behind the pause must not write its end into the new save. */
-  const startOver = useCallback(() => { g.counted = true; stopGame(); side.current=null; calmWorld(); keep(erased(now.current)); setAt(0); seen.current = 1; setOptions(false); toTitle() }, [calmWorld, g, keep, stopGame, toTitle])
+  const startOver = useCallback(() => { g.counted = true; stopGame(); side.current=null; calmWorld(); clearHero(); resetRecords(); village.clear()
+    keep(erased(now.current)); setAt(0); seen.current = 1; setOptions(false); toTitle() }, [calmWorld, g, keep, stopGame, toTitle])
   const skip = useCallback(() => { const { id } = WAY[g.index].level; stopGame(); keep(skipped(now.current, id)); return next() }, [g, keep, next, stopGame])
 
   // The picture and the sound come after the first page, because they are the biggest part of the code.
@@ -247,7 +253,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   }, [build, fit, g, makeAudio, makeScene, rest, stopGame, tell])
 
   // Behind the title, the map, and the monkeys the world is alive. In a level the loop draws.
-  const alive = view.at === 'title' || view.at === 'trip' || view.at === 'pick' || view.at === 'end'
+  const alive = !club && !options && ['title','trip','pick','end'].includes(view.at)
   useEffect(() => {
     if (!alive) return
     let id = 0, last = performance.now()
@@ -276,7 +282,12 @@ export function App({ makeScene, makeAudio }: AppProps) {
   /** The back button of the browser: pause in a level, one page back everywhere else. False on the title: there the browser may leave. */
   const back = useRef<() => boolean>(() => false)
   back.current = () => {
-    if (club) { setClub(false); return true }
+    if (club) {
+      const dialog = document.querySelector('dialog[open]')
+      if (dialog) dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+      else setClub(false)
+      return true
+    }
     if (g.going) return true
     if (options) { setOptions(false); return true }
     if (view.at === 'title' || view.at === 'broken') return false
@@ -286,7 +297,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   useEffect(() => {
     const steps = createBack(() => back.current()), wake = () => { void g.audio?.unlock() }
     // It hears the key before the game does and keeps it to itself. Otherwise one press would end a pause and begin the next one.
-    const esc = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.repeat && !g.input?.live) { e.stopImmediatePropagation(); back.current() } }
+    const esc = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.repeat && !g.input?.live) { if (document.querySelector('dialog[open]')) return; e.stopImmediatePropagation(); back.current() } }
     const turned = () => { if (isUpright()) rest() }, still = (e: Event) => e.preventDefault()
     addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true); addEventListener('keydown', wake, true); addEventListener('keydown', esc, true); addEventListener('blur', rest); addEventListener('resize', turned)
     // Both thumbs belong to the game. So the page never zooms, and a long press opens no menu.
@@ -303,8 +314,8 @@ export function App({ makeScene, makeAudio }: AppProps) {
   return (
     <Sounds.Provider value={ui}>
       <div ref={stage} className="stage"><canvas ref={canvas} /><Hud ref={hud} hidden={view.at !== 'play' || opening} buttons={!!progress.settings.buttons} crew={crew} onMove={onMove} onPause={rest} onSkip={WAY[g.index].level.practice && view.at === 'play' ? () => go(skip) : undefined} calm={calm} spot={spot} /></div>
-      {(view.at === 'title' || view.at === 'trip') && !options && <button className="club-open" onClick={()=>{if (!g.going) { ui('open'); void loadSheet('trip'); void loadSheet('foe'); setClub(true) }}}><Pic name="b-map" />Islands</button>}
-      {club && <Club progress={progress} start={(mode,i)=>go(()=>{setClub(false);side.current=new SideGame(mode,now.current,i);return play(i)})} close={()=>setClub(false)} travel={i=>{setClub(false);go(()=>toTrip(i))}} />}
+      {(view.at === 'title' || view.at === 'trip') && !options && <button className="club-open" onClick={()=>{if (!g.going) { ui('open'); void loadSheet('trip'); void loadSheet('foe'); setClub(true) }}}><Pic name="b-map" />Clubhouse</button>}
+      {club && <Hub progress={progress} start={(mode,i)=>go(()=>{setClub(false);side.current=new SideGame(mode,now.current,i);return play(i)})} close={()=>setClub(false)} travel={i=>{setClub(false);go(()=>toTrip(i))}} />}
       {opening && view.at === "play" && WAY[g.index].chapter && (boss || WAY[g.index].number === 1) && <Story stop={WAY[g.index]} calm={settings.reducedMotion} />}
       {count > 0 && <Label key={count} className="count">{count}</Label>}
       {view.at === 'loading' && <Loading done={done} opens={view.opens} pic={view.opens || (g.idle && at < END && at < seen.current) ? hoopOf(WAY[at]) : 'face-yaya'} />}
@@ -312,10 +323,10 @@ export function App({ makeScene, makeAudio }: AppProps) {
       {view.at === 'trip' && !options && <Trip progress={progress} seen={seen.current} onSeen={(n) => { seen.current = n }} at={at} onAt={(i) => { setAt(i); ui('tap'); showStop(i) }} onPlay={(i) => go(() => play(i))} onBack={() => go(toTitle)} onPick={() => go(() => { setView({ at: 'pick' }); tell('pick', { monkey: progress.monkey }) })} onSettings={openOptions} />}
       {view.at === 'pick' && <Picker saved={progress.monkeys} monkey={progress.monkey} onLook={(monkey) => { keep({ ...now.current, monkey }); tell('pick', { monkey }) }} onPlay={() => go(() => play(Math.min(at, openStops(progress) - 1)))} onBack={() => go(backToTrip)} />}
       {shown && !options && <Pause queens={shown.queens} friends={boss ? null : shown.friends.filter(Boolean).length} bananas={shown.bananas} onGoOn={() => go(goOn)} onAgain={again} onMap={map} onSettings={openOptions} />}
-      {side.current && view.at==='play' && !opening && <output className="score-ribbon">{games[side.current.mode][0]} · {side.current.mode==='fruit'?'×'+side.current.multiplier:side.current.round+1} · {score}</output>}
+      {side.current && view.at==='play' && !opening && <output className="score-ribbon">{games[side.current.mode][0]} · {side.current.mode==='fruit'?'×'+Math.max(1,side.current.multiplier):side.current.round+1} · {score}</output>}
       {side.current && (view.at==='result'||view.at==='lost') && <div className="club-summary" data-screen="side">
         <strong>{view.at==='lost'?'Nice try!':side.current.final?'You did it!':'Keep going!'}</strong>
-        <span>{games[side.current.mode][0]} · {side.current.round+1}</span><span>★ {score}</span>
+        <span>{games[side.current.mode][0]} · {side.current.round+1}</span><span>★ {score} · Best {record(side.current.mode)}</span>
         <div><button aria-label="Map" onClick={map}><Pic name="b-map"/></button>
         <button aria-label="Again" onClick={()=>{if (view.at==='lost' && side.current?.mode==='endless') side.current=new SideGame('endless',now.current,g.index);again()}}><Pic name="b-again"/></button>
         {view.at==='result' && <button aria-label="Next" onClick={()=>go(next)}><Pic name="go-next"/></button>}</div></div>}

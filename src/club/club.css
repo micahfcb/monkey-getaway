@@ -54,3 +54,21 @@
 .club-summary{position:absolute;inset:0;background:#132844c9;color:#fff2c4;flex-direction:column}
 .club-summary strong{font-size:10vmin}
 .club-summary .pic{width:18vmin}
+.full-room {position:fixed;inset:0;margin:0;border:none;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;color:var(--ink);background:#14304590}
+.full-room::backdrop {background:transparent}
+.room-back {position:absolute;left:50%;top:50%;translate:-50% -50%;padding:3vmin;background:var(--cream);border-radius:10vmin;text-align:center}
+.club.hub {margin:auto;display:grid;grid-template-rows:13% 1fr;gap:3vmin;padding:4vmin}
+.hub main {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:3vmin}
+.hub main button{position:relative;display:grid;justify-items:center;align-content:center;gap:1vmin;border:.5vmin solid #ffeabb;border-radius:5vmin;color:var(--cream);font-size:4vmin;text-shadow:0 .4vmin #35233188;box-shadow:0 .8vmin #123845, inset 0 -.9vmin #0002;background-image:repeating-linear-gradient(45deg,#ffffff08 0 1px,transparent 1px 4px)}
+.hub main button:before{content:"";position:absolute;inset:.75vmin;border:.35vmin dashed #fff4cc80;border-radius:4vmin}
+.hub main button .pic{width:20vmin;filter:drop-shadow(0 .8vmin .2vmin #172e4c55)}
+.hub main button:nth-child(odd) .pic{transform:rotate(-7deg)}
+.hub main button:active .pic{transform:rotate(10deg) scale(1.1)}
+.hub main button img.pic {height:20vmin;object-fit:contain}
+.club.hub main button:focus-visible{outline-offset:0}
+.calm .story,.calm .story-trail .pic{animation:none!important}
+@media(max-aspect-ratio: 3/2){
+  .club header .resume {font-size:2.9vmin}
+  .club header strong {font-size:4vmin}
+  .club footer .book-link{padding:0 1.7vmin;font-size:3vmin}
+}

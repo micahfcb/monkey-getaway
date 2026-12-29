@@ -1,3 +1,4 @@
+import { record } from "./records.ts"
 import type { Progress } from '../game/progress.ts'
 import { WAY } from '../sim/rush/way.ts'
 import { hoopOf } from '../ui/parts.tsx'
@@ -27,6 +28,6 @@ export function Arcade({progress,back,start}:{progress:Progress;back():void;star
         </button>
       })}
     </div>}
-    <footer>{mode?<button className="book-link" onClick={()=>start(mode,choices[at])}>▶ Play</button>:<span>Keep your adventure save</span>}</footer>
+    <footer>{mode?<><span>Best {record(mode)}</span><button className="book-link" onClick={()=>start(mode,choices[at])} >▶ Play</button></>:<span>Keep your adventure save</span>}</footer>
   </>
 }

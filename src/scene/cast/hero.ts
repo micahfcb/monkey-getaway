@@ -46,13 +46,13 @@ export class Hero {
   }
 
   frame({ state: s, dt, time }: Frame, queenSeat: (out: Vector3) => Vector3): void {
-    const { monkey: k, phase, rush } = s, goes = !!rush?.free, f = this.figure, p = rest(this.goal), { pace, firm } = this.manner, onVine = k.vine !== null && phase !== "fly" && phase !== "caught" && phase !== "splash", calm = this.kit.reducedMotion;
+    const { monkey: k, phase, rush } = s, goes = !!rush?.free, f = this.figure, p = rest(this.goal), { pace, firm } = this.manner, duck = goes && rush.hero?.id === "baby" && rush.move === "swing", onVine = !duck && k.vine !== null && phase !== "fly" && phase !== "caught" && phase !== "splash", calm = this.kit.reducedMotion;
     fwd.set(Math.sin(k.heading), 0, -Math.cos(k.heading)); left.crossVectors(UP, fwd);
     this.sinceGrab += dt; this.bumped += dt; this.grip.to(onVine ? 1 : 0, 60, 1, dt);
     let turnUp = UP, height = 0, long = 0, hangs = false;
 
     const riding = goes && mount(s.level.course?.gadgets, rush);
-    if (riding && riding !== "storm") {
+    if ((riding && riding !== "storm") || (duck && !riding)) {
       this.holdAhead = 0;
       if (riding === "whale") act.swim(p, time, 2);
       else ride(p, time, clamp(rush.slip / 10, -1, 1), rush.move === "slide");

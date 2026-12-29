@@ -9,10 +9,10 @@ import { hoopOf } from '../ui/parts.tsx'
 import { Pic } from '../ui/pic.tsx'
 import './club.css'
 
-type Props = { start(mode:Mode,index:number):void; progress: Progress; close(): void; travel(i: number): void }
-export function Club({ progress, close, travel, start }: Props) {
-  const [arcade,play] = useState(false)
-  const [book,read] = useState(false)
+type Props = { initial:"islands"|"arcade"|"book"; start(mode:Mode,index:number):void; progress: Progress; close(): void; travel(i: number): void }
+export function Club({ progress, close, travel, start, initial }: Props) {
+  const [arcade,play] = useState(initial==='arcade')
+  const [book,read] = useState(initial==='book')
   const sheet = useRef<HTMLDialogElement>(null)
   const front = Math.min(nextStop(progress), WAY.length - 1)
   const islands = WAY.map((stop, i) => ({stop, i})).filter(({i,stop}) => i === 0 || stop.number === 1)

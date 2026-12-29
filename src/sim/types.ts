@@ -199,6 +199,8 @@ export type RushState = {
   lesson: LessonState | null; glow: Move | null
   /** The last flag that he has passed: its number in `course.flags`, or -1. */
   flag: number
+  /** Optional outfit for one course. Pulse records when the power fired. */
+  hero?: { id: import('../heroes/gear.ts').HeroId; pulse: number; doubled: boolean; converted: number; gate?: { row: number; path: number } }
   /** A toy on the course that is helping him now, until the marked obstacle. */
   gadget?: import('./rush/gadgets.ts').Active
   /** Only at a boss. */
@@ -319,7 +321,7 @@ export type Quality = 'low' | 'middle' | 'high'
 /** src/sim/index.ts exports: createGame(level, monkey, known), step(state, commands, dt) -> GameEvent[]. Fixed step 1/60. */
 /** src/scene/index.ts exports: createScene(canvas, quality): SceneApi */
 export type SceneApi = {
-  load(level: Level, monkey: MonkeyId, onProgress: (done: number) => void): Promise<void>
+  load(level: Level, monkey: MonkeyId, onProgress: (done: number) => void, hero?: import('../heroes/gear.ts').HeroId | null): Promise<void>
   /** This level comes next: its files are fetched early. */
   expect?(level: Level): void
   /** `before` and `now` are the two latest steps, `alpha` blends them. */

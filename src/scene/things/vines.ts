@@ -83,8 +83,10 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
     const geometry = vineGeometry(model, form, dress), mesh = new InstancedMesh(geometry, skin, vines.length), four = () => new InstancedBufferAttribute(new Float32Array(vines.length * 4), 4).setUsage(DynamicDrawUsage), hang = four(), mood = four();
     geometry.setAttribute("aHang", hang); geometry.setAttribute("aMood", mood); mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.frustumCulled = false; root.add(mesh); return { mesh, geometry, hang, mood };
   };
-  // The rush has five vines in a row, so each set carries only the flowers that show there: near ones are open, far ones closed.
-  const near = set(kit.quality === "high" || !rush ? whole(kit.quality === "low" ? ".mid" : "") : { cord: kit.quality === "low" ? ".mid" : "", leaf: ".mid", flower: ".mid", bud: null }), rest = set(whole(".light")), far = rush ? set({ ...whole(".light"), flower: null }) : rest, sets = rush ? [near, rest, far] : [near, rest]; throwsShade(near.mesh, true);
+  // Near rush vines are within OPEN[1], so their flowers are always open.
+  const close = whole(kit.quality === "low" ? ".mid" : "");
+  if (rush) { close.bud = null; if (kit.quality !== "high") close.leaf = close.flower = ".mid"; }
+  const near = set(close), rest = set(whole(".light")), far = rush ? set({ ...whole(".light"), flower: null }) : rest, sets = rush ? [near, rest, far] : [near, rest]; throwsShade(near.mesh, true);
   /** x, z: how far the grip is from straight below. vx, vz: its speed. Both in renderer axes. */
   const all = vines.map((vine, i) => ({ vine, top: toView(vine.anchor, new Vector3()), x: 0, z: 0, vx: 0, vz: 0, bx: 0, bz: 0, stretch: 1, held: 0, lit: 0, down: 0, up: 0, grown: 1, phase: i * 2.4, hand: new Vector3() }));
   const m = new Matrix4(), q = new Quaternion(), way = new Vector3(), size = new Vector3(1, 1, 1), hand = new Vector3(), tie = new Vector3(), spot = { x: 0, y: 0, z: 0 };
@@ -99,15 +101,16 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
     place(i: number, down: number, out: Vector3, lean: Quaternion): void { const o = all[i]; way.copy(o.hand).sub(o.top); lean.setFromUnitVectors(DOWN, size.copy(way).normalize()); size.set(1, 1, 1); out.copy(o.top).addScaledVector(way, down / GRIP); out.x += o.bx * 0.7; out.z += o.bz * 0.7; },
     frame({ dt, time, state, camera }: Frame): void {
       near.mesh.count = rest.mesh.count = far.mesh.count = 0; const held = state.monkey.vine, behind = camera.matrixWorld.elements[10] > 0.7 ? 4 : 12, foe = state.rush?.foe;
+      const step = Math.max(dt, 1e-4), follow = Math.min(1, dt * 14), bend = 1 - Math.exp(-9 * dt), grip = 1 - Math.exp(-16 * dt), glow = 1 - Math.exp(-12 * dt);
       if (state.rush) shown(state.rush.queens, camera.matrixWorld.elements);
       const ride = state.rush && mount(course?.gadgets, state.rush);
       for (const o of all) {
-        const { vine, top } = o, holds = held === vine.id, step = Math.max(dt, 1e-4); if (vine.drift) { anchorAt(vine, state.time, spot); toView(spot, top); }
+        const { vine, top } = o, holds = held === vine.id; if (vine.drift) { anchorAt(vine, state.time, spot); toView(spot, top); }
         const slide = slides.get(vine.id), zip = zips.get(vine.id), r = state.rush; if (slide && r) top.x = vine.anchor.x + slideAt(slide, (r.z - zOf(slide.row)) / r.speed);
         // The handle goes with him along its rope, a little ahead of his hands.
         if (zip && r) { if (r.zip >= 0 && holds) { const z = r.z + 0.7; top.set((zipAt(zip, z) ?? r.side) + bendOf(z), PATHS.top, -z); } else toView(vine.anchor, top); }
         if (holds) {
-          toView(state.monkey.pos, hand); const x = hand.x - top.x, z = hand.z - top.z; o.vx += (clamp((x - o.x) / step, -14, 14) - o.vx) * Math.min(1, dt * 14); o.vz += (clamp((z - o.z) / step, -14, 14) - o.vz) * Math.min(1, dt * 14); o.x = x; o.z = z; o.hand.copy(hand);
+          toView(state.monkey.pos, hand); const x = hand.x - top.x, z = hand.z - top.z; o.vx += (clamp((x - o.x) / step, -14, 14) - o.vx) * follow; o.vz += (clamp((z - o.z) / step, -14, 14) - o.vz) * follow; o.x = x; o.z = z; o.hand.copy(hand);
         } else {
           // A free pendulum that comes to rest, with a little wind.
           const breeze = kit.reducedMotion ? 0 : 0.16, ax = -o.x * 5.2 - o.vx * 0.85 + Math.sin(time * 0.9 + o.phase) * breeze, az = -o.z * 5.2 - o.vz * 0.85 + Math.sin(time * 0.7 + o.phase * 1.7) * breeze;
@@ -115,9 +118,9 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
           o.hand.set(top.x + o.x, top.y - Math.sqrt(Math.max(1, vine.length * vine.length - o.x * o.x - o.z * o.z)), top.z + o.z);
         }
         // The middle of the cord stays behind the hand. With his weight on it, the cord is tight and stays straighter.
-        const soft = holds ? 0.035 : 0.075, ease = 1 - Math.exp(-9 * dt); o.bx += (clamp(-o.vx * soft, -0.4, 0.4) - o.bx) * ease; o.bz += (clamp(-o.vz * soft, -0.4, 0.4) - o.bz) * ease;
-        o.held += ((holds ? 1 : 0) - o.held) * (1 - Math.exp(-16 * dt));
-        const want = state.aim.targetVine === vine.id ? 0.55 : state.hint === vine.id ? (rush ? 1.1 + 0.9 * Math.sin(time * 7) : 0.4 + 0.3 * Math.sin(time * 4)) : slide ? 0.45 : 0; o.lit += (want - o.lit) * (1 - Math.exp(-12 * dt));
+        const soft = holds ? 0.035 : 0.075; o.bx += (clamp(-o.vx * soft, -0.4, 0.4) - o.bx) * bend; o.bz += (clamp(-o.vz * soft, -0.4, 0.4) - o.bz) * bend;
+        o.held += ((holds ? 1 : 0) - o.held) * grip;
+        const want = state.aim.targetVine === vine.id ? 0.55 : state.hint === vine.id ? (rush ? 1.1 + 0.9 * Math.sin(time * 7) : 0.4 + 0.3 * Math.sin(time * 4)) : slide ? 0.45 : 0; o.lit += (want - o.lit) * glow;
         // Around a boss a vine can come down. It falls as a whole, and later a new one grows from the branch.
         const mark = foe ? half.get(vine.id) : undefined, bitten = mark !== undefined && foe!.ready[mark], carries = mark !== undefined && foe!.ride >= 0 && foe!.key === mark;
         if (state.down?.[vine.id] && !carries) { if (o.down < 0.55 && o.down + dt >= 0.55) kit.ripple(vine.anchor.x, vine.anchor.z, 0.8); o.down += dt; o.grown = -WAIT / GROW; } else { o.down = 0; o.grown = holds ? 1 : Math.min(1, o.grown + dt / GROW); } if (o.down > FALL || (!o.down && o.grown <= 0)) continue;
@@ -149,7 +152,16 @@ export function createVines(kit: Kit, model: Model, skin: MeshLambertMaterial, s
         way.copy(o.hand).sub(top); if (bitten && !carries && !o.down) { const [x, z] = tremble(time, vine.anchor.z - state.rush!.z); way.x += x; way.z += z; } const out = rush ? clamp((roll[0] - gap) / (roll[0] - roll[1])) * (1 - o.up) : o.down ? 1 : 1 - (1 - o.grown) ** 3, long = way.length() * (0.03 + 0.97 * out), thin = 1 / Math.sqrt(clamp(long / GRIP, 0.8, 1.25)); q.setFromUnitVectors(DOWN, way.normalize()); tie.copy(top).setY(top.y - 6 * o.down * o.down - 0.6 * o.down); const thick = bitten ? thin * KEY : chapter ? thin * .72 : thin; m.compose(tie, q, size.set(thick, long / GRIP, thick)); mesh.setMatrixAt(n, m);
         hang.setXYZW(n, o.bx, o.bz, clamp(-o.vx * 0.12, -0.8, 0.8), clamp(-o.vz * 0.12, -0.8, 0.8)); mood.setXYZW(n, bitten ? 0 : rush ? clamp((OPEN[0] - gap) / (OPEN[0] - OPEN[1])) : vine.seen ? 1 : 0, o.held, o.lit, bitten ? 1 : 0);
       }
-      for (const { mesh, hang, mood } of sets) { mesh.instanceMatrix.needsUpdate = hang.needsUpdate = mood.needsUpdate = true; mesh.visible = mesh.count > 0; }
+      for (const { mesh, hang, mood } of sets) {
+        mesh.visible = mesh.count > 0;
+        if (!mesh.visible) continue;
+        // The buffers can hold an entire course, but draws only read the packed prefix.
+        for (const attribute of [mesh.instanceMatrix, hang, mood]) {
+          attribute.clearUpdateRanges();
+          attribute.addUpdateRange(0, mesh.count * attribute.itemSize);
+          attribute.needsUpdate = true;
+        }
+      }
     },
     clear(): void { for (const { mesh, geometry } of sets) { mesh.dispose(); geometry.dispose(); } },
   };

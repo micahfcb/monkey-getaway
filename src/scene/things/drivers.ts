@@ -98,7 +98,7 @@ export function createDrivers(kit: Kit, box: Toybox, extras: Toybox, setup: Setu
       // A new round begins: the bananas are back.
       if (f.state.time < clock) for (const d of all) d.given = -1; clock = f.state.time;
       for (const d of all) {
-        const h = f.state.hazards[d.index], far = f.camera.position.z + h.pos.z, near = far < SEEN && far > -9;
+        const h = f.state.hazards[d.index], far = f.camera.position.z + h.pos.z, near = d.index !== f.state.rush?.hero?.converted && far < SEEN && far > -9;
         if (h.phase === "slipped" && d.last !== "slipped" && d.basket && d.given < 0) d.given = 0;
         if (!near) { d.rig.show(false); d.ring.show(false); d.seen = false; } else { if (h.phase === "slipped") slide(d, h, f); else drive(d, h, f); if (h.phase !== "slipped") gaze(d.rig, f.state.monkey.pos, 1.5); }
         load(d, f, near && d.rig.shown); d.last = h.phase;

@@ -99,7 +99,7 @@ export function createMovers(kit: Kit, box: Toybox, setup: Setup) {
 
   return {
     frame(f: Frame): void { f.state.hazards.forEach((h, i) => {
-      const j = all[i]; if (!j) return; const far = f.camera.position.z + h.pos.z; if (far > SEEN || far < -9) { j.rig.show(false); j.thrower?.show(false); return; } j.thrower?.show(true); (h.kind === "ball" || h.kind === "rock" ? ball : jumper)(j, h, f); j.last = h.phase;
+      const j = all[i]; if (!j) return; const far = f.camera.position.z + h.pos.z; if (i === f.state.rush?.hero?.converted || far > SEEN || far < -9) { j.rig.show(false); j.thrower?.show(false); return; } j.thrower?.show(true); (h.kind === "ball" || h.kind === "rock" ? ball : jumper)(j, h, f); j.last = h.phase;
     }); },
   };
 }

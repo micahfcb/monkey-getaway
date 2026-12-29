@@ -61,3 +61,14 @@ test('endless escape carries remaining queens and points into the next course',(
   assert.equal(next.rush!.queens.filter(q=>q.here).length,2)
   assert.equal(game.total,7)
 })
+
+import { record, resetRecords } from '../src/club/records.ts'
+test('personal bests stay separate and reset even without persistent storage',()=>{
+  resetRecords()
+  assert.equal(record('fruit',35),35)
+  assert.equal(record('fruit',4),35)
+  assert.equal(record('rush'),0)
+  assert.equal(record('fruit',Infinity),35)
+  resetRecords()
+  assert.equal(record('fruit'),0)
+})

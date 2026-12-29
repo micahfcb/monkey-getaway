@@ -14,7 +14,17 @@ The first place teaches the moves one at a time. If you like buttons better, swi
 
 Queens watch over you, and each one saves you once. A golden crown calls one back. When all of them have gone and you fall, you go on from the last flag. At a boss, the hearts that he has lost stay lost.
 
-There are 50 stages plus practice. After the first celebration, tap the arrow to find Garden on the map. The seven new chapters each have four courses and an original boss. If you finished the original adventure, Garden is already open in the same browser.
+There are 100 stages plus practice. Follow the arrows after the celebrations at 15 and 50. Existing saves open the next chapter automatically.
+
+## Clubhouse
+
+- Islands lets you jump between open chapters. The Book shows stickers and stars.
+- Village lets you build a home, explore and meet pets. Adventure banana bests pay for upgrades.
+- Heroes lets any monkey wear an outfit. Its power works on normal courses. Practice and boss puzzles keep their original rules.
+- Playroom offers Free Play, Boss Rush, Endless Escape and Banana Bonanza. Each keeps a separate personal best. Adventure checkpoints stay safe.
+- Race & build lets two people race on one screen. Each uses their half. Edit any of the three tracks and try it together. Starting the adventure over keeps custom tracks.
+
+Turn on Short Swipes or Slow Play in Settings for a gentler pace. Open the published game online once and let the offline download finish before travelling. The drawing gallery needs a connection on first view. Saves and cached files belong to this browser and device.
 
 ## Work on it
 

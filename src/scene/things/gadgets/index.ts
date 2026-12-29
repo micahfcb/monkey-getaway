@@ -111,7 +111,9 @@ export function createGadgets(kit: Kit, level: Level) {
       const r = state.rush!, g = r.gadget, motion = kit.reducedMotion ? 0 : 1
       for (const t of toys) {
         const gap = t.z - r.z
-        const here = gap > -1.7 && gap < far
+        const gate = r.hero?.gate
+        const converted = gate?.row === t.row && gate.path === t.path && t.kind !== 'pad' && t.kind !== 'left'
+        const here = !converted && gap > -1.7 && gap < far
         root.setVisibleAt(t.id, here)
         if (!here) continue
         const isPad = t.kind === 'pad' || t.kind === 'left'

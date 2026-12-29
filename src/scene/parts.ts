@@ -43,6 +43,7 @@ export type Placement = {
 export type Setup = {
   level: Level;
   monkey: MonkeyId;
+  hero?: import("../heroes/gear.ts").HeroId | null;
   /** Where small things and far trees stand. Blockers, vines and hazards are in `level`. */
   placements: Placement[];
   /** Landmarks on the horizon, in the axes of the rules. `size`: height in units. The planet moves, see `Frame`. */

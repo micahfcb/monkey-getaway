@@ -10,7 +10,7 @@ He swings on by himself, calm and steady. The way has up to five rows of vines, 
 **Flags:** a level has one or two. After the last fall he goes on from the last flag with new queens, also on another day. At a boss, the hearts that are gone stay gone. To begin again from the start is a small button.
 **Easy to get through:** surviving is never the challenge. The game becomes calmer where he has trouble, and it never says so. Whoever wants more finds it in the prizes and on the risky rows.
 **The chase:** clean play brings him closer to the friend ahead, a fall lets the friend get away. All four are caught, one after another, before the end.
-**The way:** ponds, rivers, oceans, volcano, each with a boss at its end. The first celebration opens seven more chapters. Each has four courses and an original boss. The second celebration follows stage 50. `src/sim/rush/way.ts` builds the route from the original stops and `chapters.ts`. The map shows one covered place ahead and nothing behind it.
+**The way:** ponds, rivers, oceans, volcano, each with a boss at its end. The first celebration opens seven more chapters. Each has four courses and an original boss. The second celebration follows stage 50. Ten more chapters with four courses and a boss each lead to the final celebration at 100. `src/sim/rush/way.ts` builds the route from the original stops and `chapters.ts`. The map shows one covered place ahead and nothing behind it.
 **Prizes of a place:** got through, all four friends caught, no queen used. A boss has the first and the last one.
 **Bosses** repeat short rounds until their three hearts are gone. Their hearts are always on the screen. Hints come only after a long time without a hit.
 **The monkeys** differ in one small thing each: Tiny darts aside faster, Long arms picks bananas from the next row, flying balls bounce off Big One, Bouncy leaps higher.
@@ -42,3 +42,7 @@ Low, middle, high: 60, 85, 110 draw calls. 110k, 180k, 260k triangles. 60, 120, 
 Garden, Clockwork, Sky Fair, Bakery, Bandstand, Crystal and Star Rail each have four courses and a puzzle boss. The same four swipes work everywhere. Each chapter introduces a toy that changes how the monkey moves or how the path responds.
 
 Use `chapterOf(level.id)` to select the scenery, character, cues and sounds. Existing save IDs keep their original names. The older `place` and `boss` values still select shared physics, music and friend slots. Map patches use 1 through 4 for courses and 0 for each boss.
+
+## Clubhouse
+
+The hub in `src/club/Hub.tsx` loads the village, outfit picker and race editor on demand. Adventure saves remain separate from those features. Playroom sessions use the same simulation with their own score and recovery rules. Keep all optional powers out of practice and boss puzzles. Check both touch halves of the race with comfort settings enabled.

@@ -13,16 +13,16 @@ export function firstStep(d: { memory?: number; cores?: number; touch: boolean }
 }
 export const thisDevice = () => ({ memory: (navigator as { deviceMemory?: number }).deviceMemory, cores: navigator.hardwareConcurrency, touch: matchMedia('(pointer: coarse)').matches })
 
-/** Milliseconds for a frame. Two slow seconds in a row, and the picture goes down one step. */
-const SLOW = 21, FRAMES = 120
+/** Two consecutive windows of slow frames lower the picture by one step. Times are in seconds. */
+const SLOW = 0.021, WINDOW = 2
 export function createPace(tooSlow: () => void): (dt: number) => void {
   let sum = 0, count = 0, slow = 0
   return (dt) => {
-    // A frame that long is a sleeping tab, and no measure of the device.
-    if (dt <= 0 || dt >= 0.1) return
+    // The game loop stops in hidden tabs and caps slow frames at 100 ms.
+    if (!(dt > 0 && dt <= 0.1)) return
     sum += dt; count++
-    if (count < FRAMES) return
-    slow = (sum / count) * 1000 > SLOW ? slow + 1 : 0
+    if (sum < WINDOW) return
+    slow = sum / count > SLOW ? slow + 1 : 0
     sum = count = 0
     if (slow >= 2) { slow = 0; tooSlow() }
   }

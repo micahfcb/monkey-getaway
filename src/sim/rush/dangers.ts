@@ -12,6 +12,7 @@ import { DANGER, PATHS, ROLL, THROWN, TOUCH } from './tuning.ts'
 export function moveDangers(s: GameState, z: number, speed: number, dt: number, events: GameEvent[], held: number | null = null): void {
   const { dangers } = s.level.course!
   for (const h of s.hazards) {
+    if (h.id === s.rush?.hero?.converted) { h.phase = 'away'; continue }
     const { row, path, sign } = dangers[h.id], spec = s.level.hazards[h.id], late = (z - midOf(row)) / speed, { x, y } = h.pos
     if (sign === 't') { h.phaseTime += dt; continue }
     if (late < -6 || late > 2) { h.phase = 'away'; continue }
