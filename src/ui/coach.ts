@@ -1,43 +1,65 @@
-/** Decides when the hand helps. It shows each thing once, and comes back only to a player who is stuck. No browser code. */
+/** Decides when a thumb is shown what it can do: at the first dangers of each kind, and later only to a player who falls at the same thing again. No browser code. */
 import type { GameEvent, GameState } from '../sim/types.ts'
+import { bendAt } from '../sim/rush/foe.ts'
+import { moveFor } from '../sim/rush/check.ts'
+import { midOf, zOf } from '../sim/rush/shape.ts'
+import type { Run } from '../sim/rush/run.ts'
+import { PATHS } from '../sim/rush/tuning.ts'
 
-export type Help = 'pull' | 'peel' | 'slippery' | null
-/** Seconds without a try before the hand shows the pull: the first time and when the rules name a vine, and later. */
-export const FIRST = 1.4, STUCK = 9
-/** The peel hint goes away by itself. */
-export const PEEL_TIME = 5
+export type Help = 'left' | 'right' | 'up' | 'down' | /** Only at a boss: what beats him. */ 'key' | /** The way to a boss. */ 'way' | null
+type Known = 'sides' | 'up' | 'down'
+/** So many times done, and the thumb knows it. */
+export const KNOWN = 2
+/** Seconds of the way to a boss from which and until which the words stand there. */
+const MEET = [0.7, 3.9]
+/** Seconds that he waits in a lesson before it is said, too. */
+const WAITS = 1.6
+/** Seconds before the danger when it is time to press. */
+const SOON = { sides: 1.9, move: 0.62, early: 1.6 }
 
-export type Coach = {
-  /** What the player just learned, or null. */
-  event(e: GameEvent): 'pull' | 'peel' | null
-  /** `peels`: how many the button shows. A peel that still flies to it does not count yet. */
-  frame(state: GameState, dt: number, peels: number): Help
-}
+export type Coach = { /** Must it also be said? A lesson only makes the button beat, until he waits for long or has fallen at it. */ words(): boolean; /** The same level again. What he knows, he knows. */ again(): void; event(e: GameEvent): void; frame(state: GameState, dt: number): Help }
 
-/** So many rounds must fail in a row before a word helps. Whoever finds the secret alone is proud of it. */
-export const FAILED = 3
-/** The beaver walks on a log: the moment for a small hint. It says what peels are like, and never where one belongs. */
-const MAYBE = (s: GameState): boolean => s.boss?.id === 'beaver' && s.stats.hops > 0 && s.flying.length === 0 && (s.boss.mode === 'proud' || s.boss.mode === 'run') && s.monkey.vine !== null
-
-/** `teach`: what this player has never done. */
-export function createCoach(teach: { pull: boolean; peel: boolean }): Coach {
-  let needsPull = teach.pull, needsPeel = teach.peel, idle = 0, peelFor = 0, failed = 0, mode = ''
+export function createCoach(): Coach {
+  let wanted: Known | null = null, waits = 0, taught = false; const fell: Record<Known, boolean> = { sides: false, up: false, down: false }; const done: Record<Known, number> = { sides: 0, up: 0, down: 0 }
+  const did = (k: Known) => { done[k]++ }
   return {
+    again() { wanted = null; waits = 0 },
+    words: () => !taught || waits > WAITS || (wanted !== null && fell[wanted]),
     event(e) {
-      if (e.type === 'bossHit') failed = 0
-      if (e.type === 'takeoff') { idle = 0; if (needsPull) { needsPull = false; return 'pull' } }
-      if (e.type === 'throw' && needsPeel) { needsPeel = false; peelFor = 0; return 'peel' }
-      return null
+      if (e.type === 'lane') did('sides'); else if (e.type === 'leap') did('up'); else if (e.type === 'slide') did('down')
+      // A fall at something that he did not answer brings its help back.
+      else if (e.type === 'fall' && wanted) { fell[wanted] = true; done[wanted] = Math.min(done[wanted], KNOWN - 1) }
     },
-    frame(s, dt, peels) {
-      // His first laugh ends the round in which he shows it himself.
-      if (s.boss && s.boss.mode !== mode) { mode = s.boss.mode; if (mode === 'laugh') failed++ }
-      if (failed > FAILED && MAYBE(s) && peels > 0 && s.phase !== 'pull') return 'slippery'
-      const waits = s.phase === 'ready' || s.phase === 'hang'
-      idle = waits ? idle + dt : s.phase === 'pull' ? idle : 0
-      if (needsPeel && peels > 0 && s.peels > 0 && peelFor === 0 && waits && !!s.aim.throws) peelFor = PEEL_TIME
-      if (peelFor > 0) { peelFor -= dt; if (peelFor <= 0) needsPeel = false; else if (waits && s.aim.throws) return 'peel' }
-      return waits && idle > (needsPull || (s.hint !== null && !s.boss) ? FIRST : STUCK) ? 'pull' : null
+    frame(s, dt) {
+      const { rush: r, level } = s, { course } = level
+      if (!r || !course) return null
+      if (s.phase !== 'swing' && s.phase !== 'fly') return null
+      const { foe } = r
+      if (foe) {
+        if (bendAt(s as Run).stage === 0) return r.clock > MEET[0] && r.clock < MEET[1] ? 'way' : null
+        // His riddle is told only to somebody who gets nowhere for long.
+        if (foe.struck >= 0) return null
+        if (foe.ride >= 0) return foe.hint > 2 && course.foe?.rules.now(s as Run) ? 'up' : null
+        if (foe.hint > 2 && foe.key >= 0) return 'key'
+      }
+      const { hold } = (s as Run).own, lesson = hold < 0.8; waits = lesson ? waits + dt : 0; taught = course.rows.some((x) => x.lesson)
+      const from = Math.max(0, Math.floor((r.z - PATHS.row / 2) / PATHS.row) + 1)
+      for (let row = from; row < Math.min(from + 3, course.rows.length); row++) {
+        const signs = course.rows[row].signs, sign = signs[r.path], far = ((sign === '-' ? zOf(row) : midOf(row)) - r.z) / r.speed; if (far < 0.1) continue
+        const move = moveFor(level, row, r.path), good = course.good[row]
+        if (!signs.some((x) => x !== '.' && x !== '#')) {
+          // No danger here, but bananas on another path: the first lesson.
+          if (done.sides < 1 && row < 5 && good !== r.path && r.clock > 0.5) return good < r.path ? 'left' : 'right'
+          continue
+        }
+        if (move === 'swing') { wanted = null; return null }
+        const aside = [r.path - 1, r.path + 1].filter((p) => moveFor(level, row, p) === 'swing').sort((a, b) => Math.abs(a - good) - Math.abs(b - good))[0]
+        if (aside !== undefined && (move === null || (done.sides < KNOWN && !(lesson && moveFor(level, row, 0) !== null)))) { wanted = 'sides'; return (lesson || done.sides < KNOWN) && far < SOON.sides ? (aside < r.path ? 'left' : 'right') : null }
+        if (move === null) return null
+        const kind = move === 'leap' ? 'up' : 'down'; wanted = kind
+        return aside === undefined && (lesson || done[kind] < KNOWN) && far < (lesson ? 9 : SOON.move) && r.move !== move ? kind : null
+      }
+      return null
     },
   }
 }

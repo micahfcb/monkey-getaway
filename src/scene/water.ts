@@ -134,9 +134,11 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** Metres before the camera where the water ends. The haze and the woods hide its end there. */
+const LAST = 105;
 export type Water = { root: Mesh; /** x, z, age and power of each ring. */ rings: { value: Vector4[] }; ripple(x: number, z: number, power: number): void; frame(dt: number, camera: PerspectiveCamera): void; /** Metres per second of the stream at a place, in the axes of the rules. Null on still water. */ stream(x: number, z: number): [number, number] | null; dispose(): void };
 export function createWater(level: Level, land: Land, light: Light, lay: Lay, stones: Stone[], quality: Quality): Water {
-  const line = land.outlines[0], xs = line.map((p) => p.x), zs = line.map((p) => p.z), step = quality !== "high" ? 0.85 : lay.flow ? 0.68 : 0.55, x0 = Math.min(...xs) - step, z0 = Math.min(...zs) - step, w = Math.ceil((Math.max(...xs) + step - x0) / step) + 1, h = Math.ceil((Math.max(...zs) + step - z0) / step) + 1;
+  const line = land.outlines[0], xs = line.map((p) => p.x), zs = line.map((p) => p.z), step = quality !== "high" ? 0.95 : lay.flow ? 0.68 : 0.62, x0 = Math.min(...xs) - step, z0 = Math.min(...zs) - step, w = Math.ceil((Math.max(...xs) + step - x0) / step) + 1, h = Math.ceil((Math.max(...zs) + step - z0) / step) + 1;
   const shore = new Float32Array(w * h), p: number[] = [], s: number[] = [], along: number[] = [], way: number[] = [], stone: number[] = [], index: number[] = [];
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) shore[j * w + i] = land.shore(x0 + i * step, z0 + j * step);
   const flow = lay.flow ? streamOn(level, land, { x0, z0, step, w, h, shore }) : null;
@@ -157,7 +159,7 @@ export function createWater(level: Level, land: Land, light: Light, lay: Lay, st
     const k = j * w + i, q = [k, k + 1, k + w, k + w + 1]; if (!q.some((c) => shore[c] < 0.1)) continue;
     const by = flow && stones.length ? near(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step) : -1, [a, b, c, d] = q.map((c) => point(c, by)); index.push(a, b, c, b, d, c);
   }
-  const g = new BufferGeometry(), put = (name: string, list: number[], size: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(list), size)); put("position", p, 3); put("aShore", s, 1); put("aAlong", along, 1); if (flow) { put("aFlow", way, 4); put("aStone", stone, 3); } const ahead = sortAhead(g, index, p);
+  const g = new BufferGeometry(), put = (name: string, list: number[], size: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(list), size)); put("position", p, 3); put("aShore", s, 1); put("aAlong", along, 1); if (flow) { put("aFlow", way, 4); put("aStone", stone, 3); } const ahead = sortAhead(g, index, p, LAST);
   const rings = Array.from({ length: RINGS }, () => new Vector4(0, 0, 0, 0)); let next = 0;
   const hill = light.greens[2].map((c) => c * 1.5);
   const m = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { ...(quality !== "low" && { MOVING: 1 }), ...(flow && { FLOW: 1 }) }, uniforms: { ...look, ...fallen, uRing: { value: rings }, uPace: { value: lay.flow }, uFoot: { value: land.falls ? new Vector3(land.falls.x - land.falls.nx * 0.5, -land.falls.z + land.falls.nz * 0.5, 1) : new Vector3() }, uHill: { value: new Vector3(...hill) } } });

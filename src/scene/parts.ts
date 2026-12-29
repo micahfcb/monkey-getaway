@@ -1,8 +1,7 @@
 /**
  * The door to the two other folders of the picture.
  *   cast/index.ts    exports `createCast(kit: Kit): Cast`      monkeys, friends, queen
- *   things/index.ts  exports `createThings(kit: Kit): Things`  vines, trees, buildings, hazards, bananas, peels, lighthouse, planet, small plants
- * While a file is missing, a simple stand-in takes its place, so the page always runs.
+ *   things/index.ts  exports `createThings(kit: Kit): Things`  vines, trees, buildings, hazards, bananas, lighthouse, planet, small plants
  *
  * Life of a part: `create` -> `prepare(setup)` -> many `frame` and `event` -> `clear()` -> maybe `prepare` again for the next level.
  * A part only reads the state and never keeps it: the scene reuses the same object for every frame.
@@ -13,6 +12,8 @@ import type { Figure } from "./cast/figure.ts";
 import type { Kit } from "./kit.ts";
 
 export type Frame = {
+  /** The rush: where the friend is whom he chases, in the axes of the rules. */
+  loot?: Vec3 | null;
   /** Seconds since the last frame, at most 0.1. In a hit stop it is close to 0. */
   dt: number;
   /** Clock of the picture in seconds. */
@@ -63,24 +64,19 @@ export type Cast = Part & {
   /** For the page where the player picks a monkey: shows this one instead of the hero, at the place of the hero, with its face to the camera. `null`: back to the hero of the level. */
   pick?(monkey: MonkeyId | null): void;
   /** The friends who stand at the goal by now, and how many there will be. For the opening of a level, which borrows them: view/opening.ts. */
-  friends?(): { readonly here: readonly { figure: Figure }[]; readonly due: number };
+  friends?(): { readonly here: readonly { figure: Figure; name: MonkeyId }[]; readonly due: number };
 };
 export type Things = Part;
 
-const cast = import.meta.glob<{ createCast?(kit: Kit): Cast }>("./cast/index.ts"), things = import.meta.glob<{ createThings?(kit: Kit): Things }>("./things/index.ts");
-/** `?plain=1` on the test page shows the stand-ins, `?plain=cast` or `?plain=things` one of them. */
-const plain = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("plain");
-
+const cast = import.meta.glob<{ createCast(kit: Kit): Cast }>("./cast/index.ts"), things = import.meta.glob<{ createThings(kit: Kit): Things }>("./things/index.ts"), CAST = "./cast/index.ts", THINGS = "./things/index.ts";
 /** Asks for the code of both folders early, so it comes while the picture starts. */
-export function fetchParts(): void { for (const get of [cast["./cast/index.ts"], things["./things/index.ts"]]) get?.().catch(() => {}); }
-/** The place of a boss. Only a level that ends with one asks for its code. While a file is missing, the ring stays empty. */
-const dens = import.meta.glob<Record<string, (kit: Kit) => Part>>(["./things/den.ts", "./things/loopden.ts"]), DEN: Partial<Record<BossId, [file: string, make: string]>> = { beaver: ["./things/den.ts", "createDen"], loop: ["./things/loopden.ts", "createLoopDen"] };
-export async function makeDen(kit: Kit, boss: BossId | undefined): Promise<Part | null> { const [file, make] = (boss && DEN[boss]) ?? ["", ""]; return (await dens[file]?.())?.[make]?.(kit) ?? null; }
-export async function makeCast(kit: Kit): Promise<Cast> {
-  const m = plain === "1" || plain === "cast" ? null : await cast["./cast/index.ts"]?.();
-  return m?.createCast?.(kit) ?? (await import("./standins.ts")).standInCast(kit);
-}
-export async function makeThings(kit: Kit): Promise<Things> {
-  const m = plain === "1" || plain === "things" ? null : await things["./things/index.ts"]?.();
-  return m?.createThings?.(kit) ?? (await import("./standins.ts")).standInThings(kit);
-}
+export function fetchParts(): void { for (const get of [cast[CAST], things[THINGS]]) get().catch(() => {}); }
+export const makeCast = async (kit: Kit): Promise<Cast> => (await cast[CAST]()).createCast(kit);
+export const makeThings = async (kit: Kit): Promise<Things> => (await things[THINGS]()).createThings(kit);
+
+/** The place of a boss. Only his own level asks for its code. While a file is missing, his place stays empty. */
+const dens = import.meta.glob<Record<string, (kit: Kit) => Part>>(["./things/rushden.ts", "./things/rushloop.ts", "./things/ballden.ts", "./things/poopden.ts"]);
+const DEN: Record<BossId, [file: string, make: string]> = {
+  beaver: ["./things/rushden.ts", "createRushDen"], loop: ["./things/rushloop.ts", "createRushLoop"], soccer: ["./things/ballden.ts", "createBallDen"], poop: ["./things/poopden.ts", "createPoopDen"],
+};
+export async function makeDen(kit: Kit, { boss }: Level): Promise<Part | null> { if (!boss) return null; const [file, make] = DEN[boss]; return (await dens[file]?.())?.[make]?.(kit) ?? null; }

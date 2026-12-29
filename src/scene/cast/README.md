@@ -7,13 +7,13 @@ The played monkey, his four friends, the queen on her flower swing, and two boss
 | `index.ts` | Loads the hero and the queen first, and a boss with his prisoner only for his level. The files of the friends come after the first picture (`fetchFriends`, `welcome`). It tells hero, queen, friends and the choosing page what to do. `MANNERS` holds how each monkey moves. |
 | `hero.ts` | Reads the state of the rules, picks an act, and adds weight: late sway, overshoot, stretch, wet cloth. |
 | `queen.ts` | Floating, greeting, cape, and the place where she carries him. |
-| `beaver.ts` | The beaver: his place, hops, tail, belly and teeth, and the smallest friend in his cage (`CAGE` in `../things/cages.ts`). |
-| `beaver-acts.ts` | One key pose per `mode` of `src/sim/bosses/beaver.ts`. |
+| `beaver.ts` | The beaver: his place, hops, tail, belly and teeth, and the smallest friend in his cage (`../things/raft.ts`). |
+| `beaver-acts.ts` | One key pose per `mode` of `src/sim/rush/levels/beaver.ts`. |
 | `loop.ts` | Lu: the wheel, his ring of twelve soft bones, the curtain, face, arms, the friend who slides out of the cage, and butterfly, stars and ghost. He is also the guest on the bridge of river 3 (`roleOf`). |
-| `loop-acts.ts` | One key pose per `mode` of `src/sim/bosses/loop.ts`, and how fast each part of him moves (`FEEL`). |
+| `loop-acts.ts` | One key pose per `mode`, and how fast each part of him moves (`FEEL`). |
 | `friends.ts` | They wave until he comes, and then they dance. Far away they use the light mesh. |
 | `show.ts` | The page where the player picks a monkey. |
-| `acts.ts` | Key poses: hang, pull, swing, fly, eat, throw, tumble, carried, swim, dance, wave. |
+| `acts.ts` | Key poses: hang, swing, slide, fly, eat, tumble, carried, swim, dance, wave. |
 | `pose.ts` | A pose as named numbers, and the springs that follow it. |
 | `figure.ts` | Turns a pose into joints. Hands reach their places by themselves, sleeves stretch. Also the cloth of the toys. |
 | `alive.ts` | Blinks, breath, eyes first and head later, and how tail, ears and tuft trail. |

@@ -10,7 +10,7 @@ const between = (a: Vec3, b: Vec3, t: number, out: Vec3) => {
 const spot = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 
 export function createBlend(): (before: GameState, now: GameState, t: number) => GameState {
-  const monkey = { pos: spot(), vel: spot() } as GameState["monkey"], queen = { pos: spot() } as GameState["queen"], hazards: GameState["hazards"] = [], flying: GameState["flying"] = [], bossPos = spot(); let boss: GameState["boss"] = null, out: GameState | null = null;
+  const monkey = { pos: spot(), vel: spot() } as GameState["monkey"], queen = { pos: spot() } as GameState["queen"], hazards: GameState["hazards"] = [], flying: GameState["flying"] = [], bossPos = spot(); const rush = { queens: [] } as unknown as NonNullable<GameState["rush"]>, queens: NonNullable<GameState["rush"]>["queens"] = []; let boss: GameState["boss"] = null, out: GameState | null = null;
   return (before, now, t) => {
     const s = (out = Object.assign(out ?? ({} as GameState), now)), { pos, vel } = monkey;
     const same = before.monkey.vine === now.monkey.vine && before.phase === now.phase;
@@ -18,6 +18,11 @@ export function createBlend(): (before: GameState, now: GameState, t: number) =>
     if (same) { monkey.swing = before.monkey.swing + (now.monkey.swing - before.monkey.swing) * t; if (Math.abs(now.monkey.heading - before.monkey.heading) < 1) monkey.heading = before.monkey.heading + (now.monkey.heading - before.monkey.heading) * t; }
     s.monkey = monkey;
     const q = queen.pos; Object.assign(queen, now.queen); queen.pos = q; between(before.queen.pos, now.queen.pos, t, q); s.queen = queen;
+    // His place on the way moves in every picture, also on a screen that is faster than the rules.
+    if (now.rush && before.rush) {
+      const a = before.rush, b = now.rush, k = Math.abs(b.z - a.z) > 1 ? 1 : t; Object.assign(rush, b); rush.queens = queens; s.rush = rush; rush.z = a.z + (b.z - a.z) * k; rush.up = a.up + (b.up - a.up) * k; rush.side = Math.abs(b.side - a.side) > 1.5 ? b.side : a.side + (b.side - a.side) * k; rush.friend = Math.abs(b.friend - a.friend) > 1 ? b.friend : a.friend + (b.friend - a.friend) * k;
+      b.queens.forEach((o, i) => { const mine = (queens[i] ??= { here: true, pos: spot() }); mine.here = o.here; between(a.queens[i].pos, o.pos, t, mine.pos); });
+    }
     hazards.length = now.hazards.length;
     now.hazards.forEach((h, i) => { const o = hazards[i] ?? (hazards[i] = { pos: spot() } as GameState["hazards"][0]), p = o.pos, a = before.hazards[i]; Object.assign(o, h); o.pos = p; if (a && a.id === h.id) between(a.pos, h.pos, t, p); else between(h.pos, h.pos, 1, p); }); s.hazards = hazards;
     flying.length = now.flying.length;

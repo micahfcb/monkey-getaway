@@ -45,21 +45,22 @@ export function movingSkin(kit: Kit, m: Model): MeshLambertMaterial {
 
 /**
  * Vines. Each copy hangs along its own matrix, and the shader adds what a stiff copy cannot do.
- * `aHang`: xy sideways belly of the cord, zw how far the loose end trails. `aMood`: x flowers open, y the hand squeezes, z lit as the next vine.
+ * `aHang`: xy sideways belly of the cord, zw how far the loose end trails. `aMood`: x flowers open, y the hand squeezes, z lit as the next vine, w half gnawed through (2.1 m below the branch, BITTEN in vines.ts).
  * `aRole` of a point: xyz the place where a flower sits, w 0 cord and leaf, 1 open flower, 2 closed flower.
  */
 export function vineSkin(kit: Kit, m: Model, grip: number): MeshLambertMaterial {
   return finish(new MeshLambertMaterial({ map: m.color, normalMap: m.relief }), {
     kind: "vertex", rim: 1, near: "hero", fibre: kit.quality === "low" ? 0 : PILE,
     extra: { name: "vine", change(s) {
-      s.vertexShader = s.vertexShader.replace("void main() {", "attribute vec4 aHang, aMood, aRole; varying float vLit;\nvoid main() {").replace("#include <begin_vertex>", `vec3 transformed = position;
+      s.vertexShader = s.vertexShader.replace("void main() {", "attribute vec4 aHang, aMood, aRole; varying float vLit, vRaw;\nvoid main() {").replace("#include <begin_vertex>", `vec3 transformed = position;
         float open = aRole.w < .5 ? 1. : aRole.w < 1.5 ? aMood.x : 1. - aMood.x;
         if (aRole.w > .5) transformed = aRole.xyz + (transformed - aRole.xyz) * open;
         float down = -transformed.y / ${grip.toFixed(3)}, past = max(down - 1., 0.), off = transformed.y + ${grip.toFixed(3)}, dent = off / .11, bulge = (abs(off) - .21) / .10;
+        float raw = (transformed.y + 2.1) / .3; vRaw = aRole.w < .5 && length(transformed.xz) < .16 ? aMood.w * exp(-raw * raw * raw * raw) : 0.; transformed.xz *= 1. - .6 * aMood.w * exp(-raw * raw * 5.) * step(aRole.w, .5);
         transformed.xz *= 1. + aMood.y * (.26 * exp(-bulge * bulge) - .30 * exp(-dent * dent));
         transformed.xz += aHang.xy * 4. * down * (1. - min(down, 1.)) + aHang.zw * past * 4.6;
         transformed.y += past * past * 3. * length(aHang.zw); vLit = aMood.z;`);
-      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vLit;\nvoid main() {").replace("//@done", "outgoingLight += albedo * vec3(1., .92, .55) * vLit;\n//@done");
+      s.fragmentShader = s.fragmentShader.replace("void main() {", "varying float vLit, vRaw;\nvoid main() {").replace("//@surface", "albedo = mix(albedo, vec3(.92, .72, .42), smoothstep(.25, .6, vRaw));\n//@surface").replace("//@done", "outgoingLight += albedo * vec3(1., .92, .55) * vLit;\n//@done");
     } },
   });
 }

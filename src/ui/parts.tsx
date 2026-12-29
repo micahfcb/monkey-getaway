@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useSyncExternalStore, typ
 import type { AudioApi } from '../sim/types.ts'
 import { Pic, type PicName } from './pic.tsx'
 import { measure, vineAt } from './size.ts'
+import type { Prize } from './words.ts'
 
 export type UiSound = Parameters<AudioApi['ui']>[0]
 export const Sounds = createContext<(kind: UiSound) => void>(() => {})
@@ -58,8 +59,6 @@ export function Page({ name, children, ...rest }: { name: string; children: Reac
 const onResize = (f: () => void) => { addEventListener('resize', f); return () => removeEventListener('resize', f) }
 /** Width of the page in page units. */
 export const usePageWidth = (): number => useSyncExternalStore(onResize, () => Math.round((innerWidth / measure().page) * 10) / 10)
-/** And its height. */
-export const usePageHeight = (): number => useSyncExternalStore(onResize, () => Math.round((innerHeight / measure().page) * 10) / 10)
 
 /** The vine along the upper edge. Every page hangs from it: that is the one idea of the interface. */
 export const Garland = ({ children }: { children?: ReactNode }) => <div className="garland"><Pic name="vine" className="rope" />{children}</div>
@@ -80,9 +79,15 @@ export const Label = ({ children, long, className = '' }: { children: ReactNode;
   <p className={`label ${long ? 'long' : ''} ${className}`}><Pic name={long ? 'tag-long' : 'tag'} /><span>{children}</span></p>
 )
 
-export type GoalKind = 'friends' | 'bananas' | 'hidden'
-export const GOALS: GoalKind[] = ['friends', 'bananas', 'hidden']
-/** A badge for a picture goal, and a tap tells what it is for. Not earned yet: only the drawing of the tailor. `late`: seconds until it is sewn on. */
-export const Badge = ({ kind, got, late, line, hop, onTap }: { kind: GoalKind; got: boolean; late?: number; line: string; hop: string; onTap(): void }) => (
+/** The cover opens: the knot comes loose, and the leaves drop away from what was hidden. */
+export const Unwrap = () => <span className="flies">{(['left', 'right', 'front', 'knot'] as const).map((n) => <Pic key={n} name={`cover-${n}`} className={n} />)}</span>
+
+/** The three prizes of a place. A boss has no friends to catch on his way. */
+export const prizesOfPlace = (boss: unknown): readonly Prize[] => (boss ? BOSS : ALL)
+const ALL = ['through', 'friends', 'queens'] as const, BOSS = ['through', 'queens'] as const
+/** A tap tells what a prize is for. Not won yet: only the drawing of the tailor. `late`: seconds until it is sewn on. */
+export const Badge = ({ kind, got, late, line, hop, onTap }: { kind: Prize; got: boolean; late?: number; line: string; hop: string; onTap(): void }) => (
   <Press pic={`goal-${kind}-off`} label={line} className={`badge ${hop}`} onTap={onTap}>{got && <Pic name={`goal-${kind}`} className={late === undefined ? 'on' : 'on lands'} style={late === undefined ? undefined : { animationDelay: `${late}s` }} />}</Press>
 )
+/** The picture of a place on the map. */
+export const hoopOf = (stop: { pic: string }): PicName => `hoop-${stop.pic}` as PicName

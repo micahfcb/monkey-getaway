@@ -6,8 +6,9 @@ export type Vec3 = { x: number; y: number; z: number }
 export type PlaceId = 'pond' | 'river' | 'ocean' | 'volcano'
 export type MonkeyId = 'yaya' | 'tiny' | 'long' | 'heavy' | 'bouncy'
 export type BossId = 'beaver' | 'loop' | 'soccer' | 'poop'
-export type HazardKind = 'truck' | 'jeep' | 'ball' | 'horse' | 'trex' | 'pig' | 'cow' | 'rock'
-export type BlockerKind = 'farmhouse' | 'barn' | 'bigTree' | 'cliff' | 'crates'
+/** `thrown`: what a boss of the rush throws. The scene of that boss draws it. */
+export type HazardKind = 'truck' | 'jeep' | 'ball' | 'horse' | 'trex' | 'pig' | 'cow' | 'rock' | 'thrown'
+export type BlockerKind = 'farmhouse' | 'barn' | 'bigTree' | 'cliff' | 'crates' | 'branch'
 
 /** A vine hangs from `anchor`. With `drift` that is the middle of its way: `anchorAt(vine, time)` tells where it hangs now. `seen` is computed once from blockers and the queen's path: it is the only truth about her sight. */
 export type Vine = {
@@ -41,12 +42,18 @@ export type HazardSpec = {
   away: number
   offset: number         // start time inside the cycle
   radius: number
+  /** The rush: so many times bigger than others of its kind, and it flies over all paths. */
+  giant?: number
+  /** The rush: not a ball, but a hay roll, so many metres wide, that comes rolling along the way. */
+  rolls?: number
   color?: number         // vehicles may have any color, except trucks (red and yellow) and jeeps (red)
   /** It drives over `level.bridges[bridge]` instead of jumping. `deck`: the shares of its way, from `from` to `to`, where the bridge begins and ends. */
   bridge?: number
   deck?: [start: number, end: number]
   /** It always comes from `from`, drives on out of the picture, and the next one rolls up. Missing: it turns around and comes back. */
   oneWay?: true
+  /** It hops on the spot, so nobody stands on a bank and throws it. */
+  still?: true
   /** Bananas on its roof. The first peel that hits it on its bridge makes it drop them into his arms. */
   cargo?: number
   /**
@@ -73,6 +80,8 @@ export type Level = {
   id: string             // 'pond-1'
   number: number         // 1 to 12
   place: PlaceId
+  /** The rush: the jungle along the way, from so many metres on. */
+  sections?: import('../scene/jungle/plan.ts').Section[]
   seed: number
   vines: Vine[]
   hazards: HazardSpec[]
@@ -88,6 +97,9 @@ export type Level = {
   /** The ring of vines around the boss, after the last vine of the way. `first`: id of the vine where he comes in. */
   arena?: { center: Vec3; radius: number; first: number; count: number }
   bananaGoal: number     // for the second picture goal
+  /** The rush only: bananas in the air, and the notes of the way. See rush/course.ts. */
+  trail?: Vec3[]
+  course?: import('./rush/course.ts').Course
 }
 
 export type Phase = 'ready' | 'hang' | 'pull' | 'swing' | 'fly' | 'caught' | 'splash' | 'arrive' | 'bossIntro' | 'bossWon' | 'won'
@@ -137,7 +149,57 @@ export type BossState = {
   parts: { id: string; pos: Vec3; on: boolean }[]
 }
 
+/** The rush: he goes on by himself, at one speed. The thumbs change his path at any moment, and send him up or down. */
+export type RushState = {
+  /** Seconds since the first touch, and metres along the way: the middle of his body. */
+  clock: number; z: number
+  /** Metres per second now, and how clean he plays, 0 to 1. */
+  speed: number; clean: number
+  /** The path that he is on or goes to, 0 to 4, metres from the middle of the way, and metres per second to the side. */
+  path: number; side: number; slip: number
+  /** He goes under his own power: he has not fallen, nobody carries him, and it is not the last flight. */
+  free: boolean
+  /** What he does, for how long already, and metres over (or below) his usual way. */
+  move: 'swing' | 'leap' | 'slide'; since: number; up: number
+  /** He flies high from a lily pad: the share of the flight, or below 0. */
+  fling: number
+  /** The queens, who are his lives. `here`: she still watches him. `saver`: the one who carries him or flies off now. */
+  queens: { here: boolean; pos: Vec3 }[]; saver: number | null
+  /** No queen is left: one more fall, and the level begins again. */
+  last: boolean
+  /** Golden crowns: those of the level, and one that comes after the last queen has gone. */
+  crowns: { pos: Vec3; taken: boolean }[]
+  /** How far the friend is on the way, in rows, and how many of the four he has caught. */
+  friend: number; caught: number
+  /** Per banana of `level.trail`: is it gone? */
+  eaten: boolean[]
+  /** Only at a boss. */
+  foe?: FoeState
+}
+/** The fight with a boss of the rush: rush/foe.ts. What is drawn of the boss himself is in `GameState.boss`. */
+export type FoeState = {
+  /** Hearts that are left, and rounds that were played. */
+  hearts: number; round: number
+  /** Leaves before the lens: 0 open, 1 closed. While they are closed he is set to the next bend. */
+  veil: number
+  /** The boss on the way: metres along it, how far he is ahead of the monkey, and to the side of the middle. */
+  z: number; lead: number; side: number
+  /** He turns to something beside him: -1 left, 1 right, 0 to the monkey. */
+  look: number
+  /** Per mark of the course (`Course.marks`): the boss has passed it, and it is ready. */
+  ready: boolean[]
+  /** The key turns: 0 to 1 while the boss carries, pulls or throws him, else -1. `right`: he has done the right thing at its end. */
+  ride: number; right: boolean
+  /** Seconds since the last hit of the player, or -1. */
+  struck: number
+  /** Seconds without a hit, and how much is told by now: 1 the friend points, 2 the thing glows, 3 words. */
+  idle: number; hint: 0 | 1 | 2 | 3
+  /** The mark that is the key now, or -1. */
+  key: number
+}
+
 export type GameState = {
+  rush?: RushState
   level: Level
   time: number
   phase: Phase
@@ -170,37 +232,38 @@ export type GameState = {
 }
 
 export type GameEvent =
-  | { type: 'pullStart' } | { type: 'pump'; count: number } | { type: 'release'; power: number }
-  | { type: 'takeoff' } | { type: 'grab'; vine: number; clean: boolean }
-  | { type: 'eat'; bananas: number; peels: number }
-  | { type: 'throw' } | { type: 'noPeel' } | { type: 'slip'; hazard: number } | { type: 'peelBounce'; pos: Vec3 }
+  | { type: 'grab'; vine: number; clean: boolean }
   | { type: 'sign'; hazard: number } | { type: 'active'; hazard: number } | { type: 'land'; hazard: number }
   | { type: 'bump'; hazard: number } | { type: 'fall'; seen: boolean } | { type: 'catch' } | { type: 'splash'; pos: Vec3; /** False: he plops onto land. */ water: boolean } | { type: 'wall'; pos: Vec3 }
-  | { type: 'restart'; vine: number } | { type: 'flag'; vine: number } | { type: 'sight'; sees: boolean }
-  | { type: 'hint'; vine: number } | { type: 'arrive' }
+  | { type: 'restart'; vine: number } | { type: 'arrive' }
   | { type: 'bossMode'; mode: string } | { type: 'bossHit'; stage: number } | { type: 'bossNo'; pos: Vec3 } | { type: 'bossWon' }
   | { type: 'won' }
+  /** The rush: a banana in passing, another path, up and down, a press against the bank, and a danger that he passed very closely. */
+  | { type: 'snack'; bananas: number } | { type: 'lane'; way: -1 | 1 } | { type: 'leap' } | { type: 'slide' } | { type: 'edge'; way: -1 | 1 } | { type: 'near' }
+  /** A lily pad throws him over the trees. */
+  | { type: 'fling' }
+  /** He has caught up with a friend: which one of the four. */
+  | { type: 'tag'; friend: number }
+  /** A golden crown: a queen comes back, or all are still here and he gets bananas. The last queen has gone. The level is lost and begins again. */
+  | { type: 'crown'; back: boolean } | { type: 'last' } | { type: 'lost' }
+  /** A boss of the rush: a vine tears and takes him along, and he bursts through the leaves into the next bend. */
+  | { type: 'tear'; vine: number } | { type: 'bend' }
 
-/** Pull and yaw are absolute values of the running gesture. The input layer turns pixels into them. */
-export type Command =
-  | { type: 'aim'; pull: number; yaw: number }
-  | { type: 'release' }
-  | { type: 'cancel' }
-  /** `hazard`: an id, or BOSS_PART (tuning.ts) + the place in `boss.parts`. */
-  | { type: 'throw'; hazard?: number }
+/** The four moves of the thumbs. */
+export type Command = { type: 'lane'; way: -1 | 1 } | { type: 'up' } | { type: 'down' }
 
 export type Settings = { music: boolean; sound: boolean; reducedMotion: boolean }
 export type Quality = 'low' | 'middle' | 'high'
 
-/** src/sim/index.ts exports: createGame(level, monkey, skill, bossStage?), step(state, commands, dt) -> GameEvent[], LEVELS. Fixed step 1/60. */
+/** src/sim/index.ts exports: createGame(level, monkey, known), step(state, commands, dt) -> GameEvent[]. Fixed step 1/60. */
 /** src/scene/index.ts exports: createScene(canvas, quality): SceneApi */
 export type SceneApi = {
   load(level: Level, monkey: MonkeyId, onProgress: (done: number) => void): Promise<void>
   /** `before` and `now` are the two latest steps, `alpha` blends them. */
   render(before: GameState, now: GameState, alpha: number, dt: number): void
   event(event: GameEvent, state: GameState): void
-  /** Which hazard is under this point of the canvas, in CSS px? Generous for fingers. For a boss: BOSS_PART + the place in `boss.parts`, only for parts that are `on` and can be hit. */
-  pick(x: number, y: number): number | null
+  /** Where the queen who comes now, or the monkey, was in the last picture, in CSS px. Null: behind the lens. */
+  spot?(who: 'queen' | 'monkey'): { x: number; y: number } | null
   resize(width: number, height: number, ratio: number): void
   /** Which page lies over the picture. Behind `title`, `map`, and `pick` the scene keeps drawing the loaded level with `render`, from a calm view of its own:
    *  title = the pond with the lighthouse, map = high over the way, in the light of `stop` (level 1 to 12), pick = the front of this monkey, right of the middle. `play` glides back behind the monkey. */

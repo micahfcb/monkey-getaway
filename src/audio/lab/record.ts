@@ -7,10 +7,12 @@ import type { Buf } from "../render/dsp.ts";
 import { heard, integrated, momentary, truePeak } from "../render/loudness.ts";
 import { orders } from "../render/order.ts";
 import { PACKS, type PackId } from "../sounds/packs.ts";
-import { createGame, LEVELS, step } from "../../sim/index.ts";
-import { createPlayer, type PlayerName } from "../../sim/players/hands.ts";
+import { createGame, step } from "../../sim/index.ts";
+import { person } from "../../sim/rush/players.ts";
+import type { Run } from "../../sim/rush/run.ts";
+import { WAY } from "../../sim/rush/way.ts";
 import { Store } from "../store.ts";
-import { ALL, beside, KINDS, level, Walk } from "./script.ts";
+import { ALL, beside, KINDS } from "./script.ts";
 import { BOSS_MUSIC } from "../music/bosses.ts";
 import { after, dance, map, title, win } from "../music/pieces.ts";
 import { PLACES } from "../music/places.ts";
@@ -53,28 +55,15 @@ function judge(t: Tape, seconds: number) {
   return { ...numbers(t.mix), loudest: r1(loud), music: r1(integrated(t.music, RATE)), rest: r1(integrated(t.rest, RATE)), silence: r1(silence(part(t.mix, 0.5, seconds - 0.5))), sample: r1(20 * Math.log10(top(t.mix))), voices: t.voices, worstMs: r1(t.worst), usualMs: r1(t.usual) };
 }
 /** A round of a scripted player by the real rules. */
-export async function real(name: PlayerName = "average", seed = 3, number = 1, seconds = 100) {
-  const s = createGame(LEVELS[number - 1]), act = createPlayer(name, seed), counts: Record<string, number> = {}; let end = false;
+export async function real(stop = 0, seed = 3, seconds = 80) {
+  const s = createGame(WAY[stop].level), act = person(0.35, 0.05, seed, { knows: true }), counts: Record<string, number> = {}; let end = false;
   const t = await record(seconds, (d, _t, n) => {
     if (n === 0) d.screen("play");
-    for (const e of end ? [] : step(s, act(s))) { d.event(e, s); counts[e.type] = (counts[e.type] ?? 0) + 1; }
+    for (const e of end ? [] : step(s, act(s as Run, STEP))) { d.event(e, s); counts[e.type] = (counts[e.type] ?? 0) + 1; }
     if (n % 6 === 0) d.update(s);
     if (s.phase === "won" && !end) { end = true; d.screen("result"); }
   });
   return { ...judge(t, seconds), won: s.phase === "won", time: r1(s.time), ...counts };
-}
-/** A whole pretended level with one mistake of each kind. */
-export async function session(l = level(), more = 8) {
-  const w = new Walk(l); let end = Infinity;
-  const seconds = 14 * 3.15 + 5 * 3.15 + 12 + more;
-  const t = await record(seconds, (d, now, n) => {
-    if (n === 0) d.screen("play");
-    for (const e of w.step(STEP)) d.event(e, w.state);
-    if (n % 6 === 0) d.update(w.state);
-    if (w.done && end === Infinity) end = now + 3;
-    if (now > end) { end = 1e9; w.state.phase = "won"; d.event({ type: "won" }, w.state); d.screen("result"); }
-  });
-  return judge(t, seconds);
 }
 const PIECES: [string, Score, Partial<Mood>][] = [
   ["title", title, {}], ["map", map, {}], ["dance", dance, {}], ["win", win, {}], ["after", after, {}],

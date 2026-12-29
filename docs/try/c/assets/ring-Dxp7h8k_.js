@@ -1,1 +1,0 @@
-var e={log:1,tree:7,dam:13,hint:18,tiny:19},t=e=>Math.PI*(1-(2*e+1)/6);function n({boss:e,level:t}){return!e||!t.arena||e.id!==`beaver`||!/^(gnaw|chew|crack)$/.test(e.mode)?-1:function(e,t,n){let{center:r}=n.arena,i=(Math.PI-Math.atan2(e-r.x,t-r.z))/(Math.PI*2);return Math.floor(i*6)%6}(e.pos.x,e.pos.z,t)}export{n,t as r,e as t};

@@ -7,7 +7,7 @@ import type { Voice } from "./voices.ts";
 /** What moves, and what comes down. */
 export const KINDS: Record<HazardKind, { go: string; land: string }> = {
   truck: { go: "truck.jump", land: "truck.land" }, jeep: { go: "jeep.pass", land: "soft.land" }, ball: { go: "ball.fly", land: "ball.land" }, horse: { go: "horse.kick", land: "soft.land" },
-  trex: { go: "trex.throw", land: "ball.land" }, pig: { go: "pig.mud", land: "soft.land" }, cow: { go: "cow.step", land: "soft.land" }, rock: { go: "rock.rise", land: "soft.land" },
+  trex: { go: "trex.throw", land: "ball.land" }, pig: { go: "pig.mud", land: "soft.land" }, cow: { go: "cow.step", land: "soft.land" }, rock: { go: "rock.rise", land: "soft.land" }, thrown: { go: "ball.fly", land: "soft.land" },
 };
 /** From here on a danger concerns him, and everything else steps back for it. */
 const CLOSE = 0.6;
@@ -28,7 +28,7 @@ export class Hazards {
 
   sign(s: GameState, id: number) {
     const h = this.find(s, id); if (!h) return;
-    const d = this.desk, w = d.where(this.spot(h)), name = `${h.state.kind}.warn` as const, cue = name in CUES ? CUES[name] : 1.3;
+    const d = this.desk, w = d.where(this.spot(h)), name = `${h.state.kind}.warn` as const, cue = name in CUES ? CUES[name as keyof typeof CUES] : 1.3;
     if (w.near < 0.25) return;
     const rate = Math.max(0.75, Math.min(1.4, cue / (h.spec?.sign ?? cue))), close = w.near >= CLOSE;
     // Two rhythms at once would say nothing. The nearer one speaks, and the other one only when nobody did.
@@ -40,8 +40,6 @@ export class Hazards {
   }
   active(s: GameState, id: number) { const h = this.find(s, id); this.cues.delete(id); if (h) this.desk.say(KINDS[h.state.kind].go, "others", { from: this.spot(h) }); }
   land(s: GameState, id: number) { const h = this.find(s, id); if (h) this.desk.say(KINDS[h.state.kind].land, "others", { from: h.state.pos }); }
-  /** A danger that was stopped falls silent at once. That is a reward, and a warning that goes on would be a lie. */
-  slip(s: GameState, id: number): Vec3 | undefined { this.desk.voices.stop(this.cues.get(id) ?? null, 0.06); this.cues.delete(id); return this.find(s, id)?.state.pos; }
   /** All warnings end: a pause, or another level. */
   calm() { for (const v of this.cues.values()) this.desk.voices.stop(v, 0.06); this.cues.clear(); }
 

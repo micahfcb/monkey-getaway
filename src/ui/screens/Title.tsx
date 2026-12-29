@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { Garland, Hang, Label, Page, Press, s, usePageWidth } from '../parts.tsx'
+import { Garland, Hang, Page, Press, s, usePageWidth } from '../parts.tsx'
 import { Pic, type PicName } from '../pic.tsx'
 import { droop, vineAt } from '../size.ts'
 import { TITLE, WORDS } from '../words.ts'
@@ -27,7 +27,7 @@ function Row({ letters, size, top, left = 0, late, vine }: { letters: Letter[]; 
   )
 }
 
-export function Title({ sound, onPlay, onTesting, onSettings, onSound }: { sound: boolean; onPlay(): void; onTesting(): void; onSettings(): void; onSound(): void }) {
+export function Title({ sound, onPlay, onSettings, onSound }: { sound: boolean; onPlay(): void; onSettings(): void; onSound(): void }) {
   const [leaving, setLeaving] = useState(false), wide = usePageWidth()
   return (
     <Page name={`title ${leaving ? 'leaving' : ''}`}>
@@ -39,7 +39,6 @@ export function Title({ sound, onPlay, onTesting, onSettings, onSound }: { sound
         <Row letters={GETAWAY} {...SMALL} late={0.45} vine={(x) => BAR.top + droop(((x - BAR.left) / BAR.width) * 2 - 1) * BAR.width} />
       </h1>
       <Press pic="go-play" label={WORDS.play} main className="big start" onTap={() => { setLeaving(true); setTimeout(onPlay, 260) }} />
-      <Press pic="go-testing" label={WORDS.testing} sound="open" className="tries" onTap={() => { setLeaving(true); setTimeout(onTesting, 260) }}><Label className="title">{WORDS.testing}</Label></Press>
       <Hang x={13} side="right" drop={15} size={15} late={0.5}><Press pic="b-gear" label={WORDS.settings} sound="open" onTap={onSettings} /></Hang>
       <Hang x={31} side="right" drop={18} size={15} late={0.4}><Press pic={sound ? 'b-sound' : 'b-sound-off'} label={WORDS.sound} onTap={onSound} /></Hang>
       <Garland />

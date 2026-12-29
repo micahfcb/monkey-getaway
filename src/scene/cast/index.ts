@@ -1,6 +1,7 @@
 /** The cast: the played monkey, his friends on the bank, and the queen. See README.md beside this file. */
 import { Group, Vector3 } from "three";
 import type { BossId, GameState, MonkeyId } from "../../sim/types.ts";
+import { CREW } from "../../sim/rush/monkeys.ts";
 import type { Kit } from "../kit.ts";
 import type { Cast, Frame } from "../parts.ts";
 import { Beaver } from "./beaver.ts";
@@ -9,7 +10,7 @@ import { loadPattern, type Pattern } from "./files.ts";
 import { Friend } from "./friends.ts";
 import { Hero, type Manner } from "./hero.ts";
 import { Loop } from "./loop.ts";
-import { Queen } from "./queen.ts";
+import { Queen, type Seat } from "./queen.ts";
 import { Show } from "./show.ts";
 
 const ALL: MonkeyId[] = ["tiny", "long", "yaya", "heavy", "bouncy"];
@@ -23,6 +24,9 @@ export const PILE = 5;
 /** Where the friends stand around the goal. The middle stays free: there he lands, before them. */
 const PLACES = [[-1.85, 0.6], [-0.85, 1.1], [0.9, 1.0], [1.9, 0.5]];
 
+/** Metres before the goal, from where on the bank is in the picture. */
+const NEAR = 60;
+
 /** Who sits in the cage of a boss. When the player plays this very monkey, the next one in the row sits there. */
 const PRISONER: Partial<Record<BossId, MonkeyId>> = { beaver: "tiny", loop: "long" };
 /** His pile looks finer than that of the small toys, because he is bigger. */
@@ -30,11 +34,11 @@ const BIG = 1.8;
 
 export function createCast(kit: Kit): Cast {
   const root = new Group(), seat = new Vector3(), middle = new Vector3(), byName = new Map<MonkeyId, Figure>();
-  let patterns: Pattern[] = [], figures: Figure[] = [], hero: Hero | null = null, queen: Queen | null = null, friends: Friend[] = [], show: Show | null = null, boss: Beaver | Loop | null = null, prepared = 0;
+  let patterns: Pattern[] = [], figures: Figure[] = [], hero: Hero | null = null, queen: Queen | null = null, queens: Queen[] = [], friends: Friend[] = [], show: Show | null = null, boss: Beaver | Loop | null = null, prepared = 0;
   /** Friends at the goal. Nobody sees them in the first picture, so their files come after it: `coming` are not here yet, `ready` wait for a calm moment. */
   let coming: { name: MonkeyId; place: number }[] = [], ready: { name: MonkeyId; place: number; pattern: Pattern }[] = [], fetching = false, pause = 0, wish: MonkeyId | null = null, due = 0;
   const crew = { get here() { return friends; }, get due() { return due; } };
-  const clear = () => { prepared++; root.clear(); if (boss instanceof Loop) boss.dispose(); for (const f of figures) f.dispose(); for (const p of patterns) p.dispose(); figures = []; patterns = []; friends = []; coming = []; ready = []; fetching = false; wish = null; hero = queen = show = boss = null; byName.clear(); };
+  const clear = () => { prepared++; root.clear(); if (boss instanceof Loop) boss.dispose(); for (const f of figures) f.dispose(); for (const p of patterns) p.dispose(); figures = []; patterns = []; friends = []; coming = []; ready = []; fetching = false; wish = null; hero = queen = show = boss = null; queens = []; byName.clear(); };
   const pile = kit.quality === "low" ? 0 : PILE, make = (p: Pattern, rim: number, fibre = pile) => { const f = new Figure(p, rim, fibre); figures.push(f); root.add(f.root); return f; };
 
   /** One after the other, the one that somebody wants to see first. */
@@ -45,11 +49,18 @@ export function createCast(kit: Kit): Cast {
   /** Sets one friend on his place. The graphics chip gets his pictures now, so it happens while the hero hangs still, and never two at once. */
   function welcome(f: Frame): void {
     pause -= f.dt; const { phase } = f.state, calm = phase === "ready" || phase === "hang" || phase === "won" || phase === "arrive", at = ready.findIndex((x) => x.name === wish), next = ready[Math.max(0, at)]; if (!next || (at < 0 && (!calm || pause > 0))) return;
-    ready.splice(ready.indexOf(next), 1); pause = 0.5; const { goal } = f.state.level, [x, z] = PLACES[next.place], friend = new Friend(make(next.pattern, 1), MANNERS[next.name], next.place / PLACES.length + 0.1); byName.set(next.name, friend.figure); friend.stand(kit, goal.x + x, goal.z + z); friends.push(friend); if (at >= 0) pick(wish);
+    ready.splice(ready.indexOf(next), 1); pause = 0.5; const { goal } = f.state.level, [x, z] = PLACES[next.place], friend = new Friend(make(next.pattern, 1), next.name, MANNERS[next.name], next.place / PLACES.length + 0.1); byName.set(next.name, friend.figure); friend.stand(kit, goal.x + x, goal.z + z); friends.push(friend); if (at >= 0) pick(wish);
   }
   function pick(monkey: MonkeyId | null): void {
     const f = monkey && byName.get(monkey); if (!hero) return; wish = monkey && !f ? monkey : null; if (wish || (f && show?.figure === f)) return;
     show?.end(); if (boss && !boss.root.visible) boss.captive.root.visible = f === boss.captive; show = f && monkey ? new Show(f, MANNERS[monkey], kit) : null; hero.figure.root.visible = !show || show.figure === hero.figure;
+  }
+  const her: Seat = { pos: { x: 0, y: 0, z: 0 }, catching: false, sees: true };
+  function court(f: Frame, rush: NonNullable<GameState["rush"]>): void {
+    queens.forEach((q, i) => {
+      const saves = rush.saver === i, seen = rush.queens[i].here || saves; q.figure.root.visible = seen; if (!seen) return;
+      her.pos = rush.queens[i].pos; her.catching = saves && f.state.queen.catching; her.sees = true; her.waves = saves && !her.catching; q.frame(f, her);
+    });
   }
   return {
     root, pick, clear, friends: () => crew,
@@ -57,16 +68,20 @@ export function createCast(kit: Kit): Cast {
       const mine = prepared, others = ALL.filter((x) => x !== monkey), big = level.boss && level.boss in PRISONER ? level.boss : null, caught = big && (others.find((x) => x === PRISONER[big]) ?? others[0]);
       const loaded = await Promise.all([monkey, "queen", ...(big && caught ? [big, caught] : [])].map((n) => loadPattern(n, kit.quality))); if (mine !== prepared) { for (const p of loaded) p.dispose(); return; }
       patterns = [...loaded]; const [own, crown, giant, small] = loaded; hero = new Hero(make(own, 2.4), kit, MANNERS[monkey]); byName.set(monkey, hero.figure); queen = new Queen(make(crown, 1.1), kit);
+      // In the rush three queens are his lives. They are sewn from one pattern.
+      if (level.course) queens = [queen, new Queen(make(crown, 1.1), kit), new Queen(make(crown, 1.1), kit)];
       if (caught) { const captive = make(small, 1); byName.set(caught, captive); boss = big === "loop" ? new Loop(giant, captive, MANNERS[caught], kit, pile * BIG) : new Beaver(make(giant, 1.1, pile * BIG), captive, MANNERS[caught], kit); root.add(boss.root); }
       // Whoever sits in the cage cannot wait at the goal.
       coming = others.filter((x) => x !== caught).map((name, place) => ({ name, place })); due = coming.length;
     },
     frame(f) {
       if (!hero || !queen) return; const s: GameState = f.state; hero.eye.copy(f.camera.position); if (!fetching) void fetchFriends(); welcome(f);
-      boss?.frame(f); queen.frame(f); if (show) { show.frame(f); middle.copy(show.figure.root.position); for (const x of friends) if (x.figure !== show.figure) x.frame(f, s, middle); return; }
-      hero.frame(f, (out) => queen!.seat(out)); hero.middle(middle); for (const x of friends) x.frame(f, s, middle);
+      boss?.frame(f); if (s.rush) court(f, s.rush); else queen.frame(f); if (show) { show.frame(f); middle.copy(show.figure.root.position); for (const x of friends) if (x.figure !== show.figure) x.frame(f, s, middle); return; }
+      hero.frame(f, (out) => (queens[s.rush?.saver ?? 0] ?? queen!).seat(out)); hero.middle(middle);
+      // On the bank stand only those whom he has caught, and the one who ran before him. The others are still a secret there.
+      const near = s.level.goal.z - s.monkey.pos.z < NEAR; for (const x of friends) { x.figure.root.visible = !near || CREW[s.monkey.id].indexOf(x.name) <= (s.rush?.caught ?? 9); if (x.figure.root.visible) x.frame(f, s, middle); }
     },
-    event(e, s) { hero?.event(e, s); queen?.event(e); boss?.event(e, s); },
+    event(e, s) { hero?.event(e, s); if (!s.rush) queen?.event(e); else if (e.type === "catch") queens[s.rush.saver ?? 0]?.event(e); boss?.event(e, s); },
     body: (out) => out.copy(hero ? middle : seat),
   };
 }

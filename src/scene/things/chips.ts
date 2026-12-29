@@ -1,4 +1,4 @@
-/** Felt chips that fly from the teeth of the beaver, and swim for a moment. They are copies in the batch of den.ts. */
+/** Felt chips that fly from the teeth of the beaver, and swim for a moment. They are copies in the batch of rushden.ts. */
 import { Object3D } from "three";
 import type { Vec3 } from "../../sim/types.ts";
 import { random, smooth } from "../random.ts";

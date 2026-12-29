@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ALL, beside, KINDS, level, still, Walk } from '../src/audio/lab/script.ts'
+import { ALL, beside, KINDS, level, still } from '../src/audio/lab/script.ts'
 import { TELL } from '../src/audio/events.ts'
 import { actOf } from '../src/audio/boss.ts'
-import { createGame, LEVELS, step } from '../src/sim/index.ts'
-import { createPlayer } from '../src/sim/players/hands.ts'
+import { createGame, step } from '../src/sim/index.ts'
+import { person } from '../src/sim/rush/players.ts'
+import type { Run } from '../src/sim/rush/run.ts'
+import { WAY } from '../src/sim/rush/way.ts'
 import type { GameEvent, GameState } from '../src/sim/types.ts'
 import { desk, RECIPES } from './audio-help/desk.ts'
 
@@ -27,8 +29,8 @@ test('every event of the contract is heard at once, and every sound exists', () 
 })
 test('what repeats has several takes, and a warning has only one', () => {
   const takes = (n: string) => RECIPES.find((r) => r.name === n)!.takes ?? 1
-  for (const n of ['release', 'takeoff', 'grab.clean', 'grab.rough', 'eat', 'throw', 'bump', 'pull.stitch']) assert.ok(takes(n) >= 4, n)
-  for (const n of ['pull.start', 'splash', 'catch', 'slip', 'truck.land', 'ui.tap', 'peel.none']) assert.ok(takes(n) >= 3, n)
+  for (const n of ['release', 'takeoff', 'grab.clean', 'grab.rough', 'eat', 'bump']) assert.ok(takes(n) >= 4, n)
+  for (const n of ['splash', 'catch', 'truck.land', 'ui.tap', 'peel.none']) assert.ok(takes(n) >= 3, n)
   for (const k of KINDS) assert.equal(takes(`${k}.warn`), 1)
 })
 test('each clean grab in a row is higher, a rough one sings no note, and a fall begins again', () => {
@@ -40,25 +42,11 @@ test('each clean grab in a row is higher, a rough one sings no note, and a fall 
   assert.equal(grab(false), undefined); assert.ok(grab() > row[2])
   k.d.event({ type: 'fall', seen: true }, s); assert.equal(grab(), row[0])
 })
-test('a stronger pull lets go louder and higher', () => {
-  const play = (power: number) => hear({ type: 'release', power }).named('release')[0].p
-  const real = Math.random; Math.random = () => 0.5
-  try { assert.ok(play(1).gain! > play(0.4).gain! * 1.2 && play(1).rate! > play(0.4).rate! * 1.1) } finally { Math.random = real }
-})
-test('the pull sounds tighter and tighter, knocks once when it is far enough, and stops with the finger', () => {
-  const k = desk(), s = still(level('pond', [])); k.d.screen('play'); k.frame(s)
-  s.phase = 'pull'; const rates: number[] = []
-  for (let i = 0; i <= 60; i++) { s.aim.pull = i / 60; s.aim.ready = s.aim.pull > 0.35; k.frame(s); rates.push(k.beds.get('pull.bed')!.rate) }
-  assert.ok(rates[60] > rates[0] * 1.5); assert.equal(k.named('pull.ready').length, 1); assert.ok(k.named('pull.stitch').length >= 5)
-  s.phase = 'hang'; for (let i = 0; i < 6; i++) k.frame(s)
-  assert.equal(k.beds.get('pull.bed')!.gain, 0)
-})
-test('a warning ends when the danger begins, and a peel silences it', () => {
+test('a warning ends when the danger begins', () => {
   for (const kind of KINDS) {
     const s = beside(kind), k = desk(); k.d.screen('play'); k.frame(s); k.d.event({ type: 'sign', hazard: 0 }, s)
     const cue = k.named(`${kind}.warn`)[0]; assert.equal(cue.p.group, 'danger')
     assert.ok(Math.abs(cue.voice!.end - k.clock.t - s.level.hazards[0].sign) < 0.12, `${kind} ${cue.voice!.end - k.clock.t}`)
-    k.d.event({ type: 'slip', hazard: 0 }, s); assert.ok(cue.voice!.end - k.clock.t < 0.1, kind)
   }
 })
 test('a danger far away does not shout, and one that is over is silent', () => {
@@ -69,12 +57,8 @@ test('the queen has a tune of her own, and only her catch plays it', () => {
   const tune = (e: GameEvent) => hear(e).effects().filter((h) => h.name.startsWith('flute')).length
   assert.equal(tune({ type: 'catch' }), 4); assert.equal(tune({ type: 'splash', pos: { x: 0, y: 0, z: 0 }, water: true }), 0)
 })
-test('flowers open upward and shut downward', () => {
-  const notes = (sees: boolean) => hear({ type: 'sight', sees }).effects().filter((h) => h.name.startsWith('flute')).map((h) => h.p.note!)
-  const [a, b] = notes(true), [c, d] = notes(false); assert.ok(b > a && d < c)
-})
-test('a picture goal is heard once', () => {
-  const k = desk(), s = still(level('pond', [])); k.d.screen('play'); k.frame(s); s.goals.bananas = true
+test('the last of the four friends is heard once', () => {
+  const k = desk(), s = createGame(WAY[0].level); k.d.screen('play'); s.rush!.caught = 3; k.frame(s); assert.equal(k.named('goal').length, 0); s.rush!.caught = 4
   for (let i = 0; i < 30; i++) k.frame(s)
   assert.equal(k.named('goal').length, 1)
 })
@@ -88,9 +72,9 @@ test('a boss sounds like what he does', () => {
 test('screens change the music, a pause keeps it, and nothing of the game sounds in a menu', () => {
   const k = desk(), s = still(level('river', [])), want = () => k.d.player.wanted
   k.d.screen('title'); assert.equal(want(), 'title'); k.d.screen('map'); assert.equal(want(), 'map')
-  k.frame(s, [{ type: 'throw' }]); assert.equal(k.named('throw').length, 0)
+  k.frame(s, [{ type: 'leap' }]); assert.equal(k.named('release').length, 0)
   k.d.screen('play'); k.frame(s); assert.equal(want(), 'river')
-  k.d.screen('pause'); assert.equal(want(), 'river'); k.d.event({ type: 'throw' }, s); assert.equal(k.named('throw').length, 0)
+  k.d.screen('pause'); assert.equal(want(), 'river'); k.d.event({ type: 'leap' }, s); assert.equal(k.named('release').length, 0)
   k.d.screen('play'); assert.equal(want(), 'river'); k.d.event({ type: 'won' }, s); k.d.screen('result'); assert.equal(want(), 'win')
   for (let i = 0; i < 480; i++) k.frame(null)
   assert.equal(want(), 'after')
@@ -106,8 +90,7 @@ test('a boss has a silence, a voice, and then his music', () => {
   assert.equal(k.d.player.playing, 'beaver')
 })
 test('whole levels never use more than 24 voices, and warnings leave room for the music', () => {
-  const runs = [...(['pond', 'river', 'ocean', 'volcano'] as const).map((p) => () => { const w = new Walk(level(p, ['truck', 'jeep', 'pig', 'trex'])); return { s: w.state, go: () => w.step(1 / 60) } }),
-    ...LEVELS.slice(0, 3).map((l) => () => { const s = createGame(l), act = createPlayer('beginner', 5); return { s, go: () => step(s, act(s)) } })]
+  const runs = WAY.map(({ level }) => () => { const s = createGame(level), act = person(0.6, 0.1, 5, { knows: true }); return { s, go: () => step(s, act(s as Run, 1 / 60)) } })
   for (const make of runs) {
     const k = desk(), { s, go } = make(); k.d.screen('play'); for (let i = 0; i < 70 * 60; i++) k.frame(s, go())
     assert.ok(k.d.voices.most <= 24, String(k.d.voices.most)); assert.deepEqual([...k.missing], [])

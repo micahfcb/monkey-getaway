@@ -1,6 +1,6 @@
 /**
  * What each event sounds like. The type demands a line for every event of the contract, so none can be forgotten.
- * The order of a hop is a sentence: tension, snap, air, grip. Success sings a note of the music, an attempt never does.
+ * Success sings a note of the music, an attempt never does.
  */
 import type { GameEvent, GameState } from "../sim/types.ts";
 import { BOSSES, bossMode } from "./boss.ts";
@@ -11,36 +11,20 @@ import { dance, WET, win } from "./music/pieces.ts";
 
 /** What lasts longer than one event. */
 export type Memory = {
-  /** Clean grabs in a row: each one is a step higher. */
+  /** Clean grabs in a row: each one is the next step of a small pattern. */
   chain: number;
   hazards: Hazards;
 };
 type Of<T extends GameEvent["type"]> = Extract<GameEvent, { type: T }>;
 type Tell = { [T in GameEvent["type"]]: (d: Desk, e: Of<T>, s: GameState, m: Memory) => void };
 
-const TOP = 9;
-/** Three notes up at once when the chain is long: he flies. */
-const flourish = (d: Desk, n: number) => { for (let i = 1; i <= 2; i++) d.step("kalimba", Math.min(10, n + i), { gain: 0.7, delay: 0.07 * i }); };
-
 export const TELL: Tell = {
-  // ------------------------------------------------ the swing
-  pullStart: (d) => { d.say("pull.start", "action"); },
-  pump: (d, e) => { d.say("pump", "action", { rate: 1 + 0.12 * (e.count - 1) }); d.step("marimba", 1 + e.count, { gain: 0.6, group: "action" }); },
-  release: (d, e) => { d.say("release", "action", { rate: 0.88 + 0.24 * e.power, gain: 0.6 + 0.45 * e.power }); if (e.power > 0.45) d.chat("hup"); },
-  takeoff: (d, _e, s) => { const fast = Math.min(1, Math.hypot(s.monkey.vel.x, s.monkey.vel.y, s.monkey.vel.z) / 9); d.say("takeoff", "action", { rate: 0.85 + 0.3 * fast, gain: 0.6 + 0.4 * fast }); if (s.aim.pumps > 0) d.chat("whee", { delay: 0.08 }); },
+  // ------------------------------------------------ the vines
+  /** He takes a vine more than once in a second: a soft pattern below the music, and no climb without an end. */
   grab: (d, e, _s, m) => {
-    if (!e.clean) { d.say("grab.rough", "action"); d.chat("uhoh", { delay: 0.22 }); return; } // the chain waits, it is not lost
-    const n = Math.min(TOP, m.chain++);
-    d.say("grab.clean", "action"); d.step("marimba", n, { gain: 1.05, delay: 0.015 });
-    if (m.chain % 4 === 0) flourish(d, n);
-    if (m.chain % 3 === 2) d.chat("oo", { delay: 0.16 });
+    if (!e.clean) { d.say("grab.rough", "action"); d.chat("uhoh", { delay: 0.22 }); return; } // the pattern waits, it is not lost
+    const n = m.chain++; if (n % 2 === 0) d.say("grab.clean", "action", { gain: 0.4 }); d.step("marimba", [0, 2, 4, 5, 4, 2, 1, 3][n % 8], { gain: 0.38, group: "action" });
   },
-  // ------------------------------------------------ banana and peel
-  eat: (d, e) => { d.say("eat", "action", { delay: 0.1 }); const n = 4 + ((e.bananas + 4) % 5); d.step("kalimba", n, { delay: 0.06 }); d.step("kalimba", Math.min(10, n + 2), { delay: 0.15 }); d.chat("mm", { delay: 0.72 }); },
-  throw: (d) => { d.say("throw", "action"); },
-  noPeel: (d) => { if (d.seldom("noPeel", 0.25)) d.say("peel.none", "action"); },
-  slip: (d, e, s, m) => { const from = m.hazards.slip(s, e.hazard); d.mixer.duck("music", 4, 0.5); d.say("slip", "reward", { from, cut: 16000 }); d.chord("marimba", [79, 74, 70, 67], 0.1, { gain: 0.85, delay: 0.35 }); d.chat("oo", { delay: 0.95 }); },
-  peelBounce: (d, e) => { d.say("peel.off", "action", { from: e.pos }); },
   // ------------------------------------------------ dangers
   sign: (_d, e, s, m) => m.hazards.sign(s, e.hazard),
   active: (_d, e, s, m) => m.hazards.active(s, e.hazard),
@@ -52,11 +36,28 @@ export const TELL: Tell = {
   catch: (d) => { d.hush(4, 0.9); d.say("catch", "action"); QUEEN.forEach((n, i) => { d.step("flute", n, { gain: 1.05, delay: 0.12 + [0, 0.15, 0.3, 0.6][i], length: i === 3 ? 0.9 : 0.2 }); d.step("kalimba", n, { gain: 0.6, delay: 0.12 + [0, 0.15, 0.3, 0.6][i] }); }); },
   splash: (d, e) => { if (!e.water) { d.say("bump", "action", { from: e.pos }); d.speak("oof", { delay: 0.04 }); return; } d.mixer.under(1.3); d.hush(5, 1.1); d.say("splash", "action"); WET.forEach((n, i) => d.step("marimba", n, { gain: 0.75, delay: 0.55 + 0.16 * i + (i === 3 ? 0.06 : 0) })); },
   restart: (d) => { d.mixer.surface(); d.say("restart", "action"); d.speak("brr", { delay: 0.6 }); d.step("kalimba", 4, { gain: 0.7, delay: 0.5 }); },
-  // ------------------------------------------------ the way
-  flag: (d) => { d.say("flag", "reward"); [0, 2, 4, 5].forEach((n, i) => d.step("uke", n, { gain: 1.15, delay: 0.05 + 0.045 * i, length: 1 })); },
-  /** Two notes up and the flowers open, two notes down and they shut. Always the same, because it is a sign. */
-  sight: (d, e) => { d.say(e.sees ? "sight.open" : "sight.shut", "reward"); (e.sees ? [3, 5] : [3, 0]).forEach((n, i) => d.step("flute", n, { gain: 0.6, delay: 0.04 + 0.14 * i, length: 0.25 })); },
-  hint: (d) => { if (!d.seldom("hint", 2)) return; d.say("hint", "reward"); d.say("pals.call", "voice", { delay: 0.35 }); d.step("flute", 4, { gain: 0.55, delay: 0.15, length: 0.3 }); d.step("flute", 6, { gain: 0.6, delay: 0.45, length: 0.7 }); },
+  // ------------------------------------------------ the rush
+  /** One small note for each banana in the air: a line of them is a run upwards. */
+  snack: (d, e) => { d.step("kalimba", 3 + (e.bananas % 6), { gain: 0.6 }); if (e.bananas % 12 === 0) d.say("eat", "action", { delay: 0.05 }); },
+  /** So close! A quick bright pair of notes. */
+  near: (d) => { d.step("uke", 5, { gain: 0.9, length: 0.4 }); d.step("uke", 7, { gain: 0.9, delay: 0.06, length: 0.5 }); },
+  /** Caught! His laugh, and four notes up: the same tune each time, one step higher for each friend. */
+  tag: (d, e) => { d.say("pals.cheer", "voice", { delay: 0.03 }); d.speak("chant", { delay: 0.5 }); [0, 2, 4, 7].forEach((n, i) => d.step("kalimba", n + e.friend, { gain: 1, delay: 0.07 * i })); },
+  // Each of the four moves has its own sound: a swish to the side, one up, one down.
+  lane: (d, e) => { d.say("takeoff", "action", { rate: 1.45, gain: 0.55, pan: 0.35 * e.way }); },
+  leap: (d) => { d.say("release", "action", { rate: 1.1, gain: 0.8 }); d.chat("hup"); },
+  slide: (d) => { d.say("takeoff", "action", { rate: 0.75, gain: 0.7 }); },
+  /** Up over the trees: a big spring, a cry of joy, and a run up to the top. */
+  fling: (d) => { d.hush(4, 1.2); d.say("release", "action", { rate: 0.7, gain: 1.1 }); d.say("grab.clean", "action", { delay: 0.04 }); d.speak("chant", { delay: 0.35 }); [0, 2, 4, 5, 7, 9].forEach((n, i) => d.step("kalimba", n, { gain: 0.9, delay: 0.05 + 0.09 * i })); },
+  /** A vine tears and takes him along. Leaves rush past. */
+  tear: (d, _e, s) => { d.say("beaver.crack", "action", { gain: 0.8 }); if (s.rush?.foe && s.rush.foe.ride >= 0) { d.say("release", "action", { rate: 0.8, gain: 1, delay: 0.05 }); d.speak("oof", { delay: 0.1 }); } },
+  bend: (d) => { d.say("takeoff", "action", { rate: 0.7, gain: 0.8 }); },
+  edge: (d) => { d.say("peel.none", "action", { gain: 0.6 }); },
+  /** Her tune comes back, one step for each note. */
+  crown: (d, e) => { d.hush(4, 0.8); d.say(e.back ? "queen.there" : "eat", "voice"); QUEEN.forEach((n, i) => d.step("flute", n + 2, { gain: 1, delay: 0.1 + 0.12 * i, length: i === 3 ? 0.8 : 0.2 })); [0, 2, 4, 6].forEach((n, i) => d.step("kalimba", n, { gain: 0.8, delay: 0.1 + 0.07 * i })); },
+  /** The last queen has gone: two notes down, and then the heart, see the director. */
+  last: (d) => { d.hush(8, 1.6); [3, 1, 0].forEach((n, i) => d.step("flute", n, { gain: 0.8, delay: 0.1 + 0.24 * i, length: 0.4 })); },
+  lost: (d) => { d.say("pals.cheer", "voice", { gain: 0.7 }); },
   arrive: (d) => { d.hush(4, 1); d.say("grab.clean", "action"); d.say("pals.cheer", "voice", { delay: 0.05 }); d.speak("chant", { delay: 1.35 }); d.player.change(dance, "beat"); },
   won: (d) => { d.player.change(win, "beat"); },
   // ------------------------------------------------ bosses

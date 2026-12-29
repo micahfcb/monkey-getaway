@@ -69,16 +69,19 @@ export function createFall(renderer: WebGLRenderer, quality: Quality) {
   return {
     use(c: Casters): void { casters = c; },
     /** Draws the shade of everything that stands still. Again after a lost graphics context. */
-    bake(scene: Scene, x0: number, z0: number, w: number, d: number): void {
+    bake(scene: Scene, x0: number, z0: number, w: number, d: number): void { for (const _ of this.steps((draw) => draw(), scene, x0, z0, w, d)); },
+    /** The same in four steps, for one picture each. The old shade stays until the last. `bare` gets the drawing and has to show everything around it. */
+    *steps(bare: (draw: () => void) => void, scene: Scene, x0: number, z0: number, w: number, d: number): Generator<void> {
       fallen.uStillArea.value.set(x0, z0, 1 / w, 1 / d);
       const first = target(long / 2, long, false), second = target(long / 2, long, false);
-      ink.color.set(0xff0000); aim(x0, z0, w, d, true); paint(scene, first, SHADE_STILL);
+      try {
+      ink.color.set(0xff0000); aim(x0, z0, w, d, true); bare(() => paint(scene, first, SHADE_STILL)); yield;
       // Second channel: what hangs straight above takes away light of the sky.
-      renderer.autoClear = false; ink.blending = AdditiveBlending; ink.color.set(0x00ff00); aim(x0, z0, w, d, false); paint(scene, first, SHADE_STILL);
-      renderer.autoClear = true; ink.blending = NormalBlending; ink.color.set(0xff0000);
-      quad.material = blur; eye.layers.set(0);
-      const pass = (from: WebGLRenderTarget, to: WebGLRenderTarget, x: number, y: number) => { blur.uniforms.uMap.value = from.texture; blur.uniforms.uStep.value.set(x, y); renderer.setRenderTarget(to); renderer.render(stage, eye); };
-      pass(first, second, 0.045 / w, 0); pass(second, still, 0, 0.045 / d); renderer.setRenderTarget(null); first.dispose(); second.dispose();
+      renderer.autoClear = false; ink.blending = AdditiveBlending; ink.color.set(0x00ff00); aim(x0, z0, w, d, false); bare(() => paint(scene, first, SHADE_STILL));
+      renderer.autoClear = true; ink.blending = NormalBlending; ink.color.set(0xff0000); yield;
+      const pass = (from: WebGLRenderTarget, to: WebGLRenderTarget, x: number, y: number) => { quad.material = blur; eye.layers.set(0); blur.uniforms.uMap.value = from.texture; blur.uniforms.uStep.value.set(x, y); renderer.setRenderTarget(to); renderer.render(stage, eye); renderer.setRenderTarget(null); };
+      pass(first, second, 0.045 / w, 0); yield; pass(second, still, 0, 0.045 / d);
+      } finally { first.dispose(); second.dispose(); }
     },
     /** Leaves the moving shade empty, when the game goes down to low while playing. */
     rest(): void { if (!moving || empty) return; empty = true; renderer.setRenderTarget(moving); renderer.clear(); renderer.setRenderTarget(null); },

@@ -4,7 +4,6 @@
  */
 import { Matrix4, Object3D, Vector3 } from "three";
 import type { HazardSpec, HazardState } from "../../sim/types.ts";
-import { BOAT, PEELS } from "../../sim/tuning.ts";
 import { toView, turn, type Kit } from "../kit.ts";
 import type { Frame, Setup } from "../parts.ts";
 import { clamp, mix, random, smooth } from "../random.ts";
@@ -17,6 +16,8 @@ const SEEN = 42, AXLE = 0.95, WHEEL = 0.37;
 /** Roof of the jeep, where the basket stands, and how deep it lies in the water: the ring is at the surface. */
 const ROOF = new Matrix4().makeTranslation(0, 2.07, -0.36), DEEP = 0.7, RING = 0.72;
 /** Seconds that a banana needs from the roof into his arms, and the pause between two. */
+/** Seconds after a slip: it spins, swims, dives under, and is gone. */
+const BOAT = { spin: 1.4, dive: 7.8, away: 9 };
 const FLY = 0.75, NEXT = 0.09;
 const nearest = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -67,9 +68,9 @@ export function createDrivers(kit: Kit, box: Toybox, extras: Toybox, setup: Setu
     if (!h.afloat) {
       // It spins on the peel, once around and a half. Still on land when it ends: it goes out like a cushion.
       const ground = Math.max(0, kit.height(h.pos.x, h.pos.z)), dry = h.pos.y < 0.05 ? ground : 0, y = Math.max(h.pos.y + dry, d.y - 9 * dt); d.y = y; d.wheel += 30 * dt;
-      root.position.set(h.pos.x, y, -h.pos.z); root.rotation.set(0.22 * Math.sin(t * 9) * calm - d.pitch * (1 - smooth(0, 0.3, t)), d.yaw + t * 11 * (1 - 0.3 * t), 0.3 * Math.sin(t * 11) * calm, "YXZ"); pose(d, 1 - smooth(0.95, PEELS.spin, t), 0.14 * Math.sin(t * 16) * calm, 0.12); rig.show(t < PEELS.spin); ring.show(false); return;
+      root.position.set(h.pos.x, y, -h.pos.z); root.rotation.set(0.22 * Math.sin(t * 9) * calm - d.pitch * (1 - smooth(0, 0.3, t)), d.yaw + t * 11 * (1 - 0.3 * t), 0.3 * Math.sin(t * 11) * calm, "YXZ"); pose(d, 1 - smooth(0.95, BOAT.spin, t), 0.14 * Math.sin(t * 16) * calm, 0.12); rig.show(t < BOAT.spin); ring.show(false); return;
     }
-    const s = (d.swims += dt), dives = clamp((t - BOAT.dive) / Math.max(0.1, PEELS.away - BOAT.dive)), settled = 1 - Math.exp(-3 * s);
+    const s = (d.swims += dt), dives = clamp((t - BOAT.dive) / (BOAT.away - BOAT.dive)), settled = 1 - Math.exp(-3 * s);
     // First it goes under, then it comes up and bobs. Then the nose turns down the river.
     const deep = DEEP + 0.75 * Math.exp(-2.6 * s) * Math.cos(s * 6.5) * -1 * smooth(0, 0.12, s) + 0.55 * Math.exp(-5 * s), sway = f.time * 2.1 + d.index; d.yaw += nearest(turn(0) + 0.3 * Math.sin(f.time * 0.9 + d.index) * calm - d.yaw) * (1 - Math.exp(-1.6 * dt)) * settled; d.wheel += mix(26, 5, settled) * dt;
     root.position.set(h.pos.x, Math.min(0, h.pos.y) - deep + 0.05 * Math.sin(sway) * calm, -h.pos.z); root.rotation.set((-0.10 + 0.05 * Math.sin(sway * 0.8)) * settled * calm + 0.75 * smooth(0, 0.5, dives), d.yaw, (0.07 * Math.sin(sway * 1.3) + 0.35 * Math.exp(-3 * s) * Math.sin(s * 9)) * calm, "YXZ");

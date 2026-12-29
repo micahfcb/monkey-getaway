@@ -5,7 +5,7 @@ All sound is original and made by code, in a worker, while the title is on. No f
 | File | What it owns |
 | --- | --- |
 | `index.ts` | `createAudio()`: the first touch, sleep and wake, which packs of sounds are made when |
-| `director.ts` | What the game says between two events: screens, music, the pull, picture goals |
+| `director.ts` | What the game says between two events: screens, music, the wind, the last friend |
 | `events.ts` | One line for each `GameEvent`. The type refuses a missing one |
 | `hazards.ts`, `boss.ts` | Dangers by distance, and what a boss does |
 | `desk.ts` | The ways to make a sound: distance, voice, notes in the key of the music |
@@ -26,4 +26,4 @@ The game calls `unlock()` in the first tap, `screen()` when a screen opens, `eve
 ## Check it
 
 - `node --test tests/audio*.test.ts`
-- `npx vite`, then `/src/dev/sound.html`: a button for each sound. It is silent on this computer without `?sound=1`. In its console: `await lab.real("beginner", 5)` plays a round by the real rules, `lab.session()`, `lab.tunes()`, `lab.events()`, `lab.warnings()`. Goals: near -18 LUFS, peak under -1 dB, a warning 6 dB over the music from 1 to 4 kHz.
+- `npx vite`, then `/src/dev/sound.html`: a button for each sound. It is silent on this computer without `?sound=1`. In its console: `await lab.real(0)` plays the first place by the real rules, `lab.tunes()`, `lab.events()`, `lab.warnings()`. Goals: near -18 LUFS, peak under -1 dB, a warning 6 dB over the music from 1 to 4 kHz.

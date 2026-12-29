@@ -6,9 +6,11 @@ import { copyInto, copyOf, step, STEP } from '../sim/index.ts'
 export const MOST_STEPS = 4
 /** After a pause the clock comes back to full speed in this time. */
 const WAKE = 0.7
-/** Hit stop: the clock almost stands still for a moment, and the rules stay the same. Seconds. Only successes and hits have one. */
-const STOPS: Partial<Record<GameEvent['type'], number>> = { grab: 0.04, slip: 0.06, bump: 0.08, bossHit: 0.1 }
+/** Hit stop: the clock almost stands still for a moment, and the rules stay the same. Seconds. Only hits have one: a grab must not, because he goes on at one speed. */
+const STOPS: Partial<Record<GameEvent['type'], number>> = { bump: 0.08, bossHit: 0.1 }
 const STOP_SPEED = 0.06
+/** After the stop of a hit on a boss everything is slow for so many seconds: it is the best moment of the fight. */
+const SLOW = 0.6, SLOW_SPEED = 0.35
 
 export type LoopParts = {
   state: GameState
@@ -37,7 +39,7 @@ export type Loop = {
 
 export function createLoop({ state, read, draw, event, hold, onHidden }: LoopParts, clock: Clock = browser): Loop {
   const before = copyOf(state)
-  let handle = 0, last = 0, rest = 0, running = false, dead = false, awake = WAKE, stop = 0, stops = true
+  let handle = 0, last = 0, rest = 0, running = false, dead = false, awake = WAKE, stop = 0, slow = 0, stops = true
 
   const frame = (dt: number) => {
     if (dead) return
@@ -46,7 +48,9 @@ export function createLoop({ state, read, draw, event, hold, onHidden }: LoopPar
       awake = Math.min(WAKE, awake + dt)
       const held = Math.min(stop, dt)
       stop -= held
-      rest += (held * STOP_SPEED + (dt - held)) * wake
+      const slowly = Math.min(slow, dt - held)
+      slow -= slowly
+      rest += (held * STOP_SPEED + slowly * SLOW_SPEED + (dt - held - slowly)) * wake
       const steps = Math.min(MOST_STEPS, Math.floor(rest / STEP + 1e-6))
       // What a slow device could not do is forgotten.
       rest = Math.max(0, Math.min(rest - steps * STEP, STEP * 0.999))
@@ -54,7 +58,7 @@ export function createLoop({ state, read, draw, event, hold, onHidden }: LoopPar
         copyInto(before, state)
         for (const e of step(state, read(STEP), STEP)) {
           // Stops never add up: the longest one counts.
-          if (stops) stop = Math.max(stop, STOPS[e.type] ?? 0)
+          if (stops) { stop = Math.max(stop, STOPS[e.type] ?? 0); if (e.type === 'bossHit') slow = SLOW }
           event(e, state)
           // He is somewhere else at once: nothing to blend.
           if (e.type === 'restart') copyInto(before, state)
@@ -83,7 +87,7 @@ export function createLoop({ state, read, draw, event, hold, onHidden }: LoopPar
   return {
     get running() { return running },
     run, frame,
-    setReducedMotion(on) { stops = !on; if (on) stop = 0 },
+    setReducedMotion(on) { stops = !on; if (on) stop = slow = 0 },
     dispose() {
       running = false; dead = true
       clock.cancel(handle)

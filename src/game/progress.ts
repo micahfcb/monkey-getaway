@@ -1,91 +1,69 @@
 /** What is kept between visits. Pure functions, so it can be tested without a page. */
-import type { BossId, GameState, Level, MonkeyId, Settings } from '../sim/types.ts'
-import { LEVELS } from '../sim/index.ts'
-import { clamp } from '../sim/math.ts'
+import type { GameState, MonkeyId, Settings } from '../sim/types.ts'
+import { FRIEND_OF, MONKEYS, MORE, WAY, type Stop } from '../sim/rush/way.ts'
+import { FRIEND } from '../sim/rush/tuning.ts'
 import { createStore } from '../store.js'
 
-export type Goals = GameState['goals']
+/** The three prizes of a place: he got through, he caught all four friends, and no queen had to save him. Each one stays, also when a later run is worse. A boss has no friends to catch. */
+export type Prizes = { through: boolean; friends: boolean; queens: boolean }
+/** `bananas`: the most of one run. */
+export type Best = Prizes & { bananas: number }
 export type Progress = {
-  /** Best result per finished level, by level id. */
-  levels: Record<string, { goals: Goals; bananas: number }>
-  /** Friends who were saved and can be played. Ya Ya Ya is always there. */
+  /** By level id. Whoever is in here has got through. */
+  done: Record<string, Best>
+  /** Friends who can be played. Ya Ya Ya is always there. */
   monkeys: MonkeyId[]
   monkey: MonkeyId
-  /** Level that was played last, by its place in LEVELS. */
-  last: number
-  /** From 0 to 1. It only fades the aim help. */
-  skill: number
   settings: Settings
-  /** A boss who was met and is not beaten yet, and the stage that was reached. Play can go on right there. */
-  stages: Partial<Record<BossId, 1 | 2 | 3>>
-  /** Things that a hand has shown once. */
-  shown: { pull: boolean; peel: boolean }
 }
-export const fresh = (): Progress => ({
-  levels: {}, monkeys: ['yaya'], monkey: 'yaya', last: 0, skill: 0,
-  settings: { music: true, sound: true, reducedMotion: false }, stages: {}, shown: { pull: false, peel: false },
-})
+export const fresh = (): Progress => ({ done: {}, monkeys: ['yaya'], monkey: 'yaya', settings: { music: true, sound: true, reducedMotion: false } })
 
-const BOSSES: BossId[] = ['beaver', 'loop', 'soccer', 'poop']
-const MONKEYS: MonkeyId[] = ['yaya', 'tiny', 'long', 'heavy', 'bouncy']
 const things = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {})
-const number = (x: unknown, least: number, most: number, other: number) => (Number.isFinite(x) ? clamp(x as number, least, most) : other)
-
+const number = (x: unknown, most: number): number => (Number.isFinite(x) ? Math.min(most, Math.max(0, x as number)) : 0)
 /** Puts every value right by itself: a save with one broken value loses only that one. */
 export function repaired(raw: unknown): Progress {
-  const s = things(raw), base = fresh(), settings = things(s.settings), shown = things(s.shown), stages = things(s.stages), levels: Progress['levels'] = {}
-  for (const [id, value] of Object.entries(things(s.levels))) {
-    const l = things(value), g = things(l.goals)
-    levels[id] = { goals: { friends: true, bananas: g.bananas === true, hiddenWay: g.hiddenWay === true }, bananas: number(l.bananas, 0, 9999, 0) }
-  }
-  const saved = Array.isArray(s.monkeys) ? s.monkeys : [], monkeys = MONKEYS.filter((m) => m === 'yaya' || saved.includes(m))
-  const on = (v: unknown, other: boolean) => (typeof v === 'boolean' ? v : other)
-  return {
-    levels, monkeys, monkey: monkeys.includes(s.monkey as MonkeyId) ? (s.monkey as MonkeyId) : 'yaya',
-    last: Math.round(number(s.last, 0, LEVELS.length - 1, 0)), skill: number(s.skill, 0, 1, 0),
-    settings: { music: on(settings.music, base.settings.music), sound: on(settings.sound, base.settings.sound), reducedMotion: on(settings.reducedMotion, base.settings.reducedMotion) },
-    stages: Object.fromEntries(BOSSES.filter((b) => [1, 2, 3].includes(stages[b] as number)).map((b) => [b, stages[b]])),
-    shown: { pull: shown.pull === true, peel: shown.peel === true },
-  }
+  const s = things(raw), base = fresh(), settings = things(s.settings), done: Progress['done'] = {}, saved = Array.isArray(s.monkeys) ? s.monkeys : []
+  for (const [id, value] of Object.entries(things(s.done))) { const b = things(value); done[id] = { through: true, friends: b.friends === true, queens: b.queens === true, bananas: number(b.bananas, 9999) } }
+  // A friend whose boss is beaten is free, whatever the list says.
+  const monkeys = MONKEYS.filter((m) => m === 'yaya' || saved.includes(m) || WAY.some((x) => x.boss && FRIEND_OF[x.boss] === m && x.level.id in done))
+  const on = (key: keyof Settings) => (typeof settings[key] === 'boolean' ? (settings[key] as boolean) : base.settings[key])
+  return { done, monkeys, monkey: monkeys.find((m) => m === s.monkey) ?? 'yaya', settings: { music: on('music'), sound: on('sound'), reducedMotion: on('reducedMotion') } }
 }
 
-const store = createStore(fresh(), { validate: repaired })
+/** Everything goes, but the switches stay as they are. */
+export const erased = (p: Progress): Progress => ({ ...fresh(), settings: p.settings })
+/** The first version was another game. So everybody begins again, and only the switches come along. Its save stays where it is, and nothing else reads it. */
+const FIRST_VERSION = 'monkey-getaway:v1'
+export const openStore = (storage?: Storage) => createStore(erased(createStore(fresh(), { key: FIRST_VERSION, storage, validate: repaired }).load() as Progress), { storage, validate: repaired })
+const store = openStore()
 export const loadProgress = (): Progress => store.load() as Progress
 /** False when the browser could not keep it. The game goes on with the copy in memory. */
 export const saveProgress = (p: Progress): boolean => store.save(p)
 
-/** The first level is open, and each finished level opens the next one. A finished level stays open. */
-export const isOpen = (p: Progress, index: number, levels: Level[] = LEVELS): boolean =>
-  index >= 0 && index < levels.length && (index === 0 || levels[index].id in p.levels || levels[index - 1].id in p.levels)
-/** Where the big play button leads: the first level that is open and not finished, or the last one played. */
-export const nextLevel = (p: Progress, levels: Level[] = LEVELS): number => {
-  const i = levels.findIndex((l, k) => !(l.id in p.levels) && isOpen(p, k, levels))
-  return i < 0 ? Math.min(p.last, levels.length - 1) : i
+/** So many places are open: all that he got through, and the next one. */
+export function openStops(p: Progress, way: readonly Stop[] = WAY): number {
+  const last = way.reduce((n, x, i) => (x.level.id in p.done ? i + 1 : n), 0)
+  return Math.min(way.length, last + 1)
 }
-
-/** Call it when a boss appears and after each stage. The same object comes back when nothing is new. */
-export function afterStage(p: Progress, { boss }: GameState): Progress {
-  return !boss || (p.stages[boss.id] ?? 0) >= boss.stage ? p : { ...p, stages: { ...p.stages, [boss.id]: boss.stage } }
+/** Where the way goes on: the first place that he has not got through. `way.length` when there is none. */
+export const nextStop = (p: Progress, way: readonly Stop[] = WAY): number => { const i = way.findIndex((x) => !(x.level.id in p.done)); return i < 0 ? way.length : i }
+/**
+ * What hangs on the map, from the first pond on. `clear`: so many are uncovered. `last`: the last one that hangs there. Behind the uncovered ones it is one
+ * cover, and nothing says what is under it. As long as more places will come (`more`), the end is a hoop that somebody still sews on.
+ */
+export function onMap(p: Progress, way: readonly Stop[] = WAY, more = MORE): { clear: number; last: number } {
+  const all = way.length + (more ? 1 : 0), clear = Math.min(all, openStops(p, way) + (nextStop(p, way) === way.length ? 1 : 0))
+  return { clear, last: Math.min(all - 1, clear) }
 }
+/** A place where a prize is still missing. He has got through all of them. */
+export const missingStop = (p: Progress, way: readonly Stop[] = WAY): number => Math.max(0, way.findIndex((x) => { const b = p.done[x.level.id]; return !b?.queens || (!x.boss && !b.friends) }))
 
-/** Share of hops that missed. Fewer misses mean more skill, and less help. */
-const LEARN = 0.35, SURE = 0.03, LOST = 0.35
+export const prizesOf = ({ rush, stats }: GameState): Prizes => ({ through: true, friends: rush!.caught === FRIEND.all, queens: stats.misses === 0 })
+/** A level or a boss is won. A boss sets his friend free. */
 export function afterWin(p: Progress, state: GameState): Progress {
-  const { level, goals, bananas, stats } = state, stages = { ...p.stages }, best = p.levels[level.id]
-  const missed = stats.misses / Math.max(1, stats.hops), now = clamp((LOST - missed) / (LOST - SURE), 0, 1)
-  if (level.boss) delete stages[level.boss]
+  const { level } = state, best = p.done[level.id], won = prizesOf(state), friend = level.boss && FRIEND_OF[level.boss]
   return {
-    ...p, stages, last: Math.max(0, LEVELS.findIndex((l) => l.id === level.id)),
-    levels: {
-      ...p.levels,
-      [level.id]: {
-        goals: { friends: true, bananas: goals.bananas || !!best?.goals.bananas, hiddenWay: goals.hiddenWay || !!best?.goals.hiddenWay },
-        bananas: Math.max(bananas, best?.bananas ?? 0),
-      },
-    },
-    // It falls faster than it rises.
-    skill: clamp(p.skill + (now - p.skill) * (now > p.skill ? LEARN : 0.6), 0, 1),
+    ...p, monkeys: friend ? MONKEYS.filter((m) => m === friend || p.monkeys.includes(m)) : p.monkeys,
+    done: { ...p.done, [level.id]: { through: true, friends: won.friends || !!best?.friends, queens: won.queens || !!best?.queens, bananas: Math.max(state.bananas, best?.bananas ?? 0) } },
   }
 }
-/** Everything goes, but the switches stay as they are. */
-export const erased = (p: Progress): Progress => ({ ...fresh(), settings: p.settings })

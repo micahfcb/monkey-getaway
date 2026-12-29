@@ -1,6 +1,6 @@
 /** The friends on the bank: they wave until he comes, and then they all dance. */
 import { Vector3 } from "three";
-import type { GameState } from "../../sim/types.ts";
+import type { GameState, MonkeyId } from "../../sim/types.ts";
 import type { Kit } from "../kit.ts";
 import type { Frame } from "../parts.ts";
 import * as act from "./acts.ts";
@@ -11,8 +11,8 @@ import { Follower, newPose, rest } from "./pose.ts";
 
 const v = new Vector3();
 export class Friend {
-  readonly figure: Figure; private manner: Manner; private off: number; private goal = newPose(); private follow = new Follower(); private alive: Alive; private ground = new Vector3(); private odd = 0; private saved = 0; private here = 0;
-  constructor(figure: Figure, manner: Manner, off: number) { this.figure = figure; this.manner = manner; this.off = off; this.alive = new Alive(off); }
+  readonly figure: Figure; readonly name: MonkeyId; private manner: Manner; private off: number; private goal = newPose(); private follow = new Follower(); private alive: Alive; private ground = new Vector3(); private odd = 0; private saved = 0; private here = 0;
+  constructor(figure: Figure, name: MonkeyId, manner: Manner, off: number) { this.figure = figure; this.name = name; this.manner = manner; this.off = off; this.alive = new Alive(off); }
 
   /** x, z: his place in the axes of the rules. */
   stand(kit: Kit, x: number, z: number): void {

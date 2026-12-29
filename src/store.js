@@ -7,7 +7,7 @@
 // If storage is blocked or full (private mode, quota), the app keeps working
 // for the session with an in-memory copy.
 
-export const STORAGE_KEY = 'monkey-getaway:v1';
+export const STORAGE_KEY = 'monkey-getaway:v2';
 
 function browserStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }

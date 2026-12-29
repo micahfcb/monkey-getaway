@@ -1,0 +1,59 @@
+/**
+ * What the jungle knows about a way, and how its sections follow each other. No rules, no drawing: only numbers.
+ * Axes of the rules: x right, y up, z forward, in metres.
+ */
+import { mix, smooth } from "../random.ts";
+
+/**
+ * One picture of the way. It lasts until the next one begins.
+ *   dense     roof of leaves, dark green sides, shafts of light
+ *   clearing  open sky, low bushes, a view to the hills
+ *   tunnel    hoops of leaves close over the way, and the light stands at the end
+ *   trunk     a giant has fallen over the river. It lies high over all paths, and vines hang from it
+ *   roots     old roots reach over the water from both banks and meet: a row of gates
+ */
+export type Section = { from: number; kind: "dense" | "clearing" | "tunnel" | "trunk" | "roots" };
+export type Spot = { x: number; z: number; r: number };
+export type JungleInput = {
+  seed: number;
+  /** The course line: middle of the way and how many paths it has, every few metres, from the start to behind the goal. */
+  line: { z: number; x: number; paths: number }[];
+  /** Metres from one path to the next. */
+  pathWidth: number;
+  /** Where each vine is tied. Vines of one row have the same z. */
+  vines: { x: number; y: number; z: number }[];
+  sections: Section[];
+  /** Dangers that stand on the way. A soft light falls behind each, so that its outline is clear from far away. */
+  dangers: { x: number; z: number }[];
+  /** Places that stay free on the ground: dangers that wait on the bank, the friends at the goal. */
+  keep: Spot[];
+};
+
+/** How much there is of everything, 0 to 1. `roof`: leaves over the way. `wall`: height of the sides. `gloom`: how much sun is lost under the leaves. `trees`: great trees that carry vines. */
+export type Mood = { roof: number; wall: number; gloom: number };
+const MOOD: Record<Section["kind"], Mood> = {
+  dense: { roof: 1, wall: 1, gloom: 1 },
+  clearing: { roof: 0, wall: 0.3, gloom: 0 },
+  tunnel: { roof: 0.25, wall: 1, gloom: 1 },
+  trunk: { roof: 0.15, wall: 0.75, gloom: 0.45 },
+  roots: { roof: 0.5, wall: 0.85, gloom: 0.8 },
+};
+/** Metres in which one section becomes the next. The lighter one of two gets all of its own length: the jungle opens before a clearing begins, and closes only after its end. So no high bush looks into it. */
+const BLEND = 22, INTO = 3;
+
+export const kindAt = (sections: Section[], z: number): Section["kind"] => { let kind = sections[0].kind; for (const s of sections) if (z >= s.from) kind = s.kind; return kind; };
+
+export type Way = { middle(z: number): number; /** Half of the zone in which nothing of the jungle may stand or hang low. */ half(z: number): number; mood(z: number): Mood; z0: number; z1: number };
+export function wayOf({ line, pathWidth, sections }: JungleInput): Way {
+  const at = (z: number) => { let i = 1; while (i < line.length - 1 && line[i].z < z) i++; return { a: line[i - 1], b: line[i], t: Math.min(1, Math.max(0, (z - line[i - 1].z) / (line[i].z - line[i - 1].z || 1))) }; };
+  return {
+    z0: line[0].z, z1: line[line.length - 1].z,
+    middle(z) { const { a, b, t } = at(z); return mix(a.x, b.x, t); },
+    half(z) { const { a, b, t } = at(z); return ((mix(a.paths, b.paths, t) - 1) / 2) * pathWidth + 1.8; },
+    mood(z) {
+      let was = MOOD[sections[0].kind], m = was;
+      for (const s of sections.slice(1)) { const n = MOOD[s.kind], opens = n.wall < was.wall, t = opens ? smooth(s.from - BLEND, s.from + INTO, z) : smooth(s.from - INTO, s.from + BLEND, z); was = n; if (t > 0) m = { roof: mix(m.roof, n.roof, t), wall: mix(m.wall, n.wall, t), gloom: mix(m.gloom, n.gloom, t) }; }
+      return m;
+    },
+  };
+}

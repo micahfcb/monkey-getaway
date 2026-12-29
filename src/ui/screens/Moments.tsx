@@ -1,60 +1,76 @@
-/** The moments between playing: the result, a new friend, the boss who shows himself, loading, a turned device, and trouble. */
+/** The moments between playing: the result, loading, a turned device, and trouble. */
 import { useContext, useEffect, useState, type CSSProperties } from 'react'
-import type { Goals } from '../../game/progress.ts'
+import type { Best, Prizes } from '../../game/progress.ts'
 import type { BossId, MonkeyId } from '../../sim/types.ts'
-import { Badge, Garland, GOALS, Hang, Label, Page, Press, Sounds } from '../parts.tsx'
+import { Badge, Garland, Hang, Label, Page, Press, prizesOfPlace, Sounds, Unwrap } from '../parts.tsx'
 import { Pic, type PicName } from '../pic.tsx'
 import { Told, useTold } from '../Told.tsx'
-import { BOSS_NAMES, goalLine, MONKEY_NAMES, WORDS } from '../words.ts'
+import { speak } from '../voice.ts'
+import { GIFT_LINES, MONKEY_NAMES, prizeLine, WORDS } from '../words.ts'
 
-/** Seconds until the first badge is sewn on, and between two of them. */
-const FIRST = 0.75, NEXT = 0.55
-export function Result({ goals, bananas, best, goal, visit, onNext, onAgain, onMap }: { goals: Goals; bananas: number; best: number; goal: number; /** Only the boss was visited: there was no way with bananas to win badges on. */ visit?: boolean; onNext(): void; onAgain(): void; onMap(): void }) {
-  const play = useContext(Sounds), kinds = visit ? GOALS.slice(0, 1) : GOALS, got = kinds.map((k) => (k === 'friends' ? goals.friends : k === 'bananas' ? goals.bananas : goals.hiddenWay)), [quick, setQuick] = useState(false), { told, tell, hop } = useTold()
+/** Seconds until the first prize is sewn on, between two of them, and until the new friend is unwrapped (the same as in the style sheet). */
+const FIRST = 0.35, NEXT = 0.32, FOUND = 1.5
+export type ResultProps = {
+  boss?: BossId
+  /** Won in this run, and the best that is saved now. */
+  won: Prizes; best: Best
+  bananas: number
+  /** More than ever before on this way. */
+  record: boolean
+  /** How many of the four he caught. */
+  friends: number
+  /** The boss had him in a cage, and now he can be played. */
+  newFriend: MonkeyId | null
+  onNext(): void; onAgain(): void; onMap(): void
+  /** He plays on as this friend. */
+  onChoose(who: MonkeyId): void
+}
+/** Short: what he won, and one big button to the next place. */
+export function Result({ boss, won, best, bananas, record, friends, newFriend, onNext, onAgain, onMap, onChoose }: ResultProps) {
+  const play = useContext(Sounds), kinds = prizesOfPlace(boss), [quick, setQuick] = useState(false), [chosen, setChosen] = useState(false), { told, tell, hop } = useTold()
   useEffect(() => {
     if (quick) return
-    const clocks = got.flatMap((g, i) => (g ? [setTimeout(() => play('star'), (FIRST + i * NEXT) * 1000 + 160)] : []))
+    const clocks = kinds.flatMap((k, i) => (won[k] ? [setTimeout(() => play('star'), (FIRST + i * NEXT) * 1000 + 160)] : []))
+    if (newFriend) clocks.push(setTimeout(() => { play('unlock'); speak(`${WORDS.newFriend} ${MONKEY_NAMES[newFriend]}!`, 0, true) }, FOUND * 1000))
     return () => clocks.forEach(clearTimeout)
   }, [quick])
+  // Two prizes of a boss hang wide apart: his friend is between them.
+  const wide = newFriend ? 47 : 33
   return (
     <Page name="result" onPointerDown={() => setQuick(true)}>
       <Garland />
-      {kinds.map((k, i) => { const line = goalLine(k, got[i], goal, best); return <Hang key={k} x={visit ? 0 : (i - 1) * 33} drop={i === 1 || visit ? 16 : 13} size={30} late={i * 0.08}><Badge kind={k} got={got[i]} late={quick ? 0 : FIRST + i * NEXT} line={line} hop={hop(k)} onTap={() => tell(k, line)} />{k === 'bananas' && <Label className="tally">{bananas} / {goal}</Label>}</Hang> })}
+      {newFriend && (
+        <Hang x={0} drop={9} size={42}>
+          <Press pic={`face-${newFriend}`} label={`${WORDS.newFriend} ${MONKEY_NAMES[newFriend]}`} sound="unlock" className={`found ${hop('friend')}`} onTap={() => { setChosen(true); onChoose(newFriend); tell('friend', GIFT_LINES[newFriend]) }}><Unwrap />{chosen && <Pic name="pip-on" className="mark" />}</Press>
+          <p className="ribbon"><Pic name="ribbon" /><span>{MONKEY_NAMES[newFriend]}</span></p>
+        </Hang>
+      )}
+      {kinds.map((k, i) => {
+        const line = prizeLine(k, best, boss)
+        return (
+          <Hang key={k} x={(i - (kinds.length - 1) / 2) * wide * (newFriend ? 2 : 1)} drop={kinds.length === 3 && i === 1 ? 16 : 13} size={30} late={i * 0.06}>
+            {/* One from an earlier run is there at once. One of this run is sewn on. */}
+            <Badge kind={k} got={best[k]} late={!won[k] ? undefined : quick ? 0 : FIRST + i * NEXT} line={line} hop={hop(k)} onTap={() => tell(k, line)} />
+            {k === 'through' && !boss && <Label className="tally"><Pic name="banana" className="what" />{bananas}{record && <Pic name="pip-on" className="mark" />}</Label>}
+            {k === 'friends' && <Label className="tally">{friends} / 4</Label>}
+          </Hang>
+        )
+      })}
       <Told told={told} />
-      <Press pic="go-next" label={WORDS.next} main className="big start" onTap={onNext} />
-      <Press pic="b-map" label={WORDS.map} sound="back" className="low one" onTap={onMap} /><Press pic="b-again" label={WORDS.again} className="low two" onTap={onAgain} />
+      <Press pic="b-map" label={WORDS.map} sound="back" className="thumb left" onTap={onMap} />
+      <Press pic="b-again" label={WORDS.again} className="thumb beside" onTap={onAgain} />
+      <Press pic="go-next" label={WORDS.next} main className="thumb right on" onTap={onNext} />
     </Page>
   )
 }
-
-export function Friend({ who, onPlay, onNext }: { who: MonkeyId; onPlay(): void; onNext(): void }) {
-  const play = useContext(Sounds)
-  useEffect(() => { const c = setTimeout(() => play('unlock'), 900); return () => clearTimeout(c) }, [play])
-  return (
-    <Page name="friend-page">
-      <div className="veil" /><Garland />
-      <Hang x={0} drop={9} size={48}><span className="badge"><Pic name={`face-${who}-off` as PicName} /><Pic name={`face-${who}`} className="on lands" style={{ animationDelay: '.9s' }} /></span></Hang>
-      <p className="ribbon"><Pic name="ribbon" /><span>{WORDS.newFriend}</span></p>
-      <Label long className="name">{MONKEY_NAMES[who]}</Label>
-      <Press pic="go-play" label={`${WORDS.play} ${MONKEY_NAMES[who]}`} main className="big start" onTap={onPlay} />
-      <Press pic="b-map" label={WORDS.map} className="low one" onTap={onNext} />
-    </Page>
-  )
-}
-
-export const Reveal = ({ boss, onSkip }: { boss: BossId; onSkip(): void }) => (
-  <Page name="reveal" onPointerDown={onSkip}>
-    <div className="banner"><Pic name={`hoop-${boss}`} className="hoop" /><p className="ribbon"><Pic name="ribbon" /><span>{BOSS_NAMES[boss]}</span></p></div>
-  </Page>
-)
 
 const STITCHES = 30
-/** A patch is sewn on while the place gets ready. Every stitch is real progress. */
-export const Loading = ({ done, pic = 'face-yaya', clear }: { done: number; pic?: PicName; /** The world is behind it already. */ clear?: boolean }) => {
+/** A patch is sewn on while the place gets ready. Every stitch is real progress. `opens`: the place is new, so its cover opens here. */
+export const Loading = ({ done, pic = 'face-yaya', opens }: { done: number; pic?: PicName; opens?: boolean }) => {
   const n = Math.round(done * STITCHES)
   return (
-    <Page name={`loading ${clear ? 'clear' : ''}`} role="progressbar" aria-label={WORDS.loading} aria-valuenow={Math.round(done * 100)}>
-      <div className="patch"><Pic name={pic} className="what" />
+    <Page name={`loading ${opens ? 'opens' : ''}`} role="progressbar" aria-label={WORDS.loading} aria-valuenow={Math.round(done * 100)}>
+      <div className="patch"><Pic key={pic} name={pic} className="what" />{opens && <Unwrap />}
         {Array.from({ length: STITCHES }, (_, i) => <span key={i} className={`stitch ${i < n ? 'on' : ''}`} style={{ '--a': `${(i * 360) / STITCHES}deg` } as CSSProperties}><Pic name="stitch" /></span>)}
         <span className="needle" style={{ '--a': `${(n * 360) / STITCHES}deg` } as CSSProperties}><Pic name="needle" /></span>
       </div>

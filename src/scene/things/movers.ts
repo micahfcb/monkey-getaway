@@ -33,10 +33,10 @@ type Jumper = { rig: Rig; spec: HazardSpec; index: number; thrower: Rig | null; 
 
 export function createMovers(kit: Kit, box: Toybox, setup: Setup) {
   const all: (Jumper | null)[] = setup.level.hazards.map((spec, index) => {
-    // Jeeps on a bridge belong to drivers.ts, and a boss who rolls by to cast/.
-    if (spec.bridge !== undefined || spec.guest) return null;
+    // Jeeps on a bridge belong to drivers.ts, what a boss throws to his den, hay rolls to rushtoys.ts, and a boss who rolls by to cast/.
+    if (spec.bridge !== undefined || spec.guest || spec.kind === "thrown" || spec.rolls) return null;
     const thrown = spec.kind === "ball" || spec.kind === "rock", rig = box.make(spec.kind); let thrower: Rig | null = null;
-    if (spec.kind === "ball") {
+    if (spec.kind === "ball" && !spec.still) {
       thrower = box.make("trex"); const a = Math.atan2(spec.to.x - spec.from.x, spec.to.z - spec.from.z), others = setup.level.hazards.filter((h) => h !== spec).flatMap((h) => [h.from, h.to]);
       // Behind the start of the throw. When a truck waits there too, it steps aside.
       const spots = [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7].map((side) => { const x = spec.from.x - Math.sin(a + side) * 1.9, z = spec.from.z - Math.cos(a + side) * 1.9; return { x, z, room: Math.min(3.2, ...others.map((o) => Math.hypot(o.x - x, o.z - z))) }; }), { x, z } = spots.reduce((m, s) => (s.room > m.room + 0.1 ? s : m));
@@ -70,7 +70,7 @@ export function createMovers(kit: Kit, box: Toybox, setup: Setup) {
       if (!j.seen) { j.yaw = want; j.seen = true; } j.yaw += nearest(want - j.yaw) * (1 - Math.exp(-(h.phase === "sign" ? 14 : t > 0.45 ? 5 : 0) * f.dt));
     }
     const moving = nearest(turn(Math.atan2(h.vel.x, h.vel.z)) - j.yaw); if (h.phase === "active" && Math.hypot(h.vel.x, h.vel.z) > 1) j.yaw += moving * (1 - Math.exp(-18 * f.dt));
-    let squash = 0, pitch = 0, roll = 0, spin = 0, size = 1, drop = 0, speed = 0, away = 0, swing = 0, spread = 0, nod = 0;
+    let squash = 0, pitch = 0, roll = 0, spin = 0, size = 1,  drop = 0, speed = 0, away = 0, swing = 0, spread = 0, nod = 0;
     if (h.phase === "away") {
       // The landing swings out like a cushion on springs. After a slide it pops up again.
       squash = 0.34 * Math.exp(-4.6 * t) * Math.cos(13 * t); if (j.last === "slipped") j.puff = 1; if (j.puff > 0) { size = t < 0.5 ? smooth(0, 0.28, t) * (1 + 0.16 * Math.sin(Math.min(1, t / 0.5) * Math.PI)) : 1; squash = 0; }
@@ -86,6 +86,7 @@ export function createMovers(kit: Kit, box: Toybox, setup: Setup) {
     // The rules know a flat bank. The picture has a hill there, so wheels and feet stand on it while the jump is near the ground.
     const land = h.phase === "active" ? 1 - smooth(0, 0.3, t / spec.active) + smooth(0.7, 1, t / spec.active) : 1, front = Math.max(0, kit.height(h.pos.x + Math.sin(j.yaw) * AXLE, h.pos.z - Math.cos(j.yaw) * AXLE)), rear = Math.max(0, kit.height(h.pos.x - Math.sin(j.yaw) * AXLE, h.pos.z + Math.cos(j.yaw) * AXLE));
     pitch -= Math.atan2(front - rear, AXLE * 2) * land;
+    size *= spec.giant ?? 1;
     rig.show(h.phase !== "slipped" || t < SLIDE); j.wheel += speed * f.dt;
     root.position.set(h.pos.x - Math.sin(j.yaw) * away, h.pos.y + ((front + rear) / 2) * land, -h.pos.z - Math.cos(j.yaw) * away); root.rotation.set(pitch, j.yaw + spin, roll, "YXZ"); const wide = 1 / Math.sqrt(1 - squash * 0.8);
     root.scale.set(Math.max(0.001, size), Math.max(0.001, size), Math.max(0.001, size)); body.scale.set(wide, 1 - squash, wide); body.position.y = wheels ? squash * -0.1 : 0;

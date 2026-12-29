@@ -59,7 +59,7 @@ export type Kit = {
   /** Ring on the satin water. power: 0.3 a drop, 1 a truck. */
   ripple(x: number, z: number, power: number): void;
   /** Bits that burst from a place. */
-  burst(kind: "cotton" | "petal" | "drop" | "leaf" | "spark", pos: Vec3, amount: number): void;
+  burst(kind: "cotton" | "petal" | "drop" | "leaf" | "spark" | "gold", pos: Vec3, amount: number): void;
 };
 
 export async function loadModel(path: string, quality: Quality): Promise<Model & { dispose(): void }> {

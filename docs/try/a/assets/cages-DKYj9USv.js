@@ -1,1 +1,0 @@
-var e={x:0,y:.5,z:-1.35},t={x:0,y:6.8,z:0};export{t as n,e as t};

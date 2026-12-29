@@ -15,9 +15,8 @@ export function sortAhead(g: BufferGeometry, index: number[], place: ArrayLike<n
   const at = (z: number) => starts[Math.max(0, Math.min(starts.length - 1, Math.floor(z / STEP) - first))] * 3;
   return {
     frame(camera) {
-      // Only while the camera looks along the way. On the pages of the menu it can look anywhere.
-      if (camera.matrixWorld.elements[10] < 0.7) { g.setDrawRange(0, Infinity); return; }
-      const z = -camera.position.z, a = at(z - 2), b = most === Infinity || camera.position.y > 16 ? index.length : at(z + most); g.setDrawRange(a, Math.max(0, b - a));
+      // What lies behind it is left out only while it looks along the way. In the opening it looks back at the monkey.
+      const z = -camera.position.z, a = camera.matrixWorld.elements[10] < 0.7 ? 0 : at(z - 2), b = most === Infinity || camera.position.y > 16 ? index.length : at(z + most); g.setDrawRange(a, Math.max(0, b - a));
     },
   };
 }

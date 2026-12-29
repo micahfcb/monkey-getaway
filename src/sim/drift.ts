@@ -7,5 +7,3 @@ export function anchorAt(vine: Pick<Vine, 'anchor' | 'drift'>, time: number, int
   if (vine.drift) into[vine.drift.axis] += vine.drift.amplitude * Math.sin((2 * Math.PI * time) / vine.drift.period + vine.drift.phase)
   return into
 }
-/** A drift this wide carries him along: a ferry. He has to wait until it comes near. */
-export const isFerry = (vine: Pick<Vine, 'drift'>) => !!vine.drift && vine.drift.amplitude > 2

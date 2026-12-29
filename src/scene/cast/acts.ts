@@ -14,11 +14,11 @@ export function hang(p: Pose, time: number, forward: number, aside: number): voi
   p.toeL = 0.45; p.toeR = 0.30; p.tailAside = -0.95 + slow * 0.1; p.tailDown = 0.85; p.tailRoll = 0.08 + slow * 0.06; p.brow = 0.15;
 }
 
-/** Pulled back: he gathers himself like a spring. k: 0 to 1. */
-export function pull(p: Pose, time: number, k: number, ready: boolean): void {
-  hang(p, time, 0, 0); const shake = k > 0.8 ? Math.sin(time * 34) * 0.006 * k : 0;
-  p.long = 1 + 0.08 * k; p.hipsX = 0.10 + 0.34 * k; p.chestX = -0.12 * k; p.headX = -0.30 * k; p.headZ = -0.10; put(p, "foot", "L", 0.13, mix(-0.38, -0.265, k), mix(0.05, 0.17, k) + shake); put(p, "foot", "R", -0.13, mix(-0.35, -0.245, k), mix(0.09, 0.19, k) - shake);
-  p.toeL = p.toeR = 0.1; p.tailAside = -1; p.tailDown = 0.85 + 0.35 * k; p.tailRoll = 0.08 + 0.12 * k; p.frown = 0.5 * k; p.brow = -0.2 * k; p.lid = 0.14 * k; p.ears = -0.5 * k; if (ready) p.mouth = 0.12;
+/** Ducks: knees up to the belly and the head down, so that he passes under things. */
+export function slide(p: Pose, time: number): void {
+  hang(p, time, 0, 0); const shake = Math.sin(time * 34) * 0.006;
+  p.long = 1.08; p.hipsX = 0.44; p.chestX = -0.12; p.headX = -0.30; p.headZ = -0.10; put(p, "foot", "L", 0.13, -0.265, 0.17 + shake); put(p, "foot", "R", -0.13, -0.245, 0.19 - shake);
+  p.toeL = p.toeR = 0.1; p.tailAside = -1; p.tailDown = 1.2; p.tailRoll = 0.20; p.frown = 0.5; p.brow = -0.2; p.lid = 0.14; p.ears = -0.5;
 }
 
 /** Swings through, and lets the legs trail, so that he leaves the vine as one long line. along: -1 far back, 1 where he lets go. */
@@ -48,20 +48,14 @@ export function eat(p: Pose, time: number, food: number, wide: number): void {
   put(p, "hand", "R", -0.43 * wide, 0.05, 0.09); p.bite = lift; p.curlR = 0.85; p.wristRx = mix(0, -0.3, lift);
   p.mouth = Math.max(lift > 0.75 ? 0.75 * (1 - chew) : 0, chew * (0.14 + 0.14 * Math.sin(time * 19))); p.cheeks = chew * (0.8 + 0.3 * Math.sin(time * 19)); p.headX += lift * 0.12 + chew * 0.05 * Math.sin(time * 19); p.headY -= lift * 0.12; p.lid = Math.max(p.lid, chew * 0.35); p.brow += chew * 0.4;
 }
-/** The free hand with a peel, ready to throw, or with nothing. */
-export function idleHand(p: Pose, time: number, peel: boolean, forward: number, wide: number): void {
-  put(p, "hand", "R", (peel ? -0.37 : -0.32) * wide, (peel ? 0.0 : -0.13) + Math.sin(time * 1.7 + 0.5) * 0.015, 0.10 - forward * 0.12); p.curlR = peel ? 0.85 : 0.35;
+/** The free hand while it has nothing to do. */
+export function idleHand(p: Pose, time: number, forward: number): void {
+  put(p, "hand", "R", -0.32, -0.13 + Math.sin(time * 1.7 + 0.5) * 0.015, 0.10 - forward * 0.12); p.curlR = 0.35;
 }
 
 /** Still on his vine, and he has won: the free fist goes up and down, and the legs kick. */
 export function cheer(p: Pose, time: number): void {
   const beat = Math.sin(time * 9); put(p, "hand", "R", -0.34, 0.46 + beat * 0.12, 0.10); p.bite = 0; p.curlR = 0.8; p.footLz += beat * 0.14; p.footRz -= beat * 0.14; p.mouth = 0.65; p.brow = 0.8; p.long = 1 + beat * 0.03;
-}
-
-/** Throws the peel over the shoulder of his free arm. t: 0 to 1. */
-export function throwPeel(p: Pose, t: number): void {
-  const back = smooth(0, 0.18, t) * (1 - smooth(0.22, 0.42, t)), out = smooth(0.24, 0.42, t) * (1 - smooth(0.7, 1, t));
-  put(p, "hand", "R", mix(mix(-0.36, -0.36, back), -0.16, out), mix(mix(0, 0.40, back), 0.16, out), mix(mix(0.1, -0.20, back), 0.52, out)); p.curlR = t < 0.36 ? 0.9 : 0.05; p.chestY += back * -0.30 + out * 0.42; p.mouth = Math.max(p.mouth, out * 0.6); p.frown = 0.5;
 }
 
 /** Hit: everything flies apart, then he falls. */

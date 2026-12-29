@@ -10,8 +10,9 @@ const LOOKS: Record<BurstKind, { shape: number; out: number; up: number; fall: n
   cotton: { shape: 0, out: 2.2, up: 1.8, fall: 1.2, drag: 3.2, life: 1.1, size: 0.34, colors: [[0.95, 0.96, 1], [0.86, 0.92, 1]] },
   petal: { shape: 1, out: 1.6, up: 1.5, fall: 1.1, drag: 1.6, life: 2.2, size: 0.2, colors: [[1, 0.36, 0.55], [1, 0.72, 0.2], [1, 0.55, 0.68]] },
   drop: { shape: 2, out: 2.1, up: 4.8, fall: 12, drag: 0.4, life: 0.95, size: 0.17, colors: [[0.35, 0.7, 0.95], [0.75, 0.92, 1]] },
-  leaf: { shape: 1, out: 1.4, up: 1.2, fall: 1.5, drag: 1.8, life: 1.9, size: 0.2, colors: [[0.24, 0.5, 0.12], [0.36, 0.6, 0.18]] },
+  leaf: { shape: 1, out: 1.4, up: 1.2, fall: 1.5, drag: 1.8, life: 1.3, size: 0.1, colors: [[0.24, 0.5, 0.12], [0.36, 0.6, 0.18]] },
   spark: { shape: 3, out: 2.6, up: 2.2, fall: 2, drag: 2.4, life: 0.7, size: 0.16, colors: [[1, 0.86, 0.4], [1, 0.95, 0.75]] },
+  gold: { shape: 4, out: 2.4, up: 3.4, fall: 5, drag: 2, life: 0.7, size: 0.3, colors: [[1, 0.72, 0.08], [1, 0.9, 0.5]] },
   star: { shape: 4, out: 4.6, up: 5, fall: 5.5, drag: 1.7, life: 1.25, size: 0.85, colors: [[1, 0.72, 0.08], [1, 0.9, 0.5], [0.95, 0.22, 0.2], [0.25, 0.6, 0.95]] },
   dizzy: { shape: 4, out: 0.1, up: 0.3, fall: 0.2, drag: 2, life: 0.6, size: 0.5, colors: [[1, 0.78, 0.15], [1, 0.92, 0.6]] },
   banana: { shape: 5, out: 3.6, up: 5.6, fall: 8, drag: 0.9, life: 1.25, size: 0.62, colors: [[1, 0.78, 0.12], [1, 0.88, 0.36]] },
@@ -28,7 +29,7 @@ export function createBurst(share: number): Burst {
     vertexShader: `${SHADE} attribute vec4 aFrom, aSpeed, aForm, aTint; varying vec2 vP; varying vec4 vTint; varying float vAge, vTurn; varying vec3 vW;
       void main() { float age = uTime - aFrom.w, t = age / aForm.x; if (t < 0. || t > 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
         float drag = aForm.z; vW = aFrom.xyz + aSpeed.xyz * (1. - exp(-drag * age)) / drag; vW.y -= .5 * aSpeed.w * age * age / (1. + drag * age * .6);
-        float grow = min(t * 9., 1.) * (1. - smoothstep(.72, 1., t)), a = aForm.w * 6.3 + age * (aForm.w - .5) * 7., c = cos(a), s = sin(a); vP = position.xy; vTint = aTint; vAge = t;
+        float grow = min(t * 9., 1.) * (1. - smoothstep(.72, 1., t)) * (aTint.w > .5 && aTint.w < 1.5 ? smoothstep(4.2, 5.6, distance(vW, cameraPosition)) : 1.), a = aForm.w * 6.3 + age * (aForm.w - .5) * 7., c = cos(a), s = sin(a); vP = position.xy; vTint = aTint; vAge = t;
         vec2 q = position.xy; vTurn = 1.; if (aTint.w > .5 && aTint.w < 1.5) { vTurn = sin(age * (5. + aForm.w * 4.) + aForm.w * 9.); q.x *= .35 + .65 * abs(vTurn); }
         q = mat2(c, s, -s, c) * q * aForm.y * grow; vec4 v = viewMatrix * vec4(vW, 1.); v.xy += q; gl_Position = projectionMatrix * v; }`,
     fragmentShader: `#define SHADE_FRAGMENT

@@ -6,13 +6,14 @@ from PIL import Image, ImageChops, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", ".."); OUT = os.path.join(ROOT, "public", "ui"); SRC, ONLY = sys.argv[1], sys.argv[2:]
 SIGNS = ["pause", "gear", "back", "map", "sound", "sound-off", "music", "swing", "left", "right", "again"]; BOSSES = ["beaver", "loop", "soccer", "poop"]; FRIENDS = ["tiny", "long", "heavy", "bouncy"]
-# Sheet: its quality, and the width of each picture in pixels. `play` is all that a first play needs.
+# Sheet: its quality, and the width of each picture in pixels. `play` and `rush` are all that a first play needs. The map has `trip` and `foe`, and a boss needs only `foe`.
 SHEETS = {
-    "play": (80, {**{f"title-{n}": 330 for n in ("M", "o", "n", "k", "e", "y", "G2", "e2", "t2", "a2", "w2", "y2")}, "vine": 1240, "cord": 28, "go-play": 380, "peel-on": 280, "peel-off": 280, "banana": 170, "peel": 170, "crown-open": 210, "crown-shut": 210, "pip-on": 60, "pip-off": 60, "tag": 320, "hand": 280,
+    "play": (80, {**{f"title-{n}": 330 for n in ("M", "o", "n", "k", "e", "y", "G2", "e2", "t2", "a2", "w2", "y2")}, "vine": 1240, "cord": 28, "go-play": 380, "banana": 170, "pip-on": 60, "tag": 320,
                   "tablet": 380, "needle": 200, "stitch": 56, "face-yaya": 420, **{f"b-{n}": 200 for n in SIGNS}}),
-    "menu": (80, {"go-next": 380, "go-again": 380, "board": 1000, "ribbon": 860, "tag-long": 640, "knob": 170, "slot-on": 320, "slot-off": 320, **{f"goal-{g}{e}": 300 for g in ("friends", "bananas", "hidden") for e in ("", "-off")}, **{f"face-{n}": 420 for n in FRIENDS}, "face-queen": 220, **{f"face-{n}-off": 300 for n in FRIENDS}}),
-    "trip": (78, {**{f"hoop-{n}": 380 for n in [*range(1, 13), *BOSSES]}, **{f"hoop-{n}-off": 240 for n in [*range(1, 13), *BOSSES]}}),
-    "test": (80, {"cover": 380, "go-testing": 220, **{f"card-{n}{e}": 420 for n in (1, 2, 3) for e in ("", "-off")}}),
+    "menu": (74, {"go-next": 340, "board": 840, "ribbon": 720, "tag-long": 520, "knob": 140, "slot-on": 260, "slot-off": 260, **{f"goal-{g}{e}": 270 for g in ("through", "friends", "queens") for e in ("", "-off")}, **{f"face-{n}": 390 for n in FRIENDS}, **{f"face-{n}-off": 270 for n in ["yaya", *FRIENDS]}}),
+    "trip": (72, {**{f"hoop-{n}": 380 for n in range(1, 12)}, "cover": 380, **{f"cover-{n}": 210 for n in ("left", "right", "front", "knot")}, "sewn": 380}),
+    "rush": (80, {**{f"go-{n}": 240 for n in ("left", "right", "up", "down")}, "queen-on": 230, "queen-off": 230, "queen-crown": 230, "queen-dive": 280, "splash": 520, "go-again": 340}),
+    "foe": (74, {**{f"hoop-{n}": 320 for n in BOSSES}, "heart": 120, "heart-off": 120, "fluff": 80}),
 }
 BARE = ("title-", "vine", "cord", "stitch", "pip")  # no contact shade: they hang free, or are small
 
@@ -39,7 +40,7 @@ def main():
             im = Image.open(os.path.join(SRC, name + ".png")).convert("RGBA"); im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS); full = im.size; pad = round(width * .08)
             wide = Image.new("RGBA", (full[0] + 2 * pad, full[1] + 2 * pad)); wide.paste(im, (pad, pad)); im = shaded(wide, name, width)  # the shade may leave the picture
             box = im.getchannel("A").point(lambda v: 255 if v > 3 else 0).getbbox(); cuts.append((name, im.crop(box), (box[0] - pad, box[1] - pad), full))
-        W = 2048 if sheet != "play" else 1536; x = y = tall = 0; places = []
+        W = {"play": 1536, "rush": 1216, "foe": 1340}.get(sheet, 2048); x = y = tall = 0; places = []
         for name, im, box, full in sorted(cuts, key=lambda c: -c[1].height):  # shelves, highest first
             if x + im.width + 3 > W: x, y, tall = 0, y + tall + 3, 0
             places.append((name, im, box, full, x, y)); x += im.width + 3; tall = max(tall, im.height)

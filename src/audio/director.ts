@@ -2,6 +2,7 @@
  * Turns events and states of the game into sound and music. It works on any sound clock, so a test can run it faster than time.
  * Who is loud: danger, then what the player does, then what he wins, then all others.
  */
+import { FRIEND } from "../sim/rush/tuning.ts";
 import type { AudioApi, GameEvent, GameState, Level, Settings } from "../sim/types.ts";
 import { BOSSES, bossBeds } from "./boss.ts";
 import { Desk } from "./desk.ts";
@@ -17,7 +18,6 @@ import type { Store } from "./store.ts";
 import { Voices } from "./voices.ts";
 
 export type Screen = Parameters<AudioApi["screen"]>[0];
-type Goals = GameState["goals"];
 /** Phases in which the music belongs to the event that began them. */
 const ENDING: readonly GameState["phase"][] = ["arrive", "bossWon", "won"];
 
@@ -30,20 +30,15 @@ export class Director {
   private screenNow: Screen | null = null;
   private level: Level | null = null;
   private phase: GameState["phase"] | null = null;
-  private goals: Goals | null = null;
+  private caught = 0;
   private seen = -9;
   /** The clock of the rules at the last look. When it jumps back, the same level has begun again. */
   private clock = 0;
   /** The last tight seam that was heard, and what the aim showed. */
-  private stitches = 0;
-  private ready = false;
-  private target: number | null = null;
   /** The music of the level is over, and the quiet page after it may begin. */
   private ended = false;
-  private readonly ctx: BaseAudioContext;
 
   constructor(ctx: BaseAudioContext, store: Store, to?: AudioNode) {
-    this.ctx = ctx;
     this.mixer = new Mixer(ctx, to); this.voices = new Voices(ctx, this.mixer, store); this.player = new Player(ctx, this.voices, this.mixer);
     this.desk = new Desk(ctx, this.voices, this.mixer, this.player);
     this.memory = { chain: 0, hazards: new Hazards(this.desk) };
@@ -60,10 +55,12 @@ export class Director {
     this.sync(s); this.seen = this.desk.now;
     this.feel(s);
     if (s.phase !== this.phase) this.enter(s);
-    this.pull(s);
-    this.goal(s);
+    this.wind(s);
+    this.prize(s);
     const playing = !ENDING.includes(s.phase);
     this.desk.voices.bed(`air.${s.level.place}`, "world", 1);
+    // On the last life his heart beats under the thin music.
+    if (s.rush?.last && playing && s.phase !== "splash" && this.desk.seldom("heart", 0.85)) { this.desk.say("knee", "action", { rate: 0.6, gain: 1.3 }); this.desk.say("knee", "action", { rate: 0.52, gain: 0.9, delay: 0.2 }); }
     this.memory.hazards.engine(s);
     bossBeds(this.desk, s.boss, playing);
   }
@@ -100,7 +97,7 @@ export class Director {
     this.desk.listen(s);
     const again = s.time < this.clock - 0.5; this.clock = s.time;
     if (s.level === this.level && !again) return;
-    this.level = s.level; this.phase = null; this.goals = null; this.ended = false; this.memory.chain = 0; this.target = null; this.stitches = 0; this.ready = false;
+    this.level = s.level; this.phase = null; this.ended = false; this.memory.chain = 0;
     this.memory.hazards.calm();
     this.feel(s); this.player.change(this.music(s), "beat", 0.3);
   }
@@ -117,25 +114,16 @@ export class Director {
       this.player.change(BOSS_MUSIC[s.boss?.id ?? s.level.boss ?? "beaver"], "beat", 1.6); this.desk.say(BOSSES[s.boss?.id ?? s.level.boss ?? "beaver"].hello, "others", { delay: 0.5 });
     } else if (!first && !ENDING.includes(s.phase) && this.player.wanted !== this.music(s).id) { this.ended = false; this.player.change(this.music(s), "beat"); } // the level begins again after its end
   }
-  /** The tension of the pull. It sounds while the finger moves, each tight seam is a little higher, and a wooden knock says: far enough. */
-  private pull(s: GameState) {
-    const pulling = s.phase === "pull", { pull, ready, targetVine } = s.aim, d = this.desk;
-    d.voices.bed("pull.bed", "action", pulling ? 0.15 + 0.6 * pull : 0, 0.8 + 0.75 * pull, 1500 + 5000 * pull);
+  /** The wind in his ears, stronger the faster he is. */
+  private wind(s: GameState) {
     const speed = Math.hypot(s.monkey.vel.x, s.monkey.vel.y, s.monkey.vel.z), air = s.phase === "fly" ? 0.35 + 0.65 * Math.min(1, speed / 9) : s.phase === "swing" ? 0.3 : 0;
-    d.voices.bed("air", "action", air, 0.85 + 0.03 * Math.min(12, speed), 9000);
-    if (!pulling) { this.stitches = 0; this.ready = false; this.target = null; if (s.phase === "hang" && d.seldom("creak", 3.5)) d.say("creak", "world"); return; }
-    const n = Math.floor(pull * 8);
-    if (n > this.stitches) d.say("pull.stitch", "action", { rate: 0.8 + 0.09 * n, gain: 0.6 + 0.05 * n });
-    this.stitches = n;
-    if (ready && !this.ready && d.seldom("ready", 0.5)) d.say("pull.ready", "action");
-    this.ready = ready;
-    if (targetVine !== null && targetVine !== this.target && d.seldom("aim", 0.12)) d.say("aim", "action");
-    this.target = targetVine;
+    this.desk.voices.bed("air", "action", air, 0.85 + 0.03 * Math.min(12, speed), 9000);
+    if (s.phase === "hang" && this.desk.seldom("creak", 3.5)) this.desk.say("creak", "world");
   }
-  /** A picture goal is reached: a patch is sewn on. */
-  private goal(s: GameState) {
-    const was = this.goals; this.goals = { ...s.goals };
-    if (!was) return;
-    for (const k of ["bananas", "hiddenWay", "friends"] as const) if (s.goals[k] && !was[k]) { this.desk.say("goal", "reward", { delay: 0.25 }); [2, 4, 5, 7].forEach((n, i) => this.desk.step("kalimba", n, { delay: 0.3 + 0.08 * i, gain: 0.9 })); return; }
+  /** The last of the four friends is caught: a prize for the map. */
+  private prize(s: GameState) {
+    const was = this.caught; this.caught = s.rush?.caught ?? 0;
+    if (was !== FRIEND.all - 1 || this.caught !== FRIEND.all) return;
+    this.desk.say("goal", "reward", { delay: 0.25 }); [2, 4, 5, 7].forEach((n, i) => this.desk.step("kalimba", n, { delay: 0.3 + 0.08 * i, gain: 0.9 }));
   }
 }

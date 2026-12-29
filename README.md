@@ -1,10 +1,10 @@
 # Monkey Getaway
 
-Swing a plushie monkey from vine to vine, eat bananas, throw the slippery peels at monster trucks, and catch up with your friends.
+A plushie monkey was left behind. Swing through the jungle on five rows of vines, dodge what comes, and catch your friends one by one.
 
 Play it at https://micahfcb.github.io/monkey-getaway/. Hold the tablet or phone sideways.
 
-**How to play:** pull down anywhere, aim, and let go. In the queen's sight she catches every fall. Behind houses and big trees she cannot see you, but there are more bananas.
+**How to play:** he swings by himself. The left thumb changes the row, left or right. The right thumb leaps up or slides down. On a keyboard: the arrow keys. Three queens watch over you, and each one saves you once. A golden crown calls one back.
 
 ## Work on it
 
@@ -15,10 +15,11 @@ npm install
 npm run dev      # play while you change it
 npm test
 npm run build    # writes docs/, which GitHub Pages serves
+node scripts/rush.ts pond1    # can the level be passed, and how often do scripted players win?
 ```
 
 `DESIGN.md` says what the game is and which folder owns what. `src/sim/types.ts` is the contract between the parts.
 
 ## Saved data
 
-Open levels, picture goals, saved monkeys, and settings stay in this browser under `monkey-getaway:v1`. Nothing is sent anywhere.
+Finished places, prizes, saved monkeys, and settings stay in this browser under `monkey-getaway:v2`. Nothing is sent anywhere.

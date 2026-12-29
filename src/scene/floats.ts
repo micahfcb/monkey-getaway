@@ -1,5 +1,6 @@
 /** What drifts on the water: felt water lilies, petals and leaves. In a stream the leaves swim down a few metres, sink, and come again. They ride the same waves and rings as the satin. One mesh, one draw call. */
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshLambertMaterial } from "three";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshLambertMaterial, type PerspectiveCamera } from "three";
+import { sortAhead } from "./ahead.ts";
 import { random } from "./random.ts";
 import { finish } from "./shade.ts";
 import type { Lay } from "./places/lay.ts";
@@ -40,13 +41,15 @@ export function createFloats(land: Land, water: Water, lay: Lay, stones: Stone[]
     for (let i = Math.round((3 + rnd() * 5) * (0.5 + 0.5 * amount)); i > 0; i--) if (place(2.4)) { const leaf = rnd() < 0.42, l = leaf ? 0.3 : 0.2; petal(rnd() * 6.28, -l / 2, l * (0.8 + rnd() * 0.5), l * (leaf ? 0.5 : 0.8), 0.05, (leaf || lay.flow ? lay.floats.leaves : PINK)[Math.floor(rnd() * 3)]); }
   }
   const g = new BufferGeometry(), put = (name: string, list: number[], size: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(list), size));
-  put("position", p, 3); put("normal", n, 3); put("color", c, 3); put("aSpot", spot, 4); if (lay.flow) put("aTrip", trip, 3); g.setIndex(index);
+  put("position", p, 3); put("normal", n, 3); put("color", c, 3); put("aSpot", spot, 4); if (lay.flow) put("aTrip", trip, 3); 
+  // Only what swims before the camera is drawn.
+  const place = new Float32Array((spot.length / 4) * 3); for (let i = 0; i < spot.length / 4; i++) place[i * 3 + 2] = spot[i * 4 + 1]; const ahead = sortAhead(g, index, place, 64);
   const skin = finish(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), { kind: "felt", extra: { name: lay.flow ? "leaves" : "floats", change(s) {
     s.uniforms.uRing = water.rings;
     s.vertexShader = s.vertexShader.replace("void main() {", `${SWELL}\nattribute vec4 aSpot; ${lay.flow ? "attribute vec3 aTrip;" : ""}\nvoid main() {`).replace("#include <begin_vertex>", `
       vec2 on = aSpot.xy + vec2(sin(uTime * .21 + aSpot.z * 40.), cos(uTime * .17 + aSpot.z * 60.)) * .22 * aSpot.w; ${lay.flow ? "float trip = fract(uTime * aTrip.z + aSpot.z), sunk = smoothstep(0., .07, trip) * smoothstep(1., .93, trip); on += aTrip.xy * (trip - .5);" : "const float sunk = 1.;"} float spin = .5 * sin(uTime * .15 + aSpot.z * 30.), cs = cos(spin), sn = sin(spin);
       vec3 transformed = vec3(on.x + (position.x * cs - position.z * sn) * sunk, position.y - .1 * (1. - sunk), on.y + (position.x * sn + position.z * cs) * sunk); transformed.y += swell(transformed.xz, aSpot.w) + .02;`);
   } } });
-  const root = new Mesh(g, skin); root.frustumCulled = false; root.name = "floats";
+  const root = new Mesh(g, skin); root.frustumCulled = false; root.name = "floats"; root.onBeforeRender = (_r, _s, camera) => ahead.frame(camera as PerspectiveCamera);
   return { root, dispose() { g.dispose(); skin.dispose(); } };
 }

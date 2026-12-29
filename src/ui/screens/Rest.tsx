@@ -3,23 +3,28 @@ import { useState } from 'react'
 import type { Settings } from '../../sim/types.ts'
 import { buildId } from '../../shell.js'
 import { Garland, Hang, Page, Press } from '../parts.tsx'
-import { Pic } from '../pic.tsx'
+import { Pic, type PicName } from '../pic.tsx'
 import { Told, useTold } from '../Told.tsx'
-import { countLine, queenLine, WORDS } from '../words.ts'
+import { countLine, friendsLine, queensLine, WORDS } from '../words.ts'
 
-/** The counter and the crown of the game hang here too, and now there is time to ask what they mean. */
-export function Pause({ bananas, goal, sees, onGoOn, onAgain, onMap, onSettings }: { bananas: number; /** None on a visit to a boss. */ goal?: number; sees: boolean; onGoOn(): void; onAgain(): void; onMap(): void; onSettings(): void }) {
-  const { told, tell, hop } = useTold(), count = countLine(bananas, goal), queen = queenLine(sees)
+/** What the display counts hangs here too, and now there is time to ask what it means. The way back into the game beats under the right thumb. */
+export function Pause({ queens, friends, bananas, onGoOn, onAgain, onMap, onSettings }: { queens: number; /** None at a boss. */ friends: number | null; bananas: number; onGoOn(): void; onAgain(): void; onMap(): void; onSettings(): void }) {
+  const { told, tell, hop } = useTold()
+  const asks: [string, PicName, string, string][] = [['queens', queens ? 'queen-on' : 'queen-off', String(queens), queensLine(queens)], ['bananas', 'banana', String(bananas), countLine(bananas)]]
+  if (friends !== null) asks.splice(1, 0, ['friends', friends ? 'goal-friends' : 'goal-friends-off', `${friends} / 4`, friendsLine(friends)])
   return (
     <Page name="pause">
       <div className="veil" /><Garland />
-      <Hang x={0} drop={24} size={38}><Press pic="go-play" label={WORDS.goOn} main onTap={onGoOn} /></Hang>
-      <Hang x={-38} drop={33} size={21} late={0.05}><Press pic="b-map" label={WORDS.map} sound="back" onTap={onMap} /></Hang>
-      <Hang x={38} drop={33} size={21} late={0.08}><Press pic="b-again" label={WORDS.again} onTap={onAgain} /></Hang>
+      {asks.map(([id, pic, many, line], i) => (
+        <Hang key={id} x={(i - (asks.length - 1) / 2) * 33 - 6} drop={i % 2 ? 19 : 16} size={29} late={i * 0.05}>
+          <Press pic="tag" label={line} className={`asks ${hop(id)}`} onTap={() => tell(id, line)}><Pic name={pic} className="thing" /><span className="many">{many}</span></Press>
+        </Hang>
+      ))}
       <Hang x={13} side="right" drop={15} size={15} late={0.1}><Press pic="b-gear" label={WORDS.settings} sound="open" onTap={onSettings} /></Hang>
-      <Hang x={17} side="left" drop={15.5} size={25} late={0.1}><Press pic="tag" label={count} className={`asks ${hop('count')}`} onTap={() => tell('count', count)}><Pic name="banana" className="thing" /><span className="many">{bananas}</span></Press></Hang>
-      <Hang x={42} side="left" drop={14.5} size={17} late={0.05}><Press pic={sees ? 'crown-open' : 'crown-shut'} label={queen} className={`asks ${hop('queen')}`} onTap={() => tell('queen', queen)} /></Hang>
       <Told told={told} />
+      <Press pic="b-map" label={WORDS.map} sound="back" className="thumb left" onTap={onMap} />
+      <Press pic="b-again" label={WORDS.again} className="thumb beside" onTap={onAgain} />
+      <Press pic="go-play" label={WORDS.goOn} main className="thumb right" onTap={onGoOn} />
     </Page>
   )
 }

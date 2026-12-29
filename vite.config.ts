@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
@@ -14,7 +14,6 @@ function buildId(): Plugin {
       handler(html, ctx) {
         if (!ctx.bundle) return html
         const hash = createHash('sha256').update(html)
-        for (const x of ['a', 'b', 'c']) { const f = join(process.env.TEST_GAMES ?? '', x, 'index.html'); if (process.env.TEST_GAMES && existsSync(f)) hash.update(readFileSync(f)) }
         for (const name of Object.keys(ctx.bundle).sort()) {
           const out = ctx.bundle[name]
           hash.update(name).update(out.type === 'chunk' ? out.code : out.source)
@@ -70,22 +69,10 @@ function quietTests(): Plugin {
   return { name: 'quiet-tests', transformIndexHtml: () => [{ tag: 'script', children: QUIET, injectTo: 'head-prepend' }] }
 }
 
-// The three test games are built elsewhere, each a finished page. TEST_GAMES names the folder that holds them (a, b, c).
-function testGames(): Plugin {
-  let out = 'docs'
-  return {
-    name: 'test-games', apply: 'build',
-    configResolved(c) { out = c.build.outDir },
-    closeBundle() {
-      const from = process.env.TEST_GAMES
-      if (!from || !['a', 'b', 'c'].every((x) => existsSync(join(from, x, 'index.html')))) throw new Error('TEST_GAMES must name the folder with the built test games a, b, and c')
-      cpSync(from, join(out, 'try'), { recursive: true })
-    },
-  }
-}
-
 export default defineConfig({
   base: './',                 // relative URLs: works under /<repo>/ and survives a rename
   build: { outDir: 'docs' },  // Pages serves main /docs; commit docs/
-  plugins: [react(), quietTests(), assetVersion(), buildId(), testGames()],
+  // A page under test must never reload in the middle of a run.
+  server: { hmr: false },
+  plugins: [react(), quietTests(), assetVersion(), buildId()],
 })

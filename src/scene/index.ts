@@ -1,9 +1,7 @@
 /** The picture of the whole game. It reads the state of the rules and never changes it. See README.md beside this file. */
 import { Mesh, Scene as Space, Texture, Vector3, type Vector4, type Material, type Object3D } from "three";
 import type { GameState, Level, MonkeyId, Quality, SceneApi, Vec3 } from "../sim/types.ts";
-import { createAim } from "./aim.ts";
 import { createBlend } from "./blend.ts";
-import { createBossView } from "./boss.ts";
 import { createBurst } from "./burst.ts";
 import { createFollow } from "./camera.ts";
 import { createCasters } from "./casters.ts";
@@ -17,6 +15,9 @@ import { createFloats } from "./floats.ts";
 import { createGround, type Ground } from "./ground.ts";
 import { TIERS, loadModel, look, toView, type Kit, type Model } from "./kit.ts";
 import { createGame } from "../sim/index.ts";
+import { bendOf, midOf, xOf } from "../sim/rush/shape.ts";
+import { createJungle, hides, type Jungle } from "./jungle/index.ts";
+import { jungleInput } from "./jungle/input.ts";
 import { fetchParts, makeCast, makeDen, makeThings, type Cast, type Frame, type Part, type Setup, type Things } from "./parts.ts";
 import { createPicture } from "./picture.ts";
 import { LIGHT, between, setLight, type Light } from "./places/light.ts";
@@ -26,29 +27,31 @@ import { createSky } from "./sky.ts";
 import { stonesOf } from "./stream.ts";
 import { createLand, type Land } from "./terrain.ts";
 import { viewOf, type Page } from "./views.ts";
+import { createVeil } from "./veil.ts";
 import { createWater } from "./water.ts";
-import { createHits } from "./view/hit.ts";
 import { createOpening, type Opening } from "./view/opening.ts";
-import { createWindows } from "./view/windows.ts";
+import { createWindow } from "./view/windows.ts";
 
 /** Direction and distance from the eye, for the windows in shade.ts. */
 function towards(out: Vector4, to: Vector3 | null, eye: Vector3): void { const far = to ? to.distanceTo(eye) : 0; if (!to || far < 2) { out.w = 0; return; } out.set((to.x - eye.x) / far, (to.y - eye.y) / far, (to.z - eye.z) / far, far); }
 /** Lets the browser breathe between two pieces of work. It also runs in a hidden tab. */
 const breathe = () => new Promise<void>((done) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); done(); }; c.port2.postMessage(0); });
 
+/** So many places later the light is on the last life. */
+const LATE = 1.6;
 const PLACES = ["pond", "river", "ocean", "volcano"] as const;
 type World = {
-  level: Level; light: Light; land: Land; space: Space; setup: Setup; cast: Cast; things: Things; den: Part | null; follow: ReturnType<typeof createFollow>; windows: ReturnType<typeof createWindows>; hits: ReturnType<typeof createHits>; opening: Opening; /** Friends whose fine form was drawn once. */ met: number; ground: Ground; rocks: Rocks | null;
-  water: ReturnType<typeof createWater>; sky: ReturnType<typeof createSky>; aim: ReturnType<typeof createAim>; burst: ReturnType<typeof createBurst>; crown: ReturnType<typeof createCrown>;
-  bake(): void; /** Shade of moving things around a place, in renderer axes. */ shade(x: number, z: number): void; dispose(): void;
+  level: Level; light: Light; land: Land; space: Space; setup: Setup; cast: Cast; things: Things; den: Part | null; follow: ReturnType<typeof createFollow>; clear: ReturnType<typeof createWindow>; opening: Opening; /** Friends whose fine form was drawn once. */ met: number; ground: Ground; rocks: Rocks | null; jungle: Jungle | null;
+  water: ReturnType<typeof createWater>; sky: ReturnType<typeof createSky>; burst: ReturnType<typeof createBurst>; crown: ReturnType<typeof createCrown>; veil: ReturnType<typeof createVeil> | null;
+  bake(): void; /** The shade of the still things once more, in small steps. */ again: () => Generator<void>; baking: Generator<void> | null; /** Shade of moving things around a place, in renderer axes. */ shade(x: number, z: number): void; dispose(): void;
 };
 /** For the test page only. */
 export const bench: { world?: () => World | null; picture?: ReturnType<typeof createPicture>; bytes?: () => number } = {};
 
 export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi {
   fetchParts();
-  const picture = createPicture(canvas, first), { renderer } = picture, blend = createBlend(), contact = createContact(), bossView = createBossView();
-  let quality = first, world: World | null = null, calm = false, time = 0, width = 1, height = 1, lost = false, newest = 0, queenGlow = 0, loads = 0, page: Page = "play", hour = 0, wanted = -1, frameMs = 0;
+  const picture = createPicture(canvas, first), { renderer } = picture, blend = createBlend(), contact = createContact();
+  let quality = first, world: World | null = null, calm = false, time = 0, width = 1, height = 1, lost = false, newest = 0, queenGlow = 0, loads = 0, page: Page = "play", hour = 0, wanted = -1, frameMs = 0, last = false;
   const planet: Vec3 = { x: 0, y: 0, z: 0 }, v = new Vector3(), frame: Frame = { dt: 0, time: 0, state: null as never, camera: null as never, planet };
 
   const texturesOf = (root: Object3D): Set<Texture> => {
@@ -65,14 +68,20 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
   }
   /** A new friend is drawn in his fine form once, far away, so that it is ready when he flies past the lens. */
   const meet = (w: World): void => { const { here } = w.cast.friends!(); if (w.met < here.length) here[w.met++].figure.distance(false); };
+  /** Shows also what is hidden now. The answer hides it again. */
+  function uncover(space: Object3D): () => void {
+    const hidden: Object3D[] = [], culled: Object3D[] = [];
+    space.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    return () => { for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true; };
+  }
+  function bare(space: Object3D, draw: () => void): void { const back = uncover(space); draw(); back(); }
   /** Compiles and uploads everything below the space, also what is hidden now, by drawing it once. */
   async function warm(w: World): Promise<void> {
-    const hidden: Object3D[] = [], culled: Object3D[] = [], { space, follow: { camera } } = w;
-    space.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    const { space, follow: { camera } } = w, back = uncover(space);
     for (const t of texturesOf(space)) if (t.image && !("isRenderTargetTexture" in t && t.isRenderTargetTexture)) { renderer.initTexture(t); await breathe(); }
     renderer.setRenderTarget(picture.target()); const compiled = renderer.compileAsync(space, camera); renderer.setRenderTarget(null); await compiled;
     w.bake(); w.shade(camera.position.x, camera.position.z); picture.draw(space, camera);
-    for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true;
+    back();
   }
 
   async function build(level: Level, monkey: MonkeyId, say: (done: number) => Promise<void>): Promise<World> {
@@ -86,22 +95,22 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     };
     const live: Part[] = [], free = () => { for (const p of live) p.clear(); for (const t of trash) t.dispose(); for (const m of models.values()) m.then((x) => x.dispose(), () => {}); space.remove(contact.root); };
     // The files of the toys come first and unpack while the land is built, because the network is the slowest of all.
-    const toys = kit.loadModel("models/world/toys"), { goal } = level, plants = dress(level, land, lay, kit.amount), setup: Setup = { level, monkey, placements: lay.flow ? plants.filter((o) => o.kind !== "stone") : plants, lighthouse: { x: goal.x + tower.aside, y: 0, z: goal.z + tower.behind, size: tower.size }, planet: { size: 7.5 } };
+    const toys = kit.loadModel("models/world/toys"), { goal } = level, plants = dress(level, land, lay, kit.amount), setup: Setup = { level, monkey, placements: plants.filter((o) => !(lay.flow && o.kind === "stone") && !(level.sections && hides(level.sections, o, land.shore(o.x, o.z)))), lighthouse: { x: goal.x + tower.aside, y: 0, z: goal.z + tower.behind, size: tower.size }, planet: { size: 7.5 } };
     // Its foot goes into the hill at the lowest side, so that it stands and does not float.
     setup.lighthouse.y = Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => land.height(setup.lighthouse.x + Math.sin(i * 0.785) * tower.size * 0.15, setup.lighthouse.z + Math.cos(i * 0.785) * tower.size * 0.15))) - 0.4;
     const ready = async <T extends Part>(making: Promise<T>): Promise<T> => { const p = await making; live.push(p); await p.prepare(setup); return p; };
-    const parts = Promise.all([ready(makeCast(kit)), ready(makeThings(kit)), toys, makeDen(kit, level.boss).then((d) => d && ready(Promise.resolve(d)))]); parts.catch(() => {});
+    const parts = Promise.all([ready(makeCast(kit)), ready(makeThings(kit)), toys, makeDen(kit, level).then((d) => d && ready(Promise.resolve(d)))]); parts.catch(() => {});
     try {
       await say(0.05); const fibre = createFibre(quality); look.uFibre.value = fibre; trash.push(fibre); const ground = await createGround(land, light, quality, breathe); trash.push(ground); await say(0.4);
-      water = createWater(level, land, light, lay, stones, quality); trash.push(water); const rocks = createRocks(land, stones, lay.flow ? plants : [], level.seed, quality); for (const x of [createFalls(land, light, level.seed), rocks]) if (x) { trash.push(x); space.add(x.root); } await breathe(); const sky = createSky(light, level.seed, quality); trash.push(sky); await breathe();
-      const aim = createAim(quality === "high" ? 1 : 0.5), crown = createCrown(light), fall = createFall(renderer, quality), follow = createFollow(level), windows = createWindows(), hits = createHits({ burst: (kind, pos, amount) => burst?.at(kind, pos, amount), ripple: kit.ripple, water: (p) => land.height(p.x, p.z) < 0, crown: crown.at, watch: follow.watch, kick: follow.kick }), floats = createFloats(land, water, lay, stones, level.seed, TIERS[quality].amount); burst = createBurst(TIERS[quality].amount); trash.push(floats, aim, burst, crown, fall); await say(0.55);
+      water = createWater(level, land, light, lay, stones, quality); trash.push(water); const rocks = createRocks(land, stones, lay.flow ? plants : [], level.seed, quality); for (const x of [createFalls(land, light, level.seed), rocks]) if (x) { trash.push(x); space.add(x.root); } const jungle = level.sections ? await createJungle(jungleInput(level, level.sections, land.middle), kit, breathe) : null; if (jungle) { trash.push(jungle); space.add(jungle.root); } await breathe(); const sky = createSky(light, level.seed, quality); trash.push(sky); await breathe();
+      const crown = createCrown(light), fall = createFall(renderer, quality), veil = level.course && level.boss ? createVeil() : null, follow = createFollow(), floats = createFloats(land, water, lay, stones, level.seed, TIERS[quality].amount); burst = createBurst(TIERS[quality].amount); trash.push(floats, burst, crown, fall); if (veil) { trash.push(veil); space.add(veil.root); } await say(0.55);
       const [cast, things, box, den] = await parts; await say(0.85);
-      space.add(sky.root, ground.root, water.root, contact.root, aim.root, burst.root, crown.root, things.root, cast.root, floats.root); if (den) space.add(den.root);
+      space.add(sky.root, ground.root, water.root, contact.root, burst.root, crown.root, things.root, cast.root, floats.root); if (den) space.add(den.root);
       if (quality !== "low") fall.use(createCasters(space, box));
-      const { x0, x1, z0, z1 } = land.box, bake = () => { rocks?.root.geometry.setDrawRange(0, Infinity); fall.bake(space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34); };
+      const { x0, x1, z0, z1 } = land.box, all = () => rocks?.root.geometry.setDrawRange(0, Infinity), bake = () => { all(); fall.bake(space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34); }, again = () => fall.steps((draw) => { all(); bare(space, draw); }, space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34);
       const opening = createOpening(level, kit, follow, () => cast.friends!());
       follow.resize(width, height); hour = PLACES.indexOf(level.place); follow.rest(viewOf(page, level, level.number));
-      return { level, light, land, space, setup, cast, things, den, follow, windows, hits, opening, met: 0, ground, rocks, water, sky, aim, burst, crown, bake, shade: (x, z) => (quality === "low" ? fall.rest() : fall.follow(space, x, z)), dispose: free };
+      return { level, light, land, space, setup, cast, things, den, follow, clear: createWindow(), opening, met: 0, ground, rocks, jungle, water, sky, burst, crown, veil, bake, again, baking: null, shade: (x, z) => (quality === "low" ? fall.rest() : fall.follow(space, x, z)), dispose: free };
     } catch (e) { free(); throw e; }
   }
 
@@ -115,8 +124,9 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
 
   /** The map shows each stop in its own hour of the day. Everywhere else the light of the level is on. */
   function lightOf(w: World, dt: number): void {
-    const own = PLACES.indexOf(w.level.place), to = wanted < 0 ? own : wanted; if (Math.abs(hour - to) < 0.001) return;
-    hour += (to - hour) * (1 - Math.exp(-3.5 * dt)); if (Math.abs(hour - to) < 0.001) hour = to; const i = Math.min(2, Math.floor(hour)); setLight(between(LIGHT[PLACES[i]], LIGHT[PLACES[i + 1]], hour - i));
+    // On the last life the evening comes early: warmer and lower light.
+    const own = PLACES.indexOf(w.level.place) + (wanted < 0 && last ? LATE : 0), to = wanted < 0 ? Math.min(3, own) : wanted; if (Math.abs(hour - to) < 0.001) return;
+    hour += (to - hour) * (1 - Math.exp(-(last ? 1.4 : 3.5) * dt)); if (Math.abs(hour - to) < 0.001) hour = to; const i = Math.min(2, Math.floor(hour)); setLight(between(LIGHT[PLACES[i]], LIGHT[PLACES[i + 1]], hour - i));
   }
   function planetOver(w: World, s: GameState): void {
     // Far away over the next vine of the open way, so that following it is always right.
@@ -125,45 +135,52 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
   }
   function shades(w: World, s: GameState): void {
     const put = (p: Vec3, r: number, power: number) => { const g = Math.max(0, w.land.height(p.x, p.z)); contact.add(p.x, g, p.z, p.y - g, r, power); };
-    w.cast.body(v); put({ x: v.x, y: v.y - 0.5, z: -v.z }, 0.62, 1.15); if (!s.queen.catching) put(s.queen.pos, 0.6, 0.7);
-    for (const h of s.hazards) if (h.phase !== "away" || h.pos.y > 0.1) put(h.pos, h.kind === "ball" ? 0.5 : 1.35, 1.1); for (const f of s.flying) if (!f.landed) put(f.pos, 0.22, 0.8);
+    w.cast.body(v); put({ x: v.x, y: v.y - 0.5, z: -v.z }, 0.62, 1.15);
+    // Where something will leap over his way, its shade is there before it: it grows and beats.
+    if (s.rush) for (const h of s.hazards) if (h.phase === "sign") { const d = s.level.course!.dangers[h.id], big = s.level.hazards[h.id].giant ?? 1, z = midOf(d.row), x = (big > 1 ? s.rush.side : xOf(d.path)) + bendOf(z), k = Math.min(1, h.phaseTime / 0.5); contact.add(x, 0, z, 0, big * (1.5 + 0.2 * Math.sin(time * 11)) * k, 0.95); }
+    for (const h of s.hazards) if (h.phase !== "away" || h.pos.y > 0.1) put(h.pos, h.kind === "ball" ? 0.5 : 1.35 * (s.level.hazards[h.id]?.giant ?? 1), 1.1); for (const f of s.flying) if (!f.landed) put(f.pos, 0.22, 0.8);
   }
 
   Object.assign(bench, { world: () => world, picture, bytes: () => { let sum = 0; if (world) for (const t of texturesOf(world.space)) { const i = t.image as { width?: number; height?: number } | undefined; sum += (i?.width ?? 0) * (i?.height ?? 0) * 4 * (t.generateMipmaps ? 1.33 : 1); } return sum; } });
   return {
     async load(level, monkey, onProgress) {
       const mine = ++newest, say = async (k: number) => { if (mine !== newest) throw new Error("Another level was asked for"); onProgress(k); await breathe(); };
-      world?.dispose(); world = null; planet.y = 0; picture.setQuality(quality, true);
+      world?.baking?.return(undefined); world?.dispose(); world = null; planet.y = 0; picture.setQuality(quality, true);
       const w = await build(level, monkey, say); try { if (loads++) await gather(w); await warm(w); await say(1); } catch (e) { w.dispose(); throw e; } world = w;
     },
     render(before, now, alpha, dt) {
       const w = world; if (!w || lost) return; const start = performance.now(), s = blend(before, now, alpha), step = Math.min(dt, 0.1);
       time += step; look.uTime.value = time; renderer.info.reset();
-      lightOf(w, step); w.hits.frame(step, s); w.follow.escort(step, s); w.opening.begin(step); w.follow.frame(step, s, calm); const { camera } = w.follow; planetOver(w, s); w.sky.frame(time, camera.position); w.ground.frame(camera); w.water.frame(step, camera); w.rocks?.frame(camera); w.crown.frame(step);
+      last = !!s.rush?.last && s.phase !== "arrive" && s.phase !== "won"; lightOf(w, step); w.opening.begin(step); w.follow.frame(step, s, calm); const { camera } = w.follow; planetOver(w, s); w.sky.frame(time, camera.position); w.ground.frame(camera); w.water.frame(step, camera); w.rocks?.frame(camera); w.jungle?.frame(camera); w.crown.frame(step); w.veil?.frame(s.rush?.foe?.veil ?? 0, camera.aspect);
       // Her light follows her, and grows while she sees him.
       queenGlow += ((s.queen.sees || s.queen.catching ? 1 : 0.25) - queenGlow) * (1 - Math.exp(-3 * step)); toView(s.queen.pos, v); look.uQueen.value.set(v.x, v.y, v.z, 8.5); look.uQueenColor.value.w = queenGlow;
-      Object.assign(frame, { dt: step, time, state: s, camera }); w.things.frame(frame); w.den?.frame(frame); w.cast.frame(frame); w.cast.body(v); w.opening.frame(step, time, s, v, camera); meet(w); w.aim.frame(step, time, s, camera, calm); shades(w, s); contact.flush();
+      Object.assign(frame, { dt: step, time, state: s, camera, loot: s.rush && s.phase !== "ready" ? w.opening.leader() : null }); w.things.frame(frame); w.den?.frame(frame); w.cast.frame(frame); w.cast.body(v); w.opening.frame(step, time, s, v, camera); meet(w); shades(w, s); contact.flush();
       // While the friends are seen from the front, nothing needs a window.
-      const ahead = page === "play" && !w.opening.front(); w.cast.body(v); towards(look.uHero.value, ahead ? v : null, camera.position); towards(look.uGoal.value, ahead ? w.aim.goal() : null, camera.position); bossView.frame(page === "play" ? s : null, camera.position, look.uShow.value); if (ahead && !s.boss) w.windows.frame(step, s, w.follow.way, v, camera.position, look.uShow.value); w.shade(v.x + 1, v.z - 7);
-      picture.draw(w.space, camera); frameMs += (performance.now() - start - frameMs) * 0.05;
+      const ahead = page === "play" && !w.opening.front(); w.cast.body(v); towards(look.uHero.value, ahead ? v : null, camera.position); w.clear(step, ahead ? s : null, camera.position, look.uShow.value); w.shade(v.x + 1, v.z - 7);
+      picture.draw(w.space, camera); if (w.jungle?.grown()) w.baking = w.again(); if (w.baking?.next().done) w.baking = null; frameMs += (performance.now() - start - frameMs) * 0.05;
     },
     event(event, state) {
       const w = world; if (!w) return; w.things.event(event, state); w.den?.event(event, state); w.cast.event(event, state); const { pos } = state.monkey;
       if (event.type === "splash") { w.water.ripple(event.pos.x, event.pos.z, 1.3); w.crown.at(event.pos, 1.15); w.burst.at("drop", { ...event.pos, y: 0.3 }, 22); w.burst.at("cotton", { ...event.pos, y: 0.1 }, 9); }
-      else if (event.type === "grab") { w.burst.at("leaf", { ...pos, y: pos.y + 0.75 }, event.clean ? 7 : 4); if (!calm) w.follow.kick(0.25); }
       else if (event.type === "bump") { w.burst.at("cotton", pos, 12); if (!calm) w.follow.kick(0.9); }
-      else if (event.type === "restart") { w.follow.cut(); w.hits.clear(); w.opening.arm(state); }
+      else if (event.type === "restart") { w.follow.cut(); w.opening.arm(state); }
+      else if (event.type === "bend") w.follow.cut();
+      else if (event.type === "tear") { const { x, y, z } = state.level.vines[event.vine].anchor; w.burst.at("leaf", { x, y: y - 1.6, z }, 16); w.burst.at("cotton", { x, y: y - 1.9, z }, 7); }
+      else if (event.type === "bossHit") { const p = state.boss!.pos; w.burst.at("cotton", { ...p, y: p.y + 1.2 }, 26); w.burst.at("star", { ...p, y: p.y + 1.4 }, 16); w.burst.at("drop", p, 20); w.water.ripple(p.x, p.z, 1.6); if (!calm) w.follow.kick(1); }
+      else if (event.type === "bossNo") { w.burst.at("cotton", { ...pos, z: pos.z + 0.6 }, 10); if (!calm) w.follow.kick(0.6); }
       else if (event.type === "land") { const h = state.hazards.find((x) => x.id === event.hazard); if (h) w.burst.at("cotton", { ...h.pos, y: h.pos.y + 0.1 }, 8); }
-      else if (event.type === "slip") { const h = state.hazards.find((x) => x.id === event.hazard); if (h) w.hits.start(h, w.follow.camera, calm); }
+      else if (event.type === "snack") w.burst.at("spark", { ...pos, y: pos.y + 0.3 }, 4);
+      else if (event.type === "near") w.burst.at("gold", { ...pos, y: pos.y + 0.2 }, 7);
+      else if (event.type === "fling") { const p = { ...pos, y: 0.2 }; w.water.ripple(p.x, p.z, 1.8); w.burst.at("drop", p, 20); w.burst.at("petal", p, 18); w.burst.at("star", { ...p, y: 1 }, 10); if (!calm) w.follow.kick(0.5); }
+      else if (event.type === "lane") w.burst.at("leaf", { ...pos, y: pos.y + 0.5 }, 2);
+      else if (event.type === "crown") { w.burst.at("star", pos, 14); w.burst.at("petal", pos, 16); }
+      else if (event.type === "tag") { const p = w.opening.leader(); if (p) { w.burst.at("star", p, 6); w.burst.at("banana", p, 8); } if (!calm) w.follow.kick(0.5); }
       else if (event.type === "catch") w.burst.at("petal", pos, 16);
     },
-    pick(x, y) {
-      const w = world; if (!w) return null; let best: number | null = null, least = Math.max(56, height * 0.11);
-      const s = frame.state as GameState | null, near = (p: Vec3, up: number, size: number): number => {
-        toView(p, v); v.y += up; const far = v.distanceTo(w.follow.camera.position); v.project(w.follow.camera); return v.z > 1 ? 1e9 : Math.hypot(((v.x + 1) / 2) * width - x, ((1 - v.y) / 2) * height - y) - (height / far) * size;
-      };
-      for (const h of s?.hazards ?? []) { if (h.phase !== "active" && h.phase !== "sign") continue; const d = near(h.pos, 0.6, 0.9); if (d < least) { least = d; best = h.id; } }
-      return best ?? (s?.boss ? bossView.pick(s, x, y, w.follow.camera, width, height, least) : null);
+    spot(who) {
+      const w = world, s = frame.state as GameState | null, r = s?.rush; if (!w || !s || !r) return null;
+      const next = r.queens[r.queens.map((q) => q.here).lastIndexOf(true)]; toView(who === "monkey" ? s.monkey.pos : next?.pos ?? s.queen.pos, v); v.project(w.follow.camera);
+      return v.z > 1 ? null : { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height };
     },
     screen(name, view) {
       const w = world, was = page; page = name === "pause" || name === "result" ? page : name; wanted = view?.stop && page === "map" ? Math.floor((Math.max(1, Math.min(12, view.stop)) - 1) / 3) : -1; if (!w) return;

@@ -2,6 +2,7 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { GameEvent, GameState, Vec3 } from "../../sim/types.ts";
 import { toView, type Kit } from "../kit.ts";
+import { bendOf, heightAt } from "../../sim/rush/shape.ts";
 import type { Frame } from "../parts.ts";
 import * as act from "./acts.ts";
 import { Alive } from "./alive.ts";
@@ -20,8 +21,10 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 export class Hero {
   readonly figure: Figure; private kit: Kit; private manner: Manner;
   private goal = newPose(); private follow = new Follower(); private alive = new Alive(0.3);
+  /** The rush: he went by himself in the last picture. */
+  private went = false;
   private hung = false; private started = false; private body = new Vector3(); private slip = new Spring3(); private hang = new Spring3(); private lean = new Spring3(); private grip = new Spring(); private squeeze = new Spring();
-  private thrown = 9; private bumped = 9; private wet = 0; private shaking = 0; private sinceGrab = 9; private peekIn = 7; private peeking = 0; private glance = 0; private drops = 0; private spin = 0; private landing = new Vector3(); private speed = new Vector3(); private last = new Vector3();
+  private bumped = 9; private wet = 0; private shaking = 0; private sinceGrab = 9; private peekIn = 7; private peeking = 0; private glance = 0; private drops = 0; private spin = 0; private landing = new Vector3(); private speed = new Vector3(); private last = new Vector3();
   constructor(figure: Figure, kit: Kit, manner: Manner) { this.figure = figure; this.kit = kit; this.manner = manner; }
 
   middle(out: Vector3): Vector3 { return out.copy(this.body); }
@@ -29,10 +32,7 @@ export class Hero {
   event(e: GameEvent, s: GameState): void {
     const p = this.follow, soft = 1 / this.manner.firm;
     if (e.type === "grab") { this.sinceGrab = 0; this.peekIn = 5; this.squeeze.v = 26; p.kick("long", 3.2 * soft); p.kick("footLz", 2.2); p.kick("footRz", 2.6); p.kick("headX", 3); p.kick("ears", 6); p.kick("shrugL", 4); }
-    else if (e.type === "throw") this.thrown = 0;
     else if (e.type === "bump") { this.bumped = 0; this.spin = 0; p.kick("long", -5); }
-    else if (e.type === "takeoff") p.kick("long", 2.2);
-    else if (e.type === "release") p.kick("long", 1.5);
     else if (e.type === "splash") { this.wet = 1; }
     else if (e.type === "restart") { this.shaking = 1; this.started = false; }
     else if (e.type === "catch") p.kick("long", -4);
@@ -40,9 +40,9 @@ export class Hero {
   }
 
   frame({ state: s, dt, time }: Frame, queenSeat: (out: Vector3) => Vector3): void {
-    const { monkey: k, phase } = s, f = this.figure, p = rest(this.goal), { pace, firm } = this.manner, onVine = k.vine !== null && phase !== "fly" && phase !== "caught" && phase !== "splash", calm = this.kit.reducedMotion;
+    const { monkey: k, phase, rush } = s, goes = !!rush?.free, f = this.figure, p = rest(this.goal), { pace, firm } = this.manner, onVine = k.vine !== null && phase !== "fly" && phase !== "caught" && phase !== "splash", calm = this.kit.reducedMotion;
     fwd.set(Math.sin(k.heading), 0, -Math.cos(k.heading)); left.crossVectors(UP, fwd);
-    this.sinceGrab += dt; this.thrown += dt; this.bumped += dt; this.grip.to(onVine ? 1 : 0, 60, 1, dt);
+    this.sinceGrab += dt; this.bumped += dt; this.grip.to(onVine ? 1 : 0, 60, 1, dt);
     let turnUp = UP, height = 0, long = 0;
 
     if (onVine) {
@@ -53,8 +53,8 @@ export class Hero {
       const back = this.hang.x; f.under(v, back, left, this.follow.now.long, w);
       turnUp = up.copy(back).negate().multiplyScalar(0.75).addScaledVector(UP, 0.25).addScaledVector(left, -0.15).normalize();
       const forward = clamp(-(this.hang.v.dot(fwd)) * 0.5, -1, 1), aside = clamp(this.hang.v.dot(left) * 0.4, -1, 1);
-      if (phase === "pull") act.pull(p, time, s.aim.pull, s.aim.ready); else if (phase === "swing") act.swing(p, time, clamp(k.swing / 0.8, -1.2, 1)); else act.hang(p, time, forward, aside);
-      if (k.eating > 0) act.eat(p, time, k.eating, 1); else act.idleHand(p, time, s.peels > 0, forward, 1);
+      if (goes && rush.move === "slide") act.slide(p, time); else if (phase === "swing") act.swing(p, time, clamp(k.swing / (goes ? 0.42 : 0.8), -1.2, 1)); else act.hang(p, time, forward, aside);
+      if (k.eating > 0) act.eat(p, time, k.eating, 1); else act.idleHand(p, time, forward);
       if (phase === "bossWon" || phase === "won") act.cheer(p, time);
     } else if (phase === "caught") {
       const t = s.phaseTime; queenSeat(w); act.carried(p, time, t); const blend = act.smooth(0.30, 0.52, t); toView(k.pos, v); w.lerpVectors(v, w, blend); if (t < 0.38) act.tumble(p, time, 0);
@@ -66,19 +66,23 @@ export class Hero {
       const t = phase === "arrive" ? s.phaseTime : 9, a = act.smooth(0, 0.55, t), ground = this.landing; toView(k.pos, v); w.lerpVectors(v, ground, a); w.y += Math.sin(Math.PI * a) * 0.5 + f.middle * a;
       if (a < 1) act.fly(p, time, 0.4 - a * 1.4, 0); else height = act.dance(p, time, 0, this.manner.jump); if (a >= 1) p.long = Math.min(p.long, 0.9 + (t - 0.55) * 1.2); fwd.set(0, 0, 1).lerp(v.set(Math.sin(k.heading), 0, -Math.cos(k.heading)), 1 - act.smooth(0.55, 1.1, t)).normalize();
     } else {
-      toView(k.pos, w); const rise = clamp(k.vel.y / 5, -1.2, 1.2), next = this.nextVine(s), hit = this.bumped < 1.4;
-      long = act.fly(p, time, rise, next.near); if (k.eating > 0) act.eat(p, time, k.eating, 1); act.flyHand(p, k.eating > 0 || s.peels > 0);
+      toView(k.pos, w); const rise = clamp(k.vel.y / 5, -1.2, 1.2), next = this.nextVine(s), hit = goes ? false : this.bumped < 1.4;
+      long = act.fly(p, time, rise, next.near); if (k.eating > 0) act.eat(p, time, k.eating, 1); act.flyHand(p, k.eating > 0);
       turnUp = up.copy(UP).multiplyScalar(0.86).addScaledVector(fwd, 0.16 + 0.22 * long).addScaledVector(left, 0.52 * long).normalize();
       if (hit || s.aim.targetVine === null && k.vel.y < -4.5 && !next.near) act.tumble(p, time, 1);
       if (next.near > 0 && !hit) { f.holdL.at.copy(next.at).addScaledVector(left, 0.30 * (1 - next.near));      // beside his head, so that the arm shows from behind
         f.holdL.up.set(0, 1, 0); }
     }
-    if (this.thrown < 0.55) act.throwPeel(p, this.thrown / 0.55);
 
+    if (goes) {
+      // In the rush his body is where the rules have it, in every picture, and never a spring behind: so he answers the thumb at once. The weight is in his pose and in how he leans.
+      const z = -rush.z, x = rush.side + bendOf(rush.z) + 0.2; w.set(x, heightAt(rush.z) + rush.up, z); turnUp = up.copy(turnUp === UP ? UP : up).addScaledVector(left, clamp(-rush.slip * 0.045, -0.55, 0.55)).normalize();
+    }
     // Nothing jumps when the rules change from hand to body: the old place slides into the new one, a little too far, and back.
     if (!this.started || w.distanceToSquared(this.body) > 12) { this.slip.set(v.set(0, 0, 0)); this.lean.set(turnUp); this.alive.cut(); }
+    else if (goes) { if (!this.went) { this.slip.x.copy(this.body).sub(w).clampLength(0, 1.6); this.slip.v.set(0, 0, 0); } }
     else if (onVine !== this.hung) { v.copy(this.body).addScaledVector(this.speed, dt).sub(w).clampLength(0, 1.3); this.slip.x.copy(v); if (onVine) this.slip.v.copy(this.speed).multiplyScalar(0.55); else if (phase === "fly") this.slip.v.copy(this.speed).sub(toView(k.vel as Vec3, v)); }      // the rules change his speed at once, his body does not
-    this.slip.to(v.set(0, 0, 0), 13 * pace, onVine ? 0.42 : 0.9, dt); this.hung = onVine; const first = !this.started; this.started = true;
+    this.slip.to(v.set(0, 0, 0), 13 * pace, goes ? 1 : onVine ? 0.42 : 0.9, dt); this.hung = onVine; this.went = goes; const first = !this.started; this.started = true;
     this.body.copy(w).add(this.slip.x); if (dt > 0) { this.speed.copy(this.body).sub(this.last).divideScalar(dt).clampLength(0, 12); this.last.copy(this.body); } this.body.y += height;
 
     this.wetness(dt, p, time, s); this.idle(p, dt, time, s, onVine);
@@ -86,16 +90,18 @@ export class Hero {
     this.lean.to(turnUp, phase === "fly" ? 18 : 14, 0.6, dt); up.copy(this.lean.x).normalize();
     v.copy(fwd).addScaledVector(up, -fwd.dot(up)).normalize(); left.crossVectors(up, v); m.makeBasis(left, up, v); q.setFromRotationMatrix(m); const root = f.root;
     root.position.copy(this.body); root.quaternion.slerp(q, first || dt === 0 ? 1 : 1 - Math.exp(-26 * dt));
+    // Over the trees he turns two somersaults.
+    if (rush && rush.fling > 0.2 && !calm) root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), act.smooth(0.2, 0.78, rush.fling) * Math.PI * 4));
     if (this.bumped < 0.9 && !onVine && !calm) { this.spin = act.smooth(0, 0.85, this.bumped) * Math.PI * 2; root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), -this.spin)); }
     f.holdL.power = clamp(onVine ? Math.max(this.grip.x, 0.55 + this.sinceGrab * 8) : this.holdAhead, 0, 1); f.wet.value = this.wet; f.squeeze = this.squeeze.to(0.45 * f.holdL.power, 22, 0.35, dt);
-    this.food(k.eating, s.peels > 0 && this.thrown > 0.24);
+    this.food(k.eating);
     this.gaze(s, onVine, time); this.alive.frame(f, dt); f.apply(this.follow.now);
   }
 
   private holdAhead = 0; private near = { near: 0, at: new Vector3() };
   /** The vine that he is about to reach. The hand goes to it before he hangs. */
   private nextVine(s: GameState): { near: number; at: Vector3 } {
-    const { pos, vel } = s.monkey; let best = 1.9; this.near.near = this.holdAhead = 0;
+    const { pos, vel } = s.monkey; let best = 1.9; this.near.near = this.holdAhead = 0; if (s.rush && s.rush.up > 0.4) return this.near;
     for (const x of s.level.vines) {
       const dx = x.anchor.x - pos.x, dz = x.anchor.z - pos.z, d = Math.hypot(dx, dz); if (d > best || dx * vel.x + dz * vel.z < 0) continue; const low = x.anchor.y - x.length - 0.35; if (pos.y + 1.1 < low) continue;
       best = d; toView({ x: x.anchor.x, y: clamp(pos.y + 1.0, low + 0.1, x.anchor.y - 0.8), z: x.anchor.z }, this.near.at); this.near.near = clamp((1.9 - d) / 0.9, 0, 1); this.holdAhead = clamp((1.15 - d) / 0.6, 0, 0.8);
@@ -123,17 +129,17 @@ export class Hero {
     if (this.peeking > 0.3) { v.copy(this.eye); look.look(v); return; }
     // A danger that shows its sign close by comes first. Else his next vine, and between two looks the queen.
     let best = 7, seen = false; for (const h of s.hazards) if (h.phase === "sign" || h.phase === "active") { const d = Math.hypot(h.pos.x - s.monkey.pos.x, h.pos.z - s.monkey.pos.z); if (d < best) { best = d; toView(h.pos, v); v.y += 0.5; seen = true; } }
-    if (seen && (s.phase !== "pull" || Math.sin(time * 1.9) > 0.2)) { look.look(v); return; }
-    const on = s.level.vines.find((x) => x.id === s.monkey.vine), id = s.aim.targetVine ?? s.hint ?? on?.next[0] ?? null, to = s.level.vines.find((x) => x.id === id);
-    if (onVine && s.phase !== "pull" && Math.sin(time * 0.62) > 0.86) { toView(s.queen.pos, v); look.look(v); return; }
+    if (seen) { look.look(v); return; }
+    const on = s.level.vines.find((x) => x.id === s.monkey.vine), id = s.hint ?? on?.next[0] ?? null, to = s.level.vines.find((x) => x.id === id);
+    if (onVine && !s.rush && Math.sin(time * 0.62) > 0.86) { toView(s.queen.pos, v); look.look(v); return; }
     if (to) { toView(to.anchor, v); v.y -= to.length * 0.85; look.look(v); } else look.look(null);
   }
   /** Where the player's eye is. The scene tells it in every frame. */
   readonly eye = new Vector3();
 
-  /** Banana in the free hand while he eats, three bites, and then its peel until he throws it. */
-  private food(eating: number, peel: boolean): void {
-    this.figure.fist += ((eating > 0 || peel ? 1 : 0) - this.figure.fist) * 0.2; const f = this.figure, eaten = (1 - eating) * 3; const show = (n: string, on: boolean, size = 1) => f.bones.get(n)?.scale.setScalar(on ? size : 0.001);
-    show("food", eating > 0 || peel, BANANA); for (let i = 0; i < 3; i++) show(`bite${i}`, eating > 0 && eaten < 2 - i + 0.42);
+  /** Banana in the free hand while he eats, in three bites. */
+  private food(eating: number): void {
+    this.figure.fist += ((eating > 0 ? 1 : 0) - this.figure.fist) * 0.2; const f = this.figure, eaten = (1 - eating) * 3; const show = (n: string, on: boolean, size = 1) => f.bones.get(n)?.scale.setScalar(on ? size : 0.001);
+    show("food", eating > 0, BANANA); for (let i = 0; i < 3; i++) show(`bite${i}`, eating > 0 && eaten < 2 - i + 0.42);
   }
 }

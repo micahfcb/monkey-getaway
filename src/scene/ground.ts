@@ -1,6 +1,6 @@
 /** The land: stuffed patchwork hills with sewn seams, cloth of several kinds, a sand hem, and a cord along the shore. */
 import { sortAhead } from "./ahead.ts";
-import { Box3, BufferAttribute, BufferGeometry, Color, Frustum, Group, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, Vector3, type PerspectiveCamera } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Color, Frustum, Group, Matrix4, Mesh, MeshLambertMaterial, ShaderMaterial, type PerspectiveCamera } from "three";
 import type { Quality } from "../sim/types.ts";
 import { FALLEN, fallen } from "./fall.ts";
 import { SHADE, finish, look } from "./shade.ts";
@@ -65,7 +65,7 @@ void main() {
 }`;
 
 /** Farther from the camera than this, in metres along the way, a slab shows its wide net. */
-const FINE = { low: 15, middle: 15, high: 26 };
+const FINE = { low: 6, middle: 8, high: 14 }, LAST = 150, CORD = 50;
 type Slab = { fine: Mesh; wide: Mesh; box: Box3 };
 export type Ground = { root: Group; /** Picks the net of each slab, and hides what the camera cannot see. */ frame(camera: PerspectiveCamera): void; dispose(): void };
 /** It builds in small steps and calls `rest` between them, so that files can load and unpack at the same time. */
@@ -114,7 +114,7 @@ export async function createGround(land: Land, light: Light, quality: Quality, r
     frame(camera) {
       cord.ahead.frame(camera);
       view.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const { x, z } = camera.position;
-      for (const { fine, wide, box } of slabs) { const seen = view.intersectsBox(box), far = Math.max(box.min.z - z, z - box.max.z, box.min.x - x, x - box.max.x) > FINE[quality]; fine.visible = seen && !far; wide.visible = seen && far; }
+      for (const { fine, wide, box } of slabs) { const seen = view.intersectsBox(box), far = Math.max(box.min.z - z, z - box.max.z, box.min.x - x, x - box.max.x) > FINE[quality]; const gone = box.max.z < z - LAST; fine.visible = seen && !far; wide.visible = seen && far && !gone; }
     },
     dispose() { for (const t of trash) t.dispose(); root.clear(); },
   };
@@ -133,7 +133,7 @@ function createCord(land: Land, light: Light, quality: Quality) {
     }
     for (let i = 0; i < count; i++) for (let j = 0; j < sides; j++) { const o = base + i * (sides + 1) + j; index.push(o, o + 1, o + sides + 1, o + 1, o + sides + 2, o + sides + 1); }
   }
-  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(n), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(c), 3)); const ahead = sortAhead(g, index, p);
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(n), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(c), 3)); const ahead = sortAhead(g, index, p, CORD);
   const m = finish(new MeshLambertMaterial({ vertexColors: true, side: 2 }), { kind: "fabric", rim: 0.5, extra: { name: "cord", change(x) {
     x.uniforms.uCord = { value: new Color(...light.sand).lerp(new Color(1, 0.95, 0.82), 0.6) };
     // The vertex colour is not a colour here: it says how far along the cord a point lies, and where around it.

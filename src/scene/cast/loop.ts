@@ -62,9 +62,9 @@ export class Loop {
   private show(on: boolean): void { this.here = this.root.visible = on; }
   private bone(name: string): Bone { return this.bones.get(name)!; }
 
-  /** Whoever flies against the curtain makes it swing, and so does a peel. */
+  /** Whoever flies against the curtain makes it swing. */
   event(e: GameEvent, s: GameState): void {
-    if (!this.here || (e.type !== "bossNo" && e.type !== "peelBounce")) return;
+    if (!this.here || e.type !== "bossNo") return;
     toView(s.monkey.pos, v); this.root.worldToLocal(v); this.bump(v.z > 0 ? -1 : 1); this.shape.kick("mouth", 9);
   }
   private bump(way: number): void { this.push.forEach((p, i) => { p.v += way * (3 + i * 3.2); }); this.shape.kick("lean", way * 1.6); }
