@@ -3,9 +3,11 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import type { GameEvent, GameState, Vec3 } from "../../sim/types.ts";
 import { toView, type Kit } from "../kit.ts";
 import { bendOf, heightAt } from "../../sim/rush/shape.ts";
+import { thrownAt } from "../../sim/rush/ocean.ts";
 import type { Frame } from "../parts.ts";
 import * as act from "./acts.ts";
 import { Alive } from "./alive.ts";
+import { surf } from "./sea-acts.ts";
 import type { Figure } from "./figure.ts";
 import { Follower, newPose, rest } from "./pose.ts";
 import { Spring, Spring3 } from "./spring.ts";
@@ -74,6 +76,7 @@ export class Hero {
         f.holdL.up.set(0, 1, 0); }
     }
 
+    if (goes && rush.high?.on === "wave" && rush.z < rush.high.to + 0.6) { surf(p, time, clamp(rush.slip / 10, -1, 1), rush.move === "leap" ? Math.sin(Math.min(1, rush.since / 0.74) * Math.PI) : 0); turnUp = UP; }
     if (goes) {
       // In the rush his body is where the rules have it, in every picture, and never a spring behind: so he answers the thumb at once. The weight is in his pose and in how he leans.
       const z = -rush.z, x = rush.side + bendOf(rush.z) + 0.2; w.set(x, heightAt(rush.z) + rush.up, z); turnUp = up.copy(turnUp === UP ? UP : up).addScaledVector(left, clamp(-rush.slip * 0.045, -0.55, 0.55)).normalize();
@@ -91,7 +94,7 @@ export class Hero {
     v.copy(fwd).addScaledVector(up, -fwd.dot(up)).normalize(); left.crossVectors(up, v); m.makeBasis(left, up, v); q.setFromRotationMatrix(m); const root = f.root;
     root.position.copy(this.body); root.quaternion.slerp(q, first || dt === 0 ? 1 : 1 - Math.exp(-26 * dt));
     // Over the trees he turns two somersaults.
-    if (rush && rush.fling > 0.2 && !calm) root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), act.smooth(0.2, 0.78, rush.fling) * Math.PI * 4));
+    const flight = rush ? Math.max(rush.fling, thrownAt(rush.high, rush.z)) : -1; if (flight > 0.2 && !calm) root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), act.smooth(0.2, 0.78, flight) * Math.PI * 4));
     if (this.bumped < 0.9 && !onVine && !calm) { this.spin = act.smooth(0, 0.85, this.bumped) * Math.PI * 2; root.quaternion.multiply(q.setFromAxisAngle(v.set(1, 0, 0), -this.spin)); }
     f.holdL.power = clamp(onVine ? Math.max(this.grip.x, 0.55 + this.sinceGrab * 8) : this.holdAhead, 0, 1); f.wet.value = this.wet; f.squeeze = this.squeeze.to(0.45 * f.holdL.power, 22, 0.35, dt);
     this.food(k.eating);
@@ -101,7 +104,7 @@ export class Hero {
   private holdAhead = 0; private near = { near: 0, at: new Vector3() };
   /** The vine that he is about to reach. The hand goes to it before he hangs. */
   private nextVine(s: GameState): { near: number; at: Vector3 } {
-    const { pos, vel } = s.monkey; let best = 1.9; this.near.near = this.holdAhead = 0; if (s.rush && s.rush.up > 0.4) return this.near;
+    const { pos, vel } = s.monkey; let best = 1.9; this.near.near = this.holdAhead = 0; if (s.rush && (s.rush.up - s.rush.lift > 0.4 || s.rush.high?.on === "wave")) return this.near;
     for (const x of s.level.vines) {
       const dx = x.anchor.x - pos.x, dz = x.anchor.z - pos.z, d = Math.hypot(dx, dz); if (d > best || dx * vel.x + dz * vel.z < 0) continue; const low = x.anchor.y - x.length - 0.35; if (pos.y + 1.1 < low) continue;
       best = d; toView({ x: x.anchor.x, y: clamp(pos.y + 1.0, low + 0.1, x.anchor.y - 0.8), z: x.anchor.z }, this.near.at); this.near.near = clamp((1.9 - d) / 0.9, 0, 1); this.holdAhead = clamp((1.15 - d) / 0.6, 0, 0.8);

@@ -4,6 +4,7 @@ import type { BossId, GameState, MonkeyId } from "../../sim/types.ts";
 import { CREW } from "../../sim/rush/monkeys.ts";
 import type { Kit } from "../kit.ts";
 import type { Cast, Frame } from "../parts.ts";
+import { Ball } from "./ball.ts";
 import { Beaver } from "./beaver.ts";
 import { Figure } from "./figure.ts";
 import { loadPattern, type Pattern } from "./files.ts";
@@ -29,13 +30,13 @@ const PLACES = [[-1.85, 0.6], [-0.85, 1.1], [0.9, 1.0], [1.9, 0.5]];
 const NEAR = 60;
 
 /** Who sits in the cage of a boss. When the player plays this very monkey, the next one in the row sits there. */
-const PRISONER: Partial<Record<BossId, MonkeyId>> = { beaver: "tiny", loop: "long", poop: "bouncy" };
+const PRISONER: Partial<Record<BossId, MonkeyId>> = { beaver: "tiny", loop: "long", poop: "bouncy", soccer: "heavy" };
 /** His pile looks finer than that of the small toys, because he is bigger. */
 const BIG = 1.8;
 
 export function createCast(kit: Kit): Cast {
   const root = new Group(), seat = new Vector3(), middle = new Vector3(), byName = new Map<MonkeyId, Figure>();
-  let patterns: Pattern[] = [], figures: Figure[] = [], hero: Hero | null = null, queen: Queen | null = null, queens: Queen[] = [], friends: Friend[] = [], show: Show | null = null, boss: Beaver | Loop | Poop | null = null, prepared = 0;
+  let patterns: Pattern[] = [], figures: Figure[] = [], hero: Hero | null = null, queen: Queen | null = null, queens: Queen[] = [], friends: Friend[] = [], show: Show | null = null, boss: Beaver | Loop | Poop | Ball | null = null, prepared = 0;
   /** Friends at the goal. Nobody sees them in the first picture, so their files come after it: `coming` are not here yet, `ready` wait for a calm moment. */
   let coming: { name: MonkeyId; place: number }[] = [], ready: { name: MonkeyId; place: number; pattern: Pattern }[] = [], fetching = false, pause = 0, wish: MonkeyId | null = null, due = 0;
   const crew = { get here() { return friends; }, get due() { return due; } };
@@ -73,7 +74,7 @@ export function createCast(kit: Kit): Cast {
       patterns = [...loaded]; const [own, crown, giant, small] = loaded; hero = new Hero(make(own, 2.4), kit, MANNERS[monkey]); byName.set(monkey, hero.figure); queen = new Queen(make(crown, 1.1), kit);
       // In the rush the queens are his lives. They are sewn from one pattern, see `court`.
       if (level.course) { queen.figure.root.name = "queen 0"; queens = [queen]; }
-      if (caught) { const captive = make(small, 1); byName.set(caught, captive); boss = big === "loop" ? new Loop(giant, captive, MANNERS[caught], kit, pile * BIG) : big === "poop" ? new Poop(giant, captive, MANNERS[caught], kit, pile * BIG) : new Beaver(make(giant, 1.1, pile * BIG), captive, MANNERS[caught], kit); root.add(boss.root); }
+      if (caught) { const captive = make(small, 1); byName.set(caught, captive); boss = big === "loop" ? new Loop(giant, captive, MANNERS[caught], kit, pile * BIG) : big === "poop" ? new Poop(giant, captive, MANNERS[caught], kit, pile * BIG) : big === "soccer" ? new Ball(giant, captive, MANNERS[caught], kit, pile * BIG) : new Beaver(make(giant, 1.1, pile * BIG), captive, MANNERS[caught], kit); root.add(boss.root); }
       // Whoever sits in the cage cannot wait at the goal.
       coming = others.filter((x) => x !== caught).map((name, place) => ({ name, place })); due = coming.length;
     },

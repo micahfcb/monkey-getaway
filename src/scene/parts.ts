@@ -80,10 +80,10 @@ const dens = import.meta.glob<Record<string, (kit: Kit) => Part>>(["./things/rus
 const DEN: Record<BossId, [file: string, make: string]> = {
   beaver: ["./things/rushden.ts", "createRushDen"], loop: ["./things/rushloop.ts", "createRushLoop"], soccer: ["./things/ballden.ts", "createBallDen"], poop: ["./things/poopden.ts", "createPoopDen"],
 };
-const FILES: Record<BossId, string[]> = { beaver: ["world/dam", "cast/beaver"], loop: ["world/river", "cast/loop"], soccer: ["cast/soccer"], poop: ["world/poop", "cast/poop"] };
+const FILES: Record<BossId, string[]> = { beaver: ["world/dam", "cast/beaver"], loop: ["world/river", "cast/loop"], soccer: ["world/soccer", "cast/soccer"], poop: ["world/poop", "cast/poop"] };
 /** Fetches what this place needs and the others do not have, while the result of the one before is still on the screen. The browser keeps it. */
 export function expect({ boss, place }: Level): void {
   if (boss) void dens[DEN[boss][0]]?.().catch(() => {});
-  for (const f of boss ? FILES[boss] : place === "river" ? ["world/river"] : []) for (const end of [".bin", "-color.webp", "-relief.webp"]) void fetch(asset(`models/${f}${end}`)).catch(() => {});
+  for (const f of boss ? FILES[boss] : place === "river" ? ["world/river"] : place === "ocean" ? ["world/ocean", "world/surf"] : []) for (const end of [".bin", "-color.webp", "-relief.webp"]) void fetch(asset(`models/${f}${end}`)).catch(() => {});
 }
 export async function makeDen(kit: Kit, { boss }: Level): Promise<Part | null> { if (!boss) return null; const [file, make] = DEN[boss]; return (await dens[file]?.())?.[make]?.(kit) ?? null; }

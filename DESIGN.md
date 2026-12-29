@@ -1,10 +1,14 @@
 # Monkey Getaway: design
 
-A plushie monkey was left behind. It rushes from vine to vine through the jungle, and catches its four laughing friends one by one. Landscape, two thumbs, for beginners who read very little.
+A plushie monkey was left behind. It rushes from vine to vine through the jungle, and catches its four laughing friends one by one. Landscape, one thumb or two, for beginners who read very little.
 
 ## The main rule
-He swings on by himself at one speed. The way has up to five rows of vines, and the player has four moves: left, right, a leap over what is low, a slide under what is high. A move begins in the same step as the press, and nothing waits for a beat. Every danger shows itself at least two seconds before, and every row has a way through: a machine checks it.
-**Lives:** three queen monkeys (pink and yellow) fly along. Each fall costs one: she dives, catches him, and leaves. After the third the way goes on without help. A golden crown calls one back. After the last fall he plays again at once.
+He swings on by himself, calm and steady. The way has up to five rows of vines, and the player has four moves: left, right, a leap over what is low, a slide under what is high. A move begins in the same step as the swipe, and nothing waits for a beat. Every danger shows itself at least two seconds before, and every row has a way through: a machine checks it.
+**Controls:** a swipe anywhere on the glass, with either thumb. No buttons during play, except pause. Four buttons are an option in the settings, and it is off. On a keyboard: the arrow keys.
+**One move at a time:** the first place is a practice that cannot be lost. The way waits until the right swipe comes, and a sewn hand shows it. It can be skipped, and played again from the map. The first pond uses left and right, the second adds up, the third adds down. From the rivers on he needs all four.
+**Lives:** three queen monkeys (pink and yellow) fly along. Each fall costs one: she dives, catches him, and leaves. After the third the way goes on without help. A golden crown calls one back.
+**Flags:** a level has one or two. After the last fall he goes on from the last flag with new queens, also on another day. At a boss, the hearts that are gone stay gone. To begin again from the start is a small button.
+**Easy to get through:** surviving is never the challenge. The game becomes calmer where he has trouble, and it never says so. Whoever wants more finds it in the prizes and on the risky rows.
 **The chase:** clean play brings him closer to the friend ahead, a fall lets the friend get away. All four are caught, one after another, before the end.
 **The way:** ponds, rivers, oceans, volcano, each with a boss at its end. One list, `src/sim/rush/way.ts`, holds the order. The map shows one covered place ahead and nothing behind it.
 **Prizes of a place:** got through, all four friends caught, no queen used. A boss has the first and the last one.
@@ -16,7 +20,7 @@ Feature-animation plush with macro toy-world light. Everything is soft and squis
 One day passes: ponds in late morning sun, rivers in low gold light, oceans at sunset, the volcano in a bright violet evening with lanterns and hanging stars.
 Colors: ground green, sky blue and white, cliffs brown and blue, pond blue, banana yellow, truck red and yellow, jeep red, balls black and white, queen pink and yellow, lighthouse orange and white, planet blue, green, and white. The planet hangs in the sky, and the lighthouse is on the horizon.
 Camera: behind the monkey.
-Interface: sewn fabric patches in the light of the world. During play only the queens, the friends, the bananas, the four arrows, and pause.
+Interface: sewn fabric patches in the light of the world. During play only the queens, the friends, the bananas, the flags, and pause. At a boss his hearts take the place of friends and flags. In a lesson also the sewn hand.
 
 ## Pieces
 | Folder | Owns |

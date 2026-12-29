@@ -15,7 +15,7 @@ export type Vine = {
   id: number
   anchor: Vec3
   length: number
-  way: 'main' | 'hidden'
+  way: 'main' | 'hidden' | /** The rush: it hangs from a cloud. */ 'sky'
   seen: boolean
   flag: boolean          // a flag tree stands here: restart point
   banana: boolean        // a bunch hangs here at the start
@@ -160,6 +160,8 @@ export type BossState = {
 }
 
 /** The rush: he goes on by himself, at one speed. The thumbs change his path at any moment, and send him up or down. */
+/** A higher way for some rows. `row`: where it took him. It holds him until `to`, metres along the way. `whole`: nobody can miss it, and a slide does not end it. */
+export type Ride = { on: 'wave' | 'sky'; row: number; from: number; to: number; whole: boolean }
 export type RushState = {
   /** Seconds since the first touch, and metres along the way: the middle of his body. */
   clock: number; z: number
@@ -177,6 +179,8 @@ export type RushState = {
   fling: number
   /** The zip line of the rivers that carries him, or below 0. */
   zip: number
+  /** Only in the oceans (rush/ocean.ts): the wave that he rides, or his way in the clouds, and metres that it lifts him. */
+  high: Ride | null; lift: number
   /** The queens, who are his lives. `here`: she still watches him. `saver`: the one who carries him or flies off now. */
   queens: { here: boolean; pos: Vec3 }[]; saver: number | null
   /** No queen is left: one more fall, and the level begins again. */
@@ -268,6 +272,10 @@ export type GameEvent =
   | { type: 'dive' }
   | { type: 'zip' }
   | { type: 'rapids' }
+  /** The oceans: he jumps onto a wave, a wave only washes over him, and a jellyfish (or the whale) throws him to the clouds. */
+  | { type: 'surf'; giant: boolean } | { type: 'foam' } | { type: 'jelly'; whale: boolean }
+  /** The lighthouse shows the next rows. */
+  | { type: 'beam' }
   /** He has caught up with a friend: which one of the four. */
   | { type: 'tag'; friend: number }
   /** A golden crown: a queen comes back, or all are still here and he gets bananas. The last queen has gone. The level is lost and begins again. */
@@ -282,6 +290,8 @@ export type GameEvent =
   | { type: 'learned'; move: Move; got: number; of: number } | { type: 'nope'; move: Move }
   /** He passes a flag. From there he goes on after his last life. */
   | { type: 'flag'; flag: number }
+  /** A heavy boss lands on the water. Power from 0 to 1. */
+  | { type: 'stomp'; pos: Vec3; power: number }
 
 /** A move by the name of its button. */
 export type Move = 'left' | 'right' | 'up' | 'down'

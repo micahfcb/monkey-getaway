@@ -27,6 +27,7 @@ export const ALL: Record<string, GameEvent> = {
   sign: { type: "sign", hazard: 0 }, active: { type: "active", hazard: 0 }, land: { type: "land", hazard: 0 }, bump: { type: "bump", hazard: 0 }, wall: { type: "wall", pos: p },
   "fall, seen": { type: "fall", seen: true }, "fall, unseen": { type: "fall", seen: false }, catch: { type: "catch" }, splash: { type: "splash", pos: p, water: true }, plop: { type: "splash", pos: p, water: false }, restart: { type: "restart", vine: 0 }, arrive: { type: "arrive" }, won: { type: "won" },
   "bossMode, chew": { type: "bossMode", mode: "chew" }, "bossMode, warn": { type: "bossMode", mode: "warn" }, "bossMode, slide": { type: "bossMode", mode: "slide" }, bossHit: { type: "bossHit", stage: 1 }, bossNo: { type: "bossNo", pos: p }, bossWon: { type: "bossWon" },
+  surf: { type: "surf", giant: false }, "surf, giant": { type: "surf", giant: true }, foam: { type: "foam" }, jelly: { type: "jelly", whale: false }, "jelly, whale": { type: "jelly", whale: true }, beam: { type: "beam" }, stomp: { type: "stomp", pos: p, power: 1 },
   "learned, once": { type: "learned", move: "up", got: 1, of: 3 }, "learned, all": { type: "learned", move: "up", got: 3, of: 3 }, nope: { type: "nope", move: "up" }, flag: { type: "flag", flag: 0 }, creak: { type: "creak", vine: 1 },
 };
 export const KINDS: HazardKind[] = ["truck", "jeep", "ball", "horse", "trex", "pig", "cow", "rock"];

@@ -34,6 +34,7 @@ type Jumper = { rig: Rig; spec: HazardSpec; index: number; thrower: Rig | null; 
 export function createMovers(kit: Kit, box: Toybox, setup: Setup) {
   const all: (Jumper | null)[] = setup.level.hazards.map((spec, index) => {
     // Jeeps on a bridge belong to drivers.ts, what a boss throws to his den, hay rolls to rushtoys.ts, and a boss who rolls by to cast/.
+    if (spec.giant && setup.level.place === "ocean") return null; // there it is a whale: rushocean.ts
     if (spec.bridge !== undefined || spec.guest || spec.kind === "thrown" || spec.rolls) return null;
     const thrown = spec.kind === "ball" || spec.kind === "rock", rig = box.make(spec.kind); let thrower: Rig | null = null;
     if (spec.kind === "ball" && !spec.still) {

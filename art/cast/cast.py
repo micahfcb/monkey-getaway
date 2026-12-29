@@ -1,5 +1,5 @@
 """Makes the cast. Usage: python art/cast/cast.py <name> <folder for pictures> [quick]
-Names: yaya, tiny, long, heavy, bouncy, queen, beaver, loop, poop. `quick` leaves out the files and draws small pictures."""
+Names: yaya, tiny, long, heavy, bouncy, queen, beaver, loop, poop, soccer. `quick` leaves out the files and draws small pictures."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plush import noise      # before numpy: it sets the number of threads
@@ -9,6 +9,7 @@ from queen import Queen
 from beaver import Beaver
 from loop import Loop
 from poop import Poop
+from soccer import SoccerBall
 
 FACES = dict(body=720, head=370, hand=90, foot=64)
 CAST = {
@@ -25,6 +26,7 @@ CAST = {
     "beaver": Beaver,
     "loop": Loop,
     "poop": Poop,
+    "soccer": SoccerBall,
 }
 
 

@@ -87,5 +87,5 @@ o...O ..o..
 #...# .....
 #...# .ooo.
 #...# .ooo.
-`, 22, { place: 'river', number: 5, speed: [6, 6.3], chase: 1.4,
+`, 22, { place: 'river', number: 5, speed: [6, 6.3], chase: 1.5,
   sections: [{ from: -20, kind: 'clearing' }, { from: zOf(4), kind: 'dense' }, { from: zOf(22), kind: 'clearing' }, { from: zOf(30), kind: 'trunk' }, { from: zOf(44), kind: 'clearing' }, { from: zOf(54), kind: 'dense' }, { from: zOf(64), kind: 'tunnel' }] })

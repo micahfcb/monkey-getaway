@@ -9,7 +9,7 @@ export type Palm = { x: number; z: number; side: 1 | -1; isle: number };
 export function palmsOf(level: Level): Palm[] {
   if (!level.sections || !level.course) return []; const sections = inWorld(level.place, level.sections);
   const rnd = random(level.seed * 41 + 6), out: Palm[] = [], zs = level.shore.map((p) => p.z), edge = (z: number, side: number) => { let x = side * -1e9; for (const p of level.shore) if (Math.abs(p.z - z) < 4) x = side > 0 ? Math.max(x, p.x) : Math.min(x, p.x); return x; };
-  const waits = [...level.hazards.flatMap((h) => [h.from, h.to].map((p) => ({ x: p.x, z: p.z, r: h.radius + 2.2 }))), ...level.blockers.map((b) => ({ x: b.pos.x, z: b.pos.z, r: Math.hypot(b.size.x, b.size.z) / 2 + 1.8 }))];
+  const waits = [...level.hazards.flatMap((h) => [h.from, h.to].map((p) => ({ x: p.x, z: p.z, r: h.radius + 2.2 }))), ...level.blockers.map((b) => ({ x: b.pos.x, z: b.pos.z, r: Math.hypot(b.size.x, b.size.z) / 2 + 1.8 })), ...level.vines.filter((v) => v.way === "sky").map((v) => ({ x: v.anchor.x, z: v.anchor.z, r: 5.5 }))];
   let side: 1 | -1 = 1; const end = Math.max(...zs) - 4;
   for (let z = Math.min(...zs) + 3; z < end; z += 9 + rnd() * 4) {
     const kind = kindAt(sections, z); if (kind === "kelp" || kind === "masts" && rnd() < 0.2) continue; side = side === 1 ? -1 : 1; let best: { cost: number; x: number; z: number } | null = null;

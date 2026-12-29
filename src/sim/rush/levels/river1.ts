@@ -83,5 +83,5 @@ ttttt .uuu.
 #...# .....
 #...# .ooo.
 #...# .ooo.
-`, 21, { place: 'river', number: 4, speed: [5.8, 6], rapids: [{ from: 11, to: 18, paths: [0, 1] }, { from: 27, to: 34, paths: [2, 3, 4] }, { from: 47, to: 58, paths: [4] }], chase: 1.35,
+`, 21, { place: 'river', number: 4, speed: [5.8, 6], rapids: [{ from: 11, to: 18, paths: [0, 1] }, { from: 27, to: 34, paths: [2, 3, 4] }, { from: 47, to: 58, paths: [4] }], chase: 1.42,
   sections: [{ from: -20, kind: 'clearing' }, { from: zOf(8), kind: 'dense' }, { from: zOf(18), kind: 'clearing' }, { from: zOf(25), kind: 'roots' }, { from: zOf(34), kind: 'dense' }, { from: zOf(43), kind: 'trunk' }, { from: zOf(55), kind: 'clearing' }] })

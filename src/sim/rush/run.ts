@@ -9,6 +9,7 @@ import { ALL, badVine, blocked, HIGH, LOW, type Row } from './course.ts'
 import { ALL_MOVES, NO_HELP, queensFor, type Flag, type Start } from './help.ts'
 import { met, moveDangers, placeOf, type Met } from './dangers.ts'
 import { bendAt, busy, meet, paceOf, roundAt, stepFoe } from './foe.ts'
+import { landed, liftAt, LOOK as LIGHT, rideAt, signFor, soars, WAVE, wayAt } from './ocean.ts'
 import { diveAt, FAST, quickAt, ZIP, zipAt, zipOf, zipPath } from './river.ts'
 import { bendOf, flingAt, flingFrom, HAND, heightAt, leanAt, leapAt, midOf, REACH, slopeOf, xOf, zOf } from './shape.ts'
 import { GIFTS, SOFT } from './monkeys.ts'
@@ -57,7 +58,7 @@ export function createRun(level: Level, id: MonkeyId, quick = false, { known = f
   const { crowns, flags, foe: boss } = level.course!, stage = boss && back ? Math.min(3, FOE.hearts - back.hearts + 1) as 1 | 2 | 3 : 1, flag = !boss && back && flags[back.flag] ? back.flag : -1
   const from = boss && (known || back) ? roundAt(level, stage) + 0.6 - (back ? 0 : zOf(LOOK)) : flag >= 0 ? zOf(flags[flag].row) + 0.6 : START, start = Math.max(0, Math.floor(from / PATHS.row)), path = flag >= 0 ? level.course!.good[start] : 2
   const rush: RushState = {
-    clock: 0, z: from, speed: SPEED.from, clean: 0, path, side: xOf(path), slip: 0, free: true, move: 'swing', since: 0, up: 0, goo: 0, fling: -1, zip: -1,
+    clock: 0, z: from, speed: SPEED.from, clean: 0, path, side: xOf(path), slip: 0, free: true, move: 'swing', since: 0, up: 0, goo: 0, fling: -1, zip: -1, high: null, lift: 0,
     queens: Array.from({ length: queensFor(help) }, () => ({ here: true, pos: vec() })), saver: null, last: false,
     crowns: crowns.map((pos) => ({ pos: { ...pos }, taken: false })), friend: FRIEND.ahead, caught: flag >= 0 ? back!.caught : 0, eaten: level.trail!.map(() => false), lesson: null, glow: null, flag,
   }
@@ -88,7 +89,9 @@ const howLong = (s: Run, move = s.rush.move) => (move === 'leap' ? GIFTS[s.monke
 function enter(s: Run, phase: GameState['phase']): void { s.phase = phase; s.phaseTime = 0 }
 
 /** Is there a path so far to the left or right? The bank is no path, and whoever presses against it stays. */
-const isOpen = (s: Run, path: number) => { const row = rowsOf(s)[Math.max(0, Math.floor((s.rush.z + 1.5) / PATHS.row))] ?? rowsOf(s)[rowsOf(s).length - 1]; return path >= 0 && path < PATHS.most && row.signs[path] !== '#' }
+const isOpen = (s: Run, path: number) => { const row = rowsOf(s)[Math.max(0, Math.floor((s.rush.z + 1.5) / PATHS.row))] ?? rowsOf(s)[rowsOf(s).length - 1]; return path >= 0 && path < PATHS.most && signOf(s, rowsOf(s).indexOf(row), path) !== '#' }
+/** What stands there for him, on the way that he is on. */
+const signOf = (s: Run, row: number, path: number) => signFor(rowsOf(s)[row], path, wayAt(s.level.course!.ocean, s.rush.high, row))
 
 function press(s: Run, c: Command, events: GameEvent[]): void {
   const { rush: r, own } = s
@@ -101,7 +104,7 @@ function press(s: Run, c: Command, events: GameEvent[]): void {
   const move: Move = c.type === 'lane' ? (c.way < 0 ? 'left' : 'right') : c.type
   if (!(s.level.moves ?? ALL_MOVES).includes(move) || (s.level.practice && r.lesson && r.lesson.wants !== move) || (s.level.practice && !r.lesson && own.taught.length < rowsOf(s).filter((x) => x.lesson).length)) { events.push({ type: 'nope', move }); return }
   // High over the trees only the sides count.
-  if (r.fling >= 0 && c.type !== 'lane') return
+  if ((r.fling >= 0 || soars(r.high, r.z)) && c.type !== 'lane') return
   if (c.type === 'lane') {
     if (r.zip >= 0 && !letsGo(s, c.way)) { own.wish = { way: c.way, left: ZIP.wish }; events.push({ type: 'edge', way: c.way }); return }
     if (!isOpen(s, r.path + c.way)) { events.push({ type: 'edge', way: c.way }); return }
@@ -113,7 +116,9 @@ function begin(s: Run, move: 'leap' | 'slide', events: GameEvent[]): void {
   const { rush: r, own } = s
   // The same again before the end: a little too early is kept, much too early is nothing.
   if (r.move === move) { if (howLong(s) + own.longer - r.since <= KIND.keep) own.keep = { move, left: KIND.keep }; return }
-  own.rest = r.up; r.goo = 0; own.longer = 0; own.keep = null; own.moved = r.clock; r.move = move; r.since = 0
+  // Down on a wave: he dives out of it.
+  if (move === 'slide' && r.high?.on === 'wave' && !r.high.whole) r.high.to = Math.min(r.high.to, r.z)
+  own.rest = r.up - r.lift; r.goo = 0; own.longer = 0; own.keep = null; own.moved = r.clock; r.move = move; r.since = 0
   events.push({ type: move })
 }
 
@@ -155,19 +160,19 @@ function go(s: Run, dt: number, events: GameEvent[]): void {
     const long = howLong(s), left = long + own.longer - r.since
     // It would end just before a danger that needs it: then it lasts a little longer.
     if (left < 0.17 && own.longer < KIND.longer && needs(s, r.move)) own.longer += dt
-    if (r.since >= long + own.longer) { const { keep } = own; r.move = 'swing'; own.rest = r.up; r.since = 0; if (keep) begin(s, keep.move, events) }
+    if (r.since >= long + own.longer) { const { keep } = own; r.move = 'swing'; own.rest = r.up - r.lift; r.since = 0; if (keep) begin(s, keep.move, events) }
   }
   // The time that was added is spent at the top of the leap, or at the bottom of the slide.
   const long = howLong(s), t = r.since < long - 0.17 ? r.since : Math.max(long - 0.17, r.since - own.longer)
   const want = r.move === 'leap' ? GIFTS[monkey.id].high * leapAt(Math.min(1, t / long)) : r.move === 'slide' ? -SLIDE.deep * Math.min(1 - (1 - Math.min(1, t / SLIDE.down)) ** 2, (SLIDE.time - t) / SLIDE.back) : 0
   if (slides(s, dt)) { if (monkey.safe === 0 && !(r.foe && busy(s))) { fall(s, null, true, events); return } }
   own.rope += ((r.zip >= 0 ? 1 : 0) - own.rope) * (1 - Math.exp(-14 * dt))
-  own.rest *= Math.exp(-22 * dt);
-  r.up = want + own.rest - goo(r) + own.rope * (FAST.high - heightAt(r.z)) + (r.fling < 0 ? 0 : falling(s) ? diveAt(r.fling) : flingAt(r.fling)) + (r.foe ? s.level.course!.foe!.rules.lift?.(s) ?? 0 : 0)
+  rises(s, dt, events); own.rest *= Math.exp(-22 * dt)
+  r.up = want + own.rest + r.lift - goo(r) + own.rope * (FAST.high - heightAt(r.z)) + (r.fling < 0 ? 0 : falling(s) ? diveAt(r.fling) : flingAt(r.fling)) + (r.foe ? s.level.course!.foe!.rules.lift?.(s) ?? 0 : 0)
   if (!r.foe && r.z > zOf(n) - 0.4) { own.landing = 0; put(own.drop, placeOf(r.z, r.side, heightAt(r.z) + r.up)); monkey.vine = null; monkey.swing = r.slip = 0; enter(s, 'fly'); return }
   show(s, dt, events); if (r.move === 'swing' && own.keep) begin(s, own.keep.move, events)
   eat(s, monkey.vine === null ? monkey.pos : placeOf(r.z, r.side, heightAt(r.z) + r.up), events)
-  const hit = monkey.safe > 0 || r.fling >= 0 || (r.foe && busy(s)) ? null : met(s, r.side, r.z, r.up)
+  const hit = monkey.safe > 0 || r.fling >= 0 || soars(r.high, r.z) || (r.foe && busy(s)) ? null : met(s, r.side, r.z, r.up - r.lift)
   if (hit && !s.level.practice) {
     if (GIFTS[monkey.id].soft.includes(hit.sign)) { monkey.safe = SOFT; monkey.bounces++; bumped(s, hit.hazard, events) }
     else if (own.late < 0) { own.late = KIND.late; own.since = r.clock; own.mashes = r.clock - own.pressed < KIND.calm; own.by = { ...hit, row: hit.sign === '-' ? Math.round(r.z / PATHS.row) : Math.floor(r.z / PATHS.row) } }
@@ -181,15 +186,15 @@ const stride = (s: Run) => s.rush.speed * s.own.hold * s.own.brake
 /** He has touched something, and the way is slow for a moment: the right press still counts. True: it did not come, and he falls. */
 function saved(s: Run, dt: number, events: GameEvent[]): boolean {
   const { rush: r, own } = s, { sign, hazard, row } = own.by!, late = !own.mashes && (own.moved >= own.since || own.left.time >= own.since)
-  if (late && (own.left.time >= own.since ? !badVine(rowsOf(s)[row]?.signs[r.path]) && rowsOf(s)[row]?.signs[r.path] === '.' : (r.move === 'leap' && (LOW.has(sign) || badVine(sign))) || (r.move === 'slide' && HIGH.has(sign)))) { own.late = -1; own.by = null; s.monkey.safe = Math.max(s.monkey.safe, KIND.saved); events.push({ type: 'near' }); return false }
+  if (late && (own.left.time >= own.since ? signOf(s, row, r.path) === '.' : (r.move === 'leap' && (LOW.has(sign) || badVine(sign) || sign === 'g')) || (r.move === 'slide' && (HIGH.has(sign) || sign === 'g')))) { own.late = -1; own.by = null; s.monkey.safe = Math.max(s.monkey.safe, KIND.saved); events.push({ type: 'near' }); return false }
   if ((own.late -= dt) >= 0) return false
   own.late = -1; own.by = null; fall(s, hazard, sign === '-', events); return true
 }
 /** The button that helps in this row, from where he is. Null: nothing stands there on his path, or nothing helps. */
 export function helps(s: Run, row: number): Move | null {
-  const { course } = s.level, signs = rowsOf(s)[row]?.signs, sign = signs?.[s.rush.path], good = course!.good[row]; if (!signs || !sign || sign === '.' || sign === '#') return null
+  const { course } = s.level, signs = rowsOf(s)[row] && ALL.map((p) => signOf(s, row, p)!), sign = signs?.[s.rush.path], good = course!.good[row]; if (!signs || !sign || sign === '.' || sign === '#') return null
   const aside = [s.rush.path - 1, s.rush.path + 1].filter((p) => signs[p] === '.' && (s.level.moves ?? ALL_MOVES).includes(p < s.rush.path ? 'left' : 'right')).sort((a, b) => Math.abs(a - good) - Math.abs(b - good))[0]
-  return aside !== undefined ? (aside < s.rush.path ? 'left' : 'right') : LOW.has(sign) || badVine(sign) ? 'up' : HIGH.has(sign) ? 'down' : null
+  return aside !== undefined ? (aside < s.rush.path ? 'left' : 'right') : LOW.has(sign) || badVine(sign) || sign === 'g' ? 'up' : HIGH.has(sign) ? 'down' : null
 }
 const didIt = (s: Run, move: Move | null) => (move === 'up' && s.rush.move === 'leap') || (move === 'down' && s.rush.move === 'slide')
 /** Nobody is told: slower after a fall and slowly back again, and help where he fell before. */
@@ -199,7 +204,7 @@ function adapt(s: Run, dt: number): void {
   let want = own.late >= 0 ? KIND.slow : 1; r.glow = r.lesson && (r.lesson.waiting || midOf(own.lessonAt) - r.z < 6) ? r.lesson.wants : null
   const from = Math.floor(r.z / PATHS.row)
   for (const row of [from, from + 1, from + 2]) {
-    const far = (badVine(rowsOf(s)[row]?.signs[r.path]) ? zOf(row) : midOf(row)) - r.z; if (far < 0 || far > ADAPT.ahead * r.speed || !(own.before.includes(row) || own.fell.includes(row))) continue
+    const far = (badVine(signOf(s, row, r.path)) ? zOf(row) : midOf(row)) - r.z; if (far < 0 || far > ADAPT.ahead * r.speed || !(own.before.includes(row) || own.fell.includes(row))) continue
     const move = helps(s, row); if (move === null || didIt(s, move)) continue
     want = Math.min(want, ADAPT.slow); r.glow ??= move; break
   }
@@ -233,6 +238,23 @@ function carried(s: Run, dt: number, events: GameEvent[]): void {
   }
   own.quick = r.zip >= 0 ? FAST.zip : quickAt(river, r.z, r.path); if (own.quick === FAST.rapids && was !== FAST.rapids) events.push({ type: 'rapids' })
 }
+/** A wave or a jellyfish takes him up, holds him, and sets him down again. */
+function rises(s: Run, dt: number, events: GameEvent[]): void {
+  const { rush: r, own } = s, { ocean } = s.level.course!
+  const next = !r.high || (r.high.on === 'wave' && r.z > r.high.to - 1) ? rideAt(ocean, r.z, r.path, r.move === 'leap') : null
+  if (next && next.row !== r.high?.row) {
+    // From one wave to the next one he stays up. Nothing jumps: `rest` takes over what is missing.
+    if (r.high) next.from -= 4
+    if (next.on === 'sky') { own.rest = r.up; own.keep = null; r.move = 'swing'; r.since = own.longer = 0 } else own.rest += r.lift - liftAt(next, r.z)
+    r.high = next
+    events.push(next.on === 'sky' ? { type: 'jelly', whale: next.whole } : { type: 'surf', giant: next.whole })
+  }
+  const was = r.z - stride(s) * dt, passes = (z: number) => was < z && r.z >= z
+  if (!r.high && ocean.highs.some((h) => h.on === 'wave' && !h.whole && passes(midOf(h.row) + WAVE.reach[1]))) events.push({ type: 'foam' })
+  if (ocean.nights.some((n) => n.looks.some((row) => passes(zOf(row) + LIGHT.from)))) events.push({ type: 'beam' })
+  if (r.high && landed(r.high, r.z)) r.high = null
+  r.lift = r.high ? liftAt(r.high, r.z) : 0
+}
 /** A lesson: before this row the way stands still until the right press comes, and then it goes on at once. */
 function learn(s: Run, dt: number, events: GameEvent[]): void {
   const { rush: r, own } = s, rows = rowsOf(s), row = Math.floor(r.z / PATHS.row), at = [row, row + 1, row + 2].find((i) => rows[i]?.lesson && !own.taught.includes(i) && midOf(i) > r.z) ?? -1, far = midOf(at) - r.z
@@ -258,15 +280,16 @@ function learn(s: Run, dt: number, events: GameEvent[]): void {
 function needs(s: Run, move: 'leap' | 'slide'): boolean {
   const { rush: r } = s, rows = rowsOf(s), kind = move === 'leap' ? LOW : HIGH
   for (const i of [Math.floor(r.z / PATHS.row), Math.floor(r.z / PATHS.row) + 1]) {
-    const sign = rows[i]?.signs[r.path], far = (badVine(sign) ? zOf(i) : midOf(i)) - r.z
-    if (sign && (kind.has(sign) || (badVine(sign) && move === 'leap')) && far > -0.9 && far < KIND.ahead) return true
+    const sign = signOf(s, i, r.path), far = (badVine(sign) ? zOf(i) : midOf(i)) - r.z
+    if (sign && (kind.has(sign) || sign === 'g' || (badVine(sign) && move === 'leap')) && far > -0.9 && far < KIND.ahead) return true
   }
   return false
 }
 /** What one sees: he holds the next vine of his path whenever he is near enough. `pos` is then his hand, and in the air the middle of his body. */
 function show(s: Run, dt: number, events?: GameEvent[]): void {
   const { rush: r, monkey } = s, row = Math.round(r.z / PATHS.row), far = r.z - zOf(row), before = { ...monkey.pos }, held = monkey.vine
-  let vine = r.up < 0.25 && Math.abs(r.side - xOf(r.path)) < SIDE.under * PATHS.wide && Math.abs(far) <= REACH ? s.level.course!.vine[row]?.[r.path] ?? null : null
+  const { vine: main, ocean } = s.level.course!, table = r.high?.on === 'sky' ? ocean.sky : main
+  let vine = r.up - r.lift < 0.25 && r.high?.on !== 'wave' && !soars(r.high, r.z) && Math.abs(r.side - xOf(r.path)) < SIDE.under * PATHS.wide && Math.abs(far) <= REACH ? table[row]?.[r.path] ?? null : null
   const y = heightAt(r.z) + r.up, handle = r.zip >= 0 && r.move !== 'leap' ? s.level.course!.river.zips[r.zip].vine : null; let turned = 0
   if (handle !== null) { monkey.swing = -0.25; put(monkey.pos, placeOf(r.z, r.side, y + HAND)) } else if (vine !== null) {
     // While the way waits for him he swings on the spot.
@@ -286,7 +309,7 @@ function show(s: Run, dt: number, events?: GameEvent[]): void {
 function pass(s: Run, events: GameEvent[]): void {
   const { rush: r, own } = s, row = Math.floor((r.z - TOUCHED) / PATHS.row); if (row <= own.passed) return
   own.passed = row; s.stats.hops++
-  const { signs } = rowsOf(s)[row] ?? { signs: [] }; if (!signs.some((x) => x !== '.' && x !== '#')) return
+  const signs = rowsOf(s)[row] ? ALL.map((p) => signOf(s, row, p)!) : []; if (!signs.some((x) => x !== '.' && x !== '#')) return
   r.clean = Math.min(1, r.clean + CLEAN.pass)
   const here = signs[r.path], left = signs[own.left.path], dodged = own.left.path !== r.path && left !== '.' && left !== '#' && r.clock - own.left.time < CLEAN.close + PATHS.row / 2 / r.speed, jumped = here !== '.' && r.clock - own.moved < CLEAN.close
   if (dodged || jumped) { r.clean = Math.min(1, r.clean + CLEAN.near); events.push({ type: 'near' }) }
@@ -333,13 +356,13 @@ function tumble(s: Run, dt: number, events: GameEvent[]): void {
   r.saver = i; r.queens[i].here = false; own.bye = -1; queen.catching = true; put(queen.pos, r.queens[i].pos)
   put(own.drop, monkey.pos); put(own.dive, queen.pos); put(own.meet, monkey.pos); own.meet.y = Math.max(0.9, monkey.pos.y - 0.9); own.meet.z += 0.6
   r.zip = -1; if (r.foe) r.foe.ride = -1
-  const next = haven(s); r.z = next.z; r.path = next.path; r.side = own.from = xOf(next.path); r.up = own.rest = 0; r.since = 0; own.over = 9; put(own.to, placeOf(r.z, r.side, heightAt(r.z)))
+  const next = haven(s); r.z = next.z; r.path = next.path; r.side = own.from = xOf(next.path); own.rest = 0; r.since = 0; own.over = 9; if (r.high && r.z > r.high.to) r.high = null; r.up = r.lift = r.high ? liftAt(r.high, r.z) : 0; put(own.to, placeOf(r.z, r.side, heightAt(r.z) + r.up))
   enter(s, 'caught')
 }
 /** Where she sets him down: a little way on, on the path that stays free the longest. */
 function haven(s: Run): { z: number; path: number } {
   const { rush: r } = s, rows = rowsOf(s), row = Math.min(rows.length - 1, Math.floor(r.z / PATHS.row) + 1), z = zOf(row) - REACH + 0.2
-  const room = (p: number): number => { if (blocked(rows[row].signs[p]) || badVine(rows[row].signs[p])) return -1; let n = 0; while (n < 4 && rows[row + n] && rows[row + n].signs[p] === '.') n++; return n + (p === s.level.course!.good[row] ? 0.6 : 0) - 0.2 * Math.abs(p - r.path) }
+  const room = (p: number): number => { const here = signOf(s, row, p); if (blocked(here) || badVine(here)) return -1; let n = 0; while (n < 4 && rows[row + n] && signOf(s, row + n, p) === '.') n++; return n + (p === s.level.course!.good[row] ? 0.6 : 0) - 0.2 * Math.abs(p - r.path) }
   return { z: Math.max(z, r.z + 0.5), path: ALL.reduce((a, b) => (room(b) > room(a) ? b : a)) }
 }
 /** She dives under him, carries him on to a free path, sets him down, waves, and flies off. */
@@ -365,7 +388,7 @@ function carry(s: Run, dt: number, events: GameEvent[]): void {
 /** The place where a queen glides now. */
 function seat(s: Run, i: number, into: Vec3): void {
   const { far: near, out, up } = SEATS[i % SEATS.length], far = near + (s.phase === 'arrive' || s.phase === 'won' ? LAND : 0), { z, side } = s.rush, turn = Math.atan((bendOf(z + 16) - bendOf(z - 2)) / 18), x = bendOf(z) + side * ASIDE, sway = 0.18 * Math.sin(s.time * 0.9 + i * 2)
-  into.x = x + Math.sin(turn) * far + Math.cos(turn) * (out + sway); into.y = up + 0.12 * Math.sin(s.time * 1.3 + i * 2); into.z = z + Math.cos(turn) * far - Math.sin(turn) * (out + sway)
+  into.x = x + Math.sin(turn) * far + Math.cos(turn) * (out + sway); into.y = up + s.rush.lift * 0.9 + 0.12 * Math.sin(s.time * 1.3 + i * 2); into.z = z + Math.cos(turn) * far - Math.sin(turn) * (out + sway)
 }
 const goal = vec()
 function watch(s: Run, dt: number): void {

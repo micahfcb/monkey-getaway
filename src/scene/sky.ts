@@ -8,6 +8,8 @@ import { toward, type Light } from "./places/light.ts";
 import { random } from "./random.ts";
 
 const DOME = 300;
+/** GLSL, 0 to 1: is it night? Only the light of the night of ocean 3 has so little red. */
+const NIGHT = "(1. - smoothstep(.46, .66, uKeyColor.r))";
 type Keep = <T extends { dispose(): void }>(x: T) => T;
 export type Sky = { root: Group; frame(time: number, camera: PerspectiveCamera): void; dispose(): void };
 
@@ -18,8 +20,10 @@ export function createSky(light: Light, { sky, sea }: Lay, seed: number, quality
     vertexShader: "varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: `#define SHADE_FRAGMENT
       ${SHADE} varying vec3 vD;
+      // Sewn stars: in some fields of a net over the sky a little cross of four points.
+      float stars(vec3 d) { vec2 p = vec2(atan(d.x, -d.z) * 11., d.y * 13.), id = floor(p); float a = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), b = fract(a * 57.3); vec2 q = abs(fract(p) - .3 - .4 * vec2(a, b)); return step(.45, b) * smoothstep(.1, .06, sqrt(q.x) * sqrt(q.y) * 1.6 + max(q.x, q.y) * (.45 + .5 * a)); }
       void main() { vec3 d = normalize(vD); float s = max(dot(d, uKey), 0.);
-        vec3 c = shadeSky(d) + uHazeKey * .22 * pow(s, 24.);
+        vec3 c = shadeSky(d) + uHazeKey * .22 * pow(s, 24.) + vec3(.75, .8, 1.) * (stars(d) * smoothstep(.06, .2, d.y) * ${NIGHT});
         gl_FragColor = vec4(shadeGrade(c) + (shadeGrain(gl_FragCoord.xy) - .5) / 200., 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -58,7 +62,8 @@ export function createSky(light: Light, { sky, sea }: Lay, seed: number, quality
     return Math.min(Math.hypot(r, z * 1.5) - 0.62, Math.hypot(u - (0.74 + t * (long - 0.74)), v, z) - 0.115 * (1 - t * 0.45));
   }, [-1.35, -1.35, -0.55], [1.35, 1.35, 0.55], quality === "high" ? 34 : 22));
   const sun = new Mesh(sunShape, keep(finish(new MeshLambertMaterial({ color: sky.moon ? new Color(0.95, 0.86, 0.72) : new Color(1, 0.62, 0.09) }), { kind: "plush", extra: { name: "sun", change(x) {
-    x.fragmentShader = x.fragmentShader.replace("//@lit", `light = vec3(1.25, 1.2, 1.1) + vec3(.55) * wN.y + uKeyColor * .25;${sky.moon ? "" : " light *= mix(vec3(.62, .42, .5), vec3(1.), smoothstep(.9, 2.6, uKeyColor.r));"}`).replace("shadeFinish(gl_FragColor.rgb, vW)", "shadeGrade(gl_FragColor.rgb)");
+    // By night he is the moon: the same toy in silver.
+    x.fragmentShader = x.fragmentShader.replace("//@surface", `albedo = mix(albedo, vec3(.62, .68, .86), ${NIGHT});`).replace("//@lit", `light = vec3(1.25, 1.2, 1.1) + vec3(.55) * wN.y + uKeyColor * .25;${sky.moon ? "" : " light *= mix(vec3(.62, .42, .5), vec3(1.), smoothstep(.9, 2.6, uKeyColor.r));"}`).replace("shadeFinish(gl_FragColor.rgb, vW)", "shadeGrade(gl_FragColor.rgb)");
   } } })));
   toward(light.toy.side, light.toy.up, sun.position).multiplyScalar(far); sun.scale.setScalar(s); sun.lookAt(0, 0, 0);
   const halo = new Mesh(keep(new PlaneGeometry(1, 1)), keep(new ShaderMaterial({

@@ -4,7 +4,15 @@ A plushie monkey was left behind. Swing through the jungle on five rows of vines
 
 Play it at https://micahfcb.github.io/monkey-getaway/. Hold the tablet or phone sideways.
 
-**How to play:** he swings by himself. Swipe left or right to change the row, up to leap, and down to slide, anywhere on the glass. The first place teaches it. Whoever likes buttons better can switch them on in the settings. On a keyboard: the arrow keys. Queens watch over you, and each one saves you once. A golden crown calls one back.
+**How to play:** he swings by himself, and you swipe anywhere on the glass.
+
+- Swipe left or right: he changes the row.
+- Swipe up: he leaps. Swipe down: he slides.
+- On a keyboard: the arrow keys. Escape is pause.
+
+The first place teaches the moves one at a time. If you like buttons better, switch them on in the settings.
+
+Queens watch over you, and each one saves you once. A golden crown calls one back. When all of them have gone and you fall, you go on from the last flag. At a boss, the hearts that he has lost stay lost.
 
 ## Work on it
 
@@ -22,4 +30,4 @@ node scripts/rush.ts pond1    # can the level be passed, and how often do script
 
 ## Saved data
 
-Finished places, prizes, saved monkeys, and settings stay in this browser under `monkey-getaway:v2`. Nothing is sent anywhere.
+Finished places, prizes, the last flag of a place, saved monkeys, and settings stay in this browser under `monkey-getaway:v2`. Nothing is sent anywhere.

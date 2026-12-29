@@ -36,7 +36,7 @@ export function createFollow(): Follow {
     // The way bends under the camera too: it goes along with the bend at once, and only his own way to the side is late.
     if (first) { focus.x = wantX - mid; slide = z; lead = 0; } fresh = false; focus.x += (wantX - mid - focus.x) * ease(CHASE.side, dt);
     // When she carries him, the place jumps from his way to his body and back. The step melts away.
-    const step = z - slide - (own && s.phase !== "ready" ? r.speed * dt : 0); if (Math.abs(step) > 0.3) lead -= step; slide = z; lead *= Math.exp(-5 * dt); focus.z = z + lead; rise = r.fling >= 0 || rise > 0.01 ? rise + (Math.max(0, r.fling >= 0 ? r.up - 1 : 0) * 0.82 - rise) * (first ? 1 : ease(9, dt)) : 0; focus.y = CHASE.high + rise;
+    const step = z - slide - (own && s.phase !== "ready" ? r.speed * dt : 0); if (Math.abs(step) > 0.3) lead -= step; slide = z; lead *= Math.exp(-5 * dt); focus.z = z + lead; rise = r.fling >= 0 || r.high || rise > 0.01 ? rise + (Math.max(0, r.fling >= 0 ? r.up - 1 : r.high?.on === "sky" ? r.lift - 0.6 : r.high ? r.lift * 0.6 : 0) * (r.high?.on === "sky" ? 0.94 : 0.82) - rise) * (first ? 1 : ease(9, dt)) : 0; focus.y = CHASE.high + rise;
     wider += (r.clean - wider) * ease(1.5, dt); const back = CHASE.back + CHASE.fast * wider;
     camera.position.set(mid + focus.x - Math.sin(yaw) * back, focus.y, -(focus.z - Math.cos(yaw) * back)); clock += dt; bump *= Math.exp(-9 * dt);
     if (!calm && bump > 0.01) { camera.position.y += Math.sin(clock * 61) * bump * 0.09; camera.position.x += Math.sin(clock * 47) * bump * 0.06; }

@@ -20,7 +20,7 @@ export function createBlend(): (before: GameState, now: GameState, t: number) =>
     const q = queen.pos; Object.assign(queen, now.queen); queen.pos = q; between(before.queen.pos, now.queen.pos, t, q); s.queen = queen;
     // His place on the way moves in every picture, also on a screen that is faster than the rules.
     if (now.rush && before.rush) {
-      const a = before.rush, b = now.rush, k = Math.abs(b.z - a.z) > 1 ? 1 : t; Object.assign(rush, b); rush.queens = queens; s.rush = rush; rush.z = a.z + (b.z - a.z) * k; rush.up = a.up + (b.up - a.up) * k; rush.side = Math.abs(b.side - a.side) > 1.5 ? b.side : a.side + (b.side - a.side) * k; rush.friend = Math.abs(b.friend - a.friend) > 1 ? b.friend : a.friend + (b.friend - a.friend) * k;
+      const a = before.rush, b = now.rush, k = Math.abs(b.z - a.z) > 1 ? 1 : t; Object.assign(rush, b); rush.queens = queens; s.rush = rush; rush.z = a.z + (b.z - a.z) * k; rush.up = a.up + (b.up - a.up) * k; rush.lift = a.lift + (b.lift - a.lift) * k; rush.side = Math.abs(b.side - a.side) > 1.5 ? b.side : a.side + (b.side - a.side) * k; rush.friend = Math.abs(b.friend - a.friend) > 1 ? b.friend : a.friend + (b.friend - a.friend) * k;
       b.queens.forEach((o, i) => { const mine = (queens[i] ??= { here: true, pos: spot() }); mine.here = o.here; between(a.queens[i].pos, o.pos, t, mine.pos); });
     }
     hazards.length = now.hazards.length;

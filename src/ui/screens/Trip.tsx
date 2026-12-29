@@ -51,7 +51,8 @@ export function Trip({ progress, seen, onSeen, at, onAt, onPlay, onBack, onPick,
     <Page name="trip">
       <div className="hoops" {...hold}>
         <div ref={track} className="track" style={{ width: s(STEP), '--at': at } as CSSProperties}>
-          <div className="ropes" style={{ zIndex: 2 }}>{[-1, 0, 1, 2, 3, 4].map((i) => <Pic key={i} name="vine" style={{ left: s(i * STEP * 4 - STEP * 2), width: s(STEP * 4) }} />)}</div>
+          {/* Every other piece is turned around, so that two ends always fit together. */}
+          <div className="ropes" style={{ zIndex: 2 }}>{[-1, 0, 1, 2, 3, 4].map((i) => <Pic key={i} name="vine" style={{ left: s(i * STEP * 4 - STEP * 2), width: s(STEP * 4), transform: i % 2 ? 'scaleX(-1)' : undefined }} />)}</div>
           {Array.from({ length: last + 1 }, (_, i) => {
             const far = Math.abs(i - at), lit = i < clear, x = WAY[i]
             return far > 2 ? null : (

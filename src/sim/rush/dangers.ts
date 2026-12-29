@@ -2,6 +2,7 @@
 import type { GameEvent, GameState, Vec3 } from '../types.ts'
 import { clamp } from '../math.ts'
 import { blocked, HIGH, LOW, type Sign } from './course.ts'
+import { signFor, wayAt } from './ocean.ts'
 import { bendOf, midOf, xOf, zOf } from './shape.ts'
 import { JEEP } from './river.ts'
 import { DANGER, PATHS, ROLL, THROWN, TOUCH } from './tuning.ts'
@@ -62,13 +63,15 @@ export function moveDangers(s: GameState, z: number, speed: number, dt: number, 
 export type Met = { sign: Sign; hazard: number | null }
 /** Does what stands on this path stop somebody who is `up` metres over his way? */
 export const stops = (sign: Sign, up: number): boolean =>
+  // A gull flies right at his height: over it or under it.
+  sign === 'g' ? up < TOUCH.over && up > -TOUCH.under :
   blocked(sign) || (LOW.has(sign) ? up < TOUCH.over : HIGH.has(sign) ? up > -TOUCH.under : sign === '-' && up < 0.4)
-/** The danger that he has just met, or null. It counts only on the path where it was announced: what flies over to the other bank just misses him elsewhere. */
+/** The danger that he has just met, or null. `up`: over the way that he is on, also on a wave or in the clouds. It counts only on the path where it was announced: what flies over to the other bank just misses him elsewhere. */
 export function met(s: GameState, side: number, z: number, up: number): Met | null {
-  const { rows, dangers } = s.level.course!, path = Math.round(side / PATHS.wide + 2)
+  const { rows, dangers, ocean } = s.level.course!, { high } = s.rush!, on = (row: number) => signFor(rows[row], path, wayAt(ocean, high, row)), path = Math.round(side / PATHS.wide + 2)
   if (Math.abs(side - xOf(path)) > TOUCH.wide) return null
-  const row = Math.floor(z / PATHS.row), sign = rows[row]?.signs[path], near = Math.round(z / PATHS.row)
-  if (rows[near]?.signs[path] === '-' && Math.abs(z - zOf(near)) < TOUCH.gap && stops('-', up)) return { sign: '-', hazard: null }
+  const row = Math.floor(z / PATHS.row), sign = on(row), near = Math.round(z / PATHS.row)
+  if (on(near) === '-' && Math.abs(z - zOf(near)) < TOUCH.gap && stops('-', up)) return { sign: '-', hazard: null }
   if (!sign || sign === '.' || sign === '-' || Math.abs(z - midOf(row)) > (blocked(sign) ? TOUCH.rock : TOUCH.deep) || !stops(sign, up)) return null
   const mine = dangers.findIndex((d) => d.row === row && d.path === path)
   return { sign, hazard: mine < 0 ? dangers.findIndex((d) => d.row === row && d.sign === sign) : mine }

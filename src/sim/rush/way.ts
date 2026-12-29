@@ -18,8 +18,8 @@ export function stopsOf(levels: Record<string, Level>, places: readonly Place[] 
   const end = places.findIndex((p) => !levels[p.name])
   return places.slice(0, end < 0 ? places.length : end).map((p) => ({ ...p, level: levels[p.name] }))
 }
-/** So many places are open to players now: up to the giant of the rivers. The oceans behind him get easier first. */
-const OPEN = 9
+/** So many places are open to players now: up to the giant of the oceans. The volcano behind him gets easier first. */
+const OPEN = 13
 export const WAY: readonly Stop[] = stopsOf(LEVELS_BY_NAME, PLACES.slice(0, OPEN))
 /** More places will come after the last one that is there. */
 export const MORE = WAY.length < PLACES.length

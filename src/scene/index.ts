@@ -22,6 +22,7 @@ import { expect, fetchParts, makeCast, makeDen, makeThings, type Cast, type Fram
 import { createPicture } from "./picture.ts";
 import { LIGHT, between, setLight, type Light } from "./places/light.ts";
 import { LAY } from "./places/lay.ts";
+import { createNight } from "./places/night.ts";
 import { createRocks, type Rocks } from "./rocks.ts";
 import { createSky } from "./sky.ts";
 import { stonesOf } from "./stream.ts";
@@ -44,7 +45,7 @@ const breathe = () => new Promise<void>((done) => { const c = new MessageChannel
 const LATE = 1.6;
 const PLACES = ["pond", "river", "ocean", "volcano"] as const;
 type World = {
-  level: Level; light: Light; land: Land; space: Space; setup: Setup; cast: Cast; things: Things; den: Part | null; follow: ReturnType<typeof createFollow>; clear: ReturnType<typeof createWindow>; opening: Opening; /** Friends whose fine form was drawn once. */ met: number; ground: Ground; rocks: Rocks | null; seaside: Seaside | null; lanterns: ReturnType<typeof createLanterns> | null; jungle: Jungle | null;
+  level: Level; light: Light; land: Land; space: Space; setup: Setup; cast: Cast; things: Things; den: Part | null; follow: ReturnType<typeof createFollow>; clear: ReturnType<typeof createWindow>; opening: Opening; /** Friends whose fine form was drawn once. */ met: number; ground: Ground; rocks: Rocks | null; seaside: Seaside | null; lanterns: ReturnType<typeof createLanterns> | null; jungle: Jungle | null; night: ReturnType<typeof createNight>;
   water: ReturnType<typeof createWater>; sky: ReturnType<typeof createSky>; burst: ReturnType<typeof createBurst>; crown: ReturnType<typeof createCrown>; veil: ReturnType<typeof createVeil> | null;
   bake(): void; /** The shade of the still things once more, in small steps. */ again: () => Generator<void>; baking: Generator<void> | null; /** Shade of moving things around a place, in renderer axes. */ shade(x: number, z: number): void; dispose(): void;
 };
@@ -113,7 +114,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       const { x0, x1, z0, z1 } = land.box, all = () => { for (const x of [rocks, seaside]) x?.root.geometry.setDrawRange(0, Infinity); }, bake = () => { all(); fall.bake(space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34); }, again = () => fall.steps((draw) => { all(); bare(space, draw); }, space, x0 + 30, -z1 + 34, x1 - x0 - 60, z1 - z0 - 34);
       const opening = createOpening(level, kit, follow, () => cast.friends!());
       follow.resize(width, height); hour = PLACES.indexOf(level.place); follow.rest(viewOf(page, level, level.number));
-      return { level, light, land, space, setup, cast, things, den, follow, clear: createWindow(), opening, met: 0, ground, rocks, seaside, lanterns, jungle, water, sky, burst, crown, veil, bake, again, baking: null, shade: (x, z) => (quality === "low" ? fall.rest() : fall.follow(space, x, z)), dispose: free };
+      return { level, light, land, space, setup, cast, things, den, follow, clear: createWindow(), opening, met: 0, ground, rocks, seaside, lanterns, jungle, night: createNight(level.course?.ocean, light), water, sky, burst, crown, veil, bake, again, baking: null, shade: (x, z) => (quality === "low" ? fall.rest() : fall.follow(space, x, z)), dispose: free };
     } catch (e) { free(); throw e; }
   }
 
@@ -157,7 +158,7 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
     render(before, now, alpha, dt) {
       const w = world; if (!w || lost) return; const start = performance.now(), s = blend(before, now, alpha), step = Math.min(dt, 0.1);
       time += step; look.uTime.value = time; renderer.info.reset();
-      last = !!s.rush?.last && s.phase !== "arrive" && s.phase !== "won"; lightOf(w, step); w.opening.begin(step); w.follow.frame(step, s, calm); if (s.rush) floors.frame(w.level, s.rush.free ? s.rush.z : s.monkey.pos.z); const { camera } = w.follow; planetOver(w, s); w.sky.frame(time, camera); w.ground.frame(camera); w.water.frame(step, camera); setTide(w.level, s.time); w.rocks?.frame(camera); w.seaside?.frame(camera); w.lanterns?.frame(camera); w.jungle?.frame(camera); w.crown.frame(step); w.veil?.frame(s.rush?.foe?.veil ?? 0, camera.aspect);
+      last = !!s.rush?.last && s.phase !== "arrive" && s.phase !== "won"; lightOf(w, step); if (wanted < 0 && !last && s.rush && w.night(s.rush.z)) hour = PLACES.indexOf(w.level.place); w.opening.begin(step); w.follow.frame(step, s, calm); if (s.rush) floors.frame(w.level, s.rush.free ? s.rush.z : s.monkey.pos.z); const { camera } = w.follow; planetOver(w, s); w.sky.frame(time, camera); w.ground.frame(camera); w.water.frame(step, camera); setTide(w.level, s.time); w.rocks?.frame(camera); w.seaside?.frame(camera); w.lanterns?.frame(camera); w.jungle?.frame(camera); w.crown.frame(step); w.veil?.frame(s.rush?.foe?.veil ?? 0, camera.aspect);
       // Her light follows her, and grows while she sees him.
       queenGlow += ((s.queen.sees || s.queen.catching ? 1 : 0.25) - queenGlow) * (1 - Math.exp(-3 * step)); toView(s.queen.pos, v); look.uQueen.value.set(v.x, v.y, v.z, 8.5); look.uQueenColor.value.w = queenGlow;
       Object.assign(frame, { dt: step, time, state: s, camera, loot: s.rush && s.phase !== "ready" ? w.opening.leader() : null }); w.things.frame(frame); w.den?.frame(frame); w.cast.frame(frame); w.cast.body(v); w.opening.frame(step, time, s, v, camera); meet(w); shades(w, s); contact.flush();
@@ -180,6 +181,8 @@ export function createScene(canvas: HTMLCanvasElement, first: Quality): SceneApi
       else if (event.type === "near") w.burst.at("gold", { ...pos, y: pos.y + 0.2 }, 7);
       else if (event.type === "fling") { const p = { ...pos, y: 0.2 }; w.water.ripple(p.x, p.z, 1.8); w.burst.at("drop", p, 20); w.burst.at("petal", p, 18); w.burst.at("star", { ...p, y: 1 }, 10); if (!calm) w.follow.kick(0.5); }
       else if (event.type === "dive" || event.type === "rapids") { w.burst.at("drop", { ...pos, y: 0.4 }, 24); if (!calm) w.follow.kick(0.4); }
+      else if (event.type === "stomp") { const { x, z } = event.pos, k = event.power; w.water.ripple(x, z, 0.5 + 1.1 * k); w.burst.at("drop", { x, y: 0.25, z }, Math.round(6 + 16 * k)); if (k === 1) w.crown.at(event.pos, 2.2); if (!calm) w.follow.kick(0.12 + 0.4 * k * k); }
+      else if (event.type === "surf" || event.type === "jelly") { if (!calm) w.follow.kick(0.45); }
       else if (event.type === "lane") w.burst.at("leaf", { ...pos, y: pos.y + 0.5 }, 2);
       else if (event.type === "crown") { w.burst.at("star", pos, 14); w.burst.at("petal", pos, 16); }
       else if (event.type === "tag") { const p = w.opening.leader(); if (p) { w.burst.at("star", p, 6); w.burst.at("banana", p, 8); } if (!calm) w.follow.kick(0.5); }

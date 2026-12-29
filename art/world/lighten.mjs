@@ -18,6 +18,9 @@ const TWINS = {
     light: { trunk: 70, arm: 84, bush: 36, farmhouse: 210, barn: 170, cliff: 150, lighthouse: 420, planet: 330, fence: 24, hay: 44, stone: 26, reed: 52, sprig: 20, tuft: 40, bloom: 14, pad: 12 },
     tiny: { "trunk.far": 26, "arm.far": 26, "stem.far": 12, bush: 24, farmhouse: 120, barn: 100, cliff: 90 },
   },
+  surf: {
+    light: { gull: 130, "gull.wing": 34, cloud: 150, eye: 40 },
+  },
   river: {
     light: { mill: 250, bridge: 420, mast: 60, ring: 110, pulley: 50, buoy: 34, cork: 12, knob: 28 },
   },

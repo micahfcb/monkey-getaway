@@ -7,6 +7,7 @@ import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { anchorAt } from "../../sim/index.ts";
 import type { GameState, Level, Vec3, Vine } from "../../sim/types.ts";
 import { CREW } from "../../sim/rush/monkeys.ts";
+import { CLOUDS } from "../../sim/rush/ocean.ts";
 import { REACH, bendOf, xOf, zOf } from "../../sim/rush/shape.ts";
 import { PATHS } from "../../sim/rush/tuning.ts";
 import * as act from "../cast/acts.ts";
@@ -30,7 +31,7 @@ const UP = new Vector3(0, 1, 0);
 /** After a lily pad there are rows without vines. He flies over them too, from the last vine to the next. */
 const AIR = -1;
 
-type Runner = { figure: Figure | null; at: number; wait: number; goal: ReturnType<typeof newPose>; follow: Follower; alive: Alive; aside: number; home: boolean; stay: number; lift: number; leads: boolean; mine: Vector3; bank: Vector3 };
+type Runner = { figure: Figure | null; at: number; wait: number; goal: ReturnType<typeof newPose>; follow: Follower; alive: Alive; aside: number; home: boolean; stay: number; lift: number; /** Metres that he is up in the clouds of an ocean. */ sky: number; leads: boolean; mine: Vector3; bank: Vector3 };
 type Friends = NonNullable<Cast["friends"]>;
 
 export function createOpening(level: Level, kit: Kit, follow: Follow, friends: Friends) {
@@ -38,7 +39,7 @@ export function createOpening(level: Level, kit: Kit, follow: Follow, friends: F
   const way: Vine[] = [], find = (id: number | undefined) => level.vines.find((v) => v.id === id); for (let v = level.vines[0] as Vine | undefined; v && v.base === undefined && !way.includes(v); v = v.next.map(find).find((n) => n?.way === "main") ?? find(v.next[0])) way.push(v);
   // In the rush he takes the path beside the good one, where there is a vine: so he never hides behind the vine of the player, and never hides what comes.
   const { course } = level; if (course) way.splice(1, way.length, ...course.good.slice(1).map((good, i): Vine => find([good + 1, good - 1, good, 0, 1, 2, 3, 4].map((path) => course.vine[i + 1][path]).find((id) => id !== null && id !== undefined) ?? undefined) ?? { ...level.vines[0], id: AIR, anchor: { x: xOf(good) + bendOf(zOf(i + 1)), y: PATHS.top, z: zOf(i + 1) }, next: [] }));
-  const run: Runner[] = FIRST.map((_, i) => ({ figure: null, at: 0, wait: 0, goal: newPose(), follow: new Follower(), alive: new Alive(i * 0.27 + 0.1), aside: [0, 0.3, 1.5, -1.3][i], home: true, stay: 0, lift: 0, leads: false, mine: new Vector3(), bank: new Vector3() }));
+  const run: Runner[] = FIRST.map((_, i) => ({ figure: null, at: 0, wait: 0, goal: newPose(), follow: new Follower(), alive: new Alive(i * 0.27 + 0.1), aside: [0, 0.3, 1.5, -1.3][i], home: true, stay: 0, lift: 0, sky: 0, leads: false, mine: new Vector3(), bank: new Vector3() }));
   const spot: Vec3 = { x: 0, y: 0, z: 0 }, hand = new Vector3(), body = new Vector3(), from = new Vector3(), to = new Vector3(), dir = new Vector3(), down = new Vector3(), left = new Vector3(), turn = new Matrix4(), q = new Quaternion(), look = new Vector3(), hero = new Vector3();
   let clock = -1, plan = SHORT, late = 0, glint = 0, armed = false, on = false, leaving = false;
 
@@ -59,7 +60,7 @@ export function createOpening(level: Level, kit: Kit, follow: Follow, friends: F
       if (last) to.copy(r.bank); else { hang(n, -LEAN, s.time, f); to.copy(body); } body.lerpVectors(from, to, u); body.y += Math.sin(Math.PI * u) * (i < 1 ? 0.2 : Math.max(HIGH, from.distanceTo(to) * 0.2)); body.addScaledVector(left, (i < 1 || last ? 0 : r.aside * 0.5) * Math.sin(Math.PI * u)); dir.copy(to).sub(from).setY(0).normalize();
       act.fly(p, time, 1 - 2 * u, act.smooth(0.65, 1, u)); power = act.smooth(0.82, 1, u); p.mouth = 0.8; if (r.aside > 1 && !kit.reducedMotion) flip = act.smooth(0.1, 0.8, u) * Math.PI * 2;
     }
-    f.distance(camera.position.distanceToSquared(body) > 90); f.shade(false); f.holdL.at.copy(hand); f.holdL.up.copy(down).negate(); f.holdL.power = power; f.root.position.copy(body); r.mine.copy(body);
+    body.y += r.sky; hand.y += r.sky; f.distance(camera.position.distanceToSquared(body) > 90); f.shade(false); f.holdL.at.copy(hand); f.holdL.up.copy(down).negate(); f.holdL.power = power; f.root.position.copy(body); r.mine.copy(body);
     // Whoever waits and laughs looks back at the monkey, so the child sees the face.
     if (faces) dir.copy(front() ? camera.position : hero).sub(body).setY(0).normalize(); left.crossVectors(UP, dir); f.root.quaternion.setFromRotationMatrix(turn.makeBasis(left, UP, dir)); if (flip) f.root.quaternion.multiply(q.setFromAxisAngle(look.set(1, 0, 0), flip));
     r.alive.face(p, dt, time); r.follow.to(p, dt, 1.7); r.alive.look(faces ? (on ? camera.position : hero) : null); r.alive.frame(f, dt); f.apply(r.follow.now);
@@ -84,7 +85,7 @@ export function createOpening(level: Level, kit: Kit, follow: Follow, friends: F
     arm(s: GameState): void { if (s.time > 0) return; home(); armed = !s.boss && way.length > 4; },
     start(first: boolean, calm: boolean): void {
       if (!armed) return; armed = false; clock = 0; late = 0; leaving = false; plan = first ? FULL : SHORT; on = !calm;
-      run.forEach((r, i) => { [r.at, r.wait] = first ? FIRST[i] : [LATER[i], 0]; if (calm) { r.at = AHEAD; r.wait = 0; r.home = i > 0; } else r.home = false; r.lift = 0; r.follow.jump(rest(r.goal)); r.alive.cut(); });
+      run.forEach((r, i) => { [r.at, r.wait] = first ? FIRST[i] : [LATER[i], 0]; if (calm) { r.at = AHEAD; r.wait = 0; r.home = i > 0; } else r.home = false; r.lift = r.sky = 0; r.follow.jump(rest(r.goal)); r.alive.cut(); });
       if (on) { follow.cut(); follow.rest(first ? face() : back()); }
     },
     stop, home,
@@ -104,7 +105,7 @@ export function createOpening(level: Level, kit: Kit, follow: Follow, friends: F
         const chase = s.rush && !on && s.phase !== "ready" ? s.rush : null, leads = !!chase && i === chase.caught && s.phase !== "arrive" && s.phase !== "won";
         const r = run[i], f = (s.rush ? here.find((x) => x.name === CREW[s.monkey.id][i]) : here[here.length - 1 - i])?.figure; if (!f) continue; if (leads && r.home) { r.home = false; r.lift = OVER; r.follow.jump(rest(r.goal)); r.alive.cut(); } r.leads = leads; if (r.home) continue; if (r.figure !== f || !f.root.position.equals(r.mine)) r.bank.copy(f.root.position); r.figure = f; const most = i === 0 && !chase && near < way.length - 2 ? near + AHEAD : 1e9, waits = r.wait > 0 || (r.at >= most && r.at === Math.floor(r.at)); r.stay = waits ? r.stay + dt : 0; r.lift += ((waits && r.wait <= 0 ? CLIMB : 0) - r.lift) * (1 - Math.exp(-5 * dt));
         // In the rush the rules say how far the friend is ahead.
-        if (chase && leads) { const to = chase.friend + SWING / 2, row = Math.floor(to), k = to - row; r.stay = 0; r.lift += (OVER - r.lift) * (1 - Math.exp(-2 * dt)); r.at = row + (k < SWING ? Math.max(0.001, (k / SWING) * HOLD) : HOLD + ((k - SWING) / (1 - SWING)) * (1 - HOLD)); }
+        if (chase && leads) { const to = chase.friend + SWING / 2, row = Math.floor(to), k = to - row; r.stay = 0; r.lift += (OVER - r.lift) * (1 - Math.exp(-2 * dt)); const { high } = chase; r.sky += ((high?.on === "sky" && chase.z < high.to ? CLOUDS.high : 0) - r.sky) * (1 - Math.exp(-2.5 * dt)); r.at = row + (k < SWING ? Math.max(0.001, (k / SWING) * HOLD) : HOLD + ((k - SWING) / (1 - SWING)) * (1 - HOLD)); }
         else if (r.wait > 0) r.wait -= dt;
         // In front of the hero stands only the one who waves. He stops on a vine, and goes on when the hero comes nearer.
         else if (!waits) { const was = Math.floor(r.at), leaves = r.at >= way.length - 1 + HOLD, far = leaves ? Math.max(1, Math.hypot(way[way.length - 1].anchor.x - r.bank.x, way[way.length - 1].anchor.z + r.bank.z) / 6) : 1; r.at += dt / HOP / far; if (Math.floor(r.at) > was && Math.floor(r.at) >= 1) { if (i === 0 && r.at >= most) r.at = Math.floor(r.at); toView(anchorAt(way[Math.min(way.length - 1, Math.floor(r.at))], s.time, spot), look); kit.burst("leaf", { x: look.x, y: 3.4, z: -look.z }, 3); } }

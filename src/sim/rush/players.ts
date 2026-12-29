@@ -1,7 +1,8 @@
 /** Scripted players for the rush. They look at the way as a person does, late and with mistakes, and press only what a thumb can press. */
 import type { Command, Level, MonkeyId, Move } from '../types.ts'
 import { ALL, badVine, FRIENDS } from './course.ts'
-import { moveFor, openPaths, type Plan } from './check.ts'
+import { moveFor, openOn, openPaths, signAt, type Plan } from './check.ts'
+import { nightAt, wayAt, type High } from './ocean.ts'
 import { bendOf, midOf, xOf, zOf } from './shape.ts'
 import type { Start } from './help.ts'
 import { createRun, livesOf, stepRun, type Run } from './run.ts'
@@ -15,6 +16,16 @@ export function dice(seed: number): () => number {
 }
 const known = new WeakMap<Level, boolean[][]>()
 const openOf = (level: Level) => { let o = known.get(level); if (!o) known.set(level, (o = openPaths(level, 2))); return o }
+const above = new WeakMap<High, Map<number, boolean[]>>()
+const openUp = (level: Level, h: High) => { let o = above.get(h); if (!o) above.set(h, (o = openOn(level, h, openOf(level), 2))); return o }
+/** What the rows of a higher way cost from this path, up there or below: presses, less the bananas. So he can compare the two, as one does who looks ahead. */
+function price(level: Level, h: High, from: number, on: High['on'] | null, greedy: number): number {
+  const { rows } = level.course!; let now = ALL.map((p) => (p === from ? 0 : Infinity))
+  for (let r = h.row + 1; r <= h.last; r++) now = ALL.map((q) => { const move = moveFor(level, r, q, on), fruit = on ? rows[r].above?.[q] : rows[r].fruit[q]; return move === null ? Infinity : Math.min(...ALL.map((p) => now[p] + Math.abs(p - q))) + (move === 'swing' ? 0 : 0.9) - (fruit && fruit !== '.' ? greedy : 0) })
+  return Math.min(...now)
+}
+/** What he sees by night without the lighthouse, in seconds, and how many rows it shows him. */
+const NIGHT = { sees: 1.35, rows: 4 }
 
 /**
  * A person. `react`: seconds from the moment when the last danger is behind him, or when the next one is `sees` seconds away, to the first press.
@@ -25,10 +36,11 @@ const openOf = (level: Level) => { let o = known.get(level); if (!o) known.set(l
  */
 export function person(react: number, wrong: number, seed: number, { sees = 2.2, shaky = 0.1, greedy = 0.5, notices = 0, knows = false, far: view = 0, two = react, again: rest = 0.16 } = {}): Player {
   const roll = dice(seed), bell = () => (roll() + roll() + roll() - 1.5) / 1.5
-  let row = -1, last = 0, asked = 0, press = -1, wait = 0, again: Plan | null = null, look = 0, plan: Plan = { path: 2, move: 'swing' }, off = 0, moved = true, pause = 0
+  let row = -1, last = 0, asked = 0, press = -1, wait = 0, again: Plan | null = null, look = 0, plan: Plan = { path: 2, move: 'swing' }, off = 0, moved = true, pause = 0, saw = -1
   return (s, dt) => {
-    const { rush: r, level } = s, rows = level.course!.rows, open = openOf(level)
-    const danger = (row: number) => (key?.row === row || rows[row]?.signs.some((x) => x !== '.' && x !== '#')) ?? false
+    const { rush: r, level } = s, { rows, ocean } = level.course!, on = (row: number) => wayAt(ocean, r.high, row), way = r.high && !r.high.whole ? ocean.highs.find((h) => h.row === r.high!.row) : undefined
+    const open = (row: number) => (way && on(row) === way.on ? openUp(level, way).get(row)! : openOf(level)[row]), lifts = (row: number) => ocean.highs.find((h) => h.row === row && !h.whole)
+    const danger = (row: number) => key?.row === row || (rows[row] !== undefined && (ALL.some((p) => !['.', '#'].includes(signAt(level, row, p, on(row))!)) || (lifts(row) !== undefined && on(row) !== 'sky')))
     // He wants a crown when a queen is missing, and goes a little out of his way for it.
     const crown = livesOf(r) < QUEENS ? r.crowns.find((c) => !c.taken && c.pos.z > r.z) : undefined, gold = (row: number, p: number) => (key?.row === row && key.path === p) || crown !== undefined && Math.floor(crown.pos.z / PATHS.row) === row && Math.abs(crown.pos.x - bendOf(crown.pos.z) - xOf(p)) < 1
     if (s.phase === 'ready') return s.time > 1 ? [{ type: 'up' }] : []
@@ -49,15 +61,22 @@ export function person(react: number, wrong: number, seed: number, { sees = 2.2,
       return [press4(roll() < wrong ? (['left', 'right', 'up', 'down'] as const)[Math.floor(roll() * 4)] : r.lesson.wants)]
     }
     asked = 0
+    // By night he sees little, and remembers what the light has shown him.
+    const { dark, shows } = nightAt(ocean, r.z); if (shows > 0.5) saw = Math.max(saw, Math.floor(r.z / PATHS.row) + NIGHT.rows)
     // The next row that is not free for him.
     let next = row < 0 ? Math.max(0, Math.floor((r.z + 2.9) / PATHS.row)) : row + 1
-    if (row < 0 || r.z > (badVine(rows[row]?.signs[plan.path]) ? zOf(row) : midOf(row)) + 0.6) {
-      // Bananas and crowns only draw his eye when no danger comes right after them.
-      while (next < rows.length && !danger(next) && (danger(next + 1) || (!rows[next].fruit.some((f) => f !== '.') && !ALL.some((p) => gold(next, p))))) next++
-      if (next >= rows.length || (view ? midOf(next) - r.z > view : (midOf(next) - r.z) / r.speed > sees)) return []
+    if (row < 0 || r.z > (badVine(signAt(level, row, plan.path, on(row))) ? zOf(row) : midOf(row)) + 0.6) {
+      // Bananas and crowns only draw his eye when no danger comes right after them, and never away from what beats a boss.
+      while (next < rows.length && !danger(next) && ((key !== null && next < key.row) || danger(next + 1) || (!rows[next].fruit.some((f) => f !== '.') && !ALL.some((p) => gold(next, p))))) next++
+      if (next >= rows.length || (dark > 0.5 && next > saw && (midOf(next) - r.z) / r.speed > NIGHT.sees) || (view ? midOf(next) - r.z > view : (midOf(next) - r.z) / r.speed > sees)) return []
       const pair = danger(next + 1) || next === row + 1; row = next; wait = (pair ? two : react) * (0.75 + 0.5 * roll()); off = bell() * shaky; moved = false
-      const ways = ALL.filter((p) => moveFor(level, row, p) !== null && open[row][p] && !ALL.some((q) => rows[row].signs[q] === '#' && (q - p) * (q - r.path) < 0)).map((p) => ({ path: p, move: key?.row === row && key.path === p && key.move ? key.move : moveFor(level, row, p)!, cost: Math.abs(p - r.path) * 1 + (moveFor(level, row, p) === 'swing' ? 0 : 0.9) - (rows[row].fruit[p] === '.' ? 0 : greedy) - (gold(row, p) ? (key?.row === row ? 9 : 3) : 0) + 0.3 * roll() })).sort((a, b) => a.cost - b.cost)
+      const here = on(row), lift = here !== 'sky' ? lifts(row) : undefined, ways = ALL.filter((p) => moveFor(level, row, p, here) !== null && open(row)?.[p] !== false && !ALL.some((q) => rows[row].signs[q] === '#' && (q - p) * (q - r.path) < 0)).map((p) => ({ path: p, move: key?.row === row && key.path === p && key.move ? key.move : moveFor(level, row, p, here)!, cost: Math.abs(p - r.path) * 1 + (moveFor(level, row, p, here) === 'swing' ? 0 : 0.9) - (rows[row].fruit[p] === '.' ? 0 : greedy) - (gold(row, p) ? (key?.row === row ? 9 : 3) : 0) + 0.3 * roll() })).sort((a, b) => a.cost - b.cost)
       const best = ways[0] ?? { path: r.path, move: 'swing' as const }; plan = { path: best.path, move: best.move }; again = null
+      // A wave or a jellyfish: is it better up there or below? Close calls go either way.
+      if (lift) {
+        const up = lift.on === 'wave' ? r.path : lift.paths.reduce((a, b) => (Math.abs(b - r.path) < Math.abs(a - r.path) ? b : a)), gain = price(level, lift, r.path, null, greedy) - price(level, lift, up, lift.on, greedy) - Math.abs(up - r.path) - (lift.on === 'wave' ? 0.9 : 0) + 1.6 * (roll() - 0.5)
+        if (gain > 0) plan = { path: up, move: lift.on === 'wave' ? 'leap' : 'swing' }
+      }
       if (roll() < wrong) { const k = roll(); if (roll() < notices) { again = plan; look = wait + react } plan = k < 0.45 ? { path: r.path, move: 'swing' } : k < 0.7 ? { path: r.path, move: (['swing', 'leap', 'slide'] as const)[Math.floor(roll() * 3)] } : { path: Math.max(0, Math.min(4, r.path + (roll() < 0.5 ? -1 : 1))), move: 'swing' } }
     }
     wait -= dt; pause -= dt
@@ -67,7 +86,7 @@ export function person(react: number, wrong: number, seed: number, { sees = 2.2,
     if (moved) return []
     if (plan.move === 'swing') { moved = true; return [] }
     // A leap is best when its middle is over the danger.
-    const gap = badVine(rows[row].signs[plan.path]), far = (gap ? zOf(row) : midOf(row)) - r.z, half = (plan.move === 'leap' ? LEAP.time : SLIDE.time) / 2
+    const gap = badVine(signAt(level, row, plan.path, on(row))), far = (gap ? zOf(row) : midOf(row)) - r.z, half = (plan.move === 'leap' ? LEAP.time : SLIDE.time) / 2
     if (far / r.speed > half + 0.03 + off) return []
     moved = true; return [{ type: plan.move === 'leap' ? 'up' : 'down' }]
   }

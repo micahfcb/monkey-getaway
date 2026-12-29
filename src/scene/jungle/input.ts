@@ -10,7 +10,8 @@ export function jungleInput(level: Level, sections: Section[], middle: (z: numbe
   for (let z = z0; z <= z1; z += 3) {
     const rows = course?.rows, i = Math.max(0, Math.min((rows?.length ?? 1) - 1, Math.floor(z / PATHS.row))), open = rows ? [i - 1, i, i + 1].map((k) => rows[Math.max(0, Math.min(rows.length - 1, k))].signs.filter((s) => s !== "#").length) : [3]; line.push({ z, x: middle(z), paths: Math.max(...open) });
   }
-  const vines = level.vines.map((v) => ({ ...v.anchor }));
+  // Those in the clouds hang from clouds, not from a tree.
+  const vines = level.vines.filter((v) => v.way !== "sky").map((v) => ({ ...v.anchor }));
   // Dark dangers that stand on the way get light behind them. Balls and rocks are light themselves. Those that fly over it wait on the bank, and need a free place there.
   const still = level.hazards.filter((h) => h.kind === "truck" && h.parks === Infinity || h.still && h.kind !== "ball"), stand = [...still.map((h) => ({ x: h.from.x, z: h.from.z })), ...level.blockers.filter((b) => b.kind === "branch").map((b) => ({ x: b.pos.x, z: b.pos.z }))];
   return {

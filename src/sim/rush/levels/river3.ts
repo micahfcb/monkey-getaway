@@ -95,5 +95,5 @@ x==== ..u..
 #...# .....
 #...# .ooo.
 #...# .ooo.
-`, 23, { place: 'river', number: 6, speed: [6.1, 6.5], chase: 1.7,
+`, 23, { place: 'river', number: 6, speed: [6.1, 6.5], chase: 2.05,
   sections: [{ from: -20, kind: 'dense' }, { from: zOf(12), kind: 'clearing' }, { from: zOf(25), kind: 'dense' }, { from: zOf(37), kind: 'clearing' }, { from: zOf(46), kind: 'trunk' }, { from: zOf(60), kind: 'clearing' }, { from: zOf(75), kind: 'roots' }] })

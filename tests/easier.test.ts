@@ -85,7 +85,7 @@ test('at the beaver a leap counts at any moment of the flight, and also just bef
 })
 test('each level has one or two flags, with a quiet piece of way behind each, and a run can start there', () => {
   for (const [name, level] of Object.entries(LEVELS_BY_NAME)) {
-    const { flags, rows } = level.course!; if (!(/^(pond|river)[123]$/.test(name))) { assert.ok(flags.length <= 2, name); continue }
+    const { flags, rows } = level.course!; if (!(/^(pond|river|ocean)[123]$/.test(name))) { assert.ok(flags.length <= 2, name); continue }
     assert.ok(flags.length === 1 || flags.length === 2, `${name} ${flags.length}`)
     flags.forEach(({ row }, flag) => {
       for (const r of [row, row + 1]) assert.ok(rows[r].signs.every((x) => x === '.' || x === '#'), `${name} row ${r}`)

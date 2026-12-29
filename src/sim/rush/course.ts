@@ -18,18 +18,20 @@
  *   *  the key: a free place        ~  the boss has a mishap there, so that the player sees the key once. The vine is gone then: another path, or a leap
  *   %  a big puddle of goo on the water        &  a little one. Both are free places: only a boss slips there
  * Only in the rivers: -> <- \ / X = x V and islands of #, see river.ts.
+ * Only in the oceans: W G g Q, what comes after a |, and the words night, look and day behind a row, see ocean.ts.
  * Second word: what there is to get. o three bananas along the path, u three over a leap, d three under a slide, A nine along the flight from a lily pad or down a waterfall, g three bananas of a string that hangs so high that only a leap takes it (rows one behind the other are one string), C a golden crown (in the row after a lily pad: at the top of the flight). The machine finds the safe way by itself, see check.ts.
  * Third word: a lesson. The way stands still before this row until the right press comes: ! whatever helps, !left !right !up !down only this one. Or F: a flag stands here, and after his last life he goes on from it.
  */
 import type { Level, MonkeyId, Move, Vec3, Vine } from '../types.ts'
 import { bendOf, flingAt, flingFrom, heightAt, leapAt, midOf, xOf, zOf } from './shape.ts'
+import { CLOUDS, forced, liftAt, readOcean, signFor, type OceanCourse } from './ocean.ts'
 import { diveAt, readRiver, type Rapid, type RiverCourse } from './river.ts'
 import { DANGER, FLING, LEAP, PATHS, ROLL, SLIDE, SPEED, STRING } from './tuning.ts'
 
-export type Sign = '.' | '#' | '-' | 'w' | 't' | 'h' | 'j' | 'J' | 'b' | 'o' | 'O' | 'r' | 'l' | 'L' | 'M' | 'N' | 'H' | 's' | '=' | 'x'
-/** A lily pad, something of the rivers, or a place where only the boss knows what happens. */
-export type Mark = { row: number; path: number; sign: '*' | '~' | '^' | '%' | '&' | 'V' | '<' | '>' | '\\' | '/' | 'X' }
-export type Row = { signs: Sign[]; fruit: string[]; marks?: Mark[]; /** He is taught this move here, or whatever helps. */ lesson?: Move | 'any'; flag?: true }
+export type Sign = '.' | '#' | '-' | 'w' | 't' | 'h' | 'j' | 'J' | 'b' | 'o' | 'O' | 'r' | 'l' | 'L' | 'M' | 'N' | 'H' | 's' | '=' | 'x' | 'g'
+/** A lily pad, something of the rivers or the oceans, or a place where only the boss knows what happens. */
+export type Mark = { row: number; path: number; sign: '*' | '~' | '^' | '%' | '&' | 'V' | '<' | '>' | '\\' | '/' | 'X' | 'W' | 'G' | 'Q' }
+export type Row = { signs: Sign[]; fruit: string[]; marks?: Mark[]; /** He is taught this move here, or whatever helps. */ lesson?: Move | 'any'; flag?: true; /** The oceans: the vines of the clouds in this row, or it still lies on the giant wave, and what there is to get up there. */ sky?: Sign[]; crest?: boolean; above?: string[]; /** By night: it begins or ends here, or the lighthouse shows what comes. */ light?: ('night' | 'look' | 'day')[] }
 export type Course = {
   rows: Row[]
   /** Id of the vine, by row and path. */
@@ -51,6 +53,7 @@ export type Course = {
   /** Rows with lily pads, or with the edge of a waterfall: there he flies. */
   pads: number[]
   river: RiverCourse
+  ocean: OceanCourse
   marks: Mark[]; cut: { row: number; path: number; vine: number }[]
 }
 
@@ -61,12 +64,12 @@ export const ALL = [0, 1, 2, 3, 4]
 /** What is wrong here is the vine itself, half a row nearer than every other danger. */
 export const badVine = (s: Sign | undefined) => s === '-' || s === 's'
 
-const MARKS = '*~^%&V<>\\/X'
+const MARKS = '*~^%&V<>\\/XWGQ'
 export function readCourse(notes: string): Row[] {
   const rows = notes.trim().split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('//')).map((line) => {
-    const [signs, ...more] = line.split(/\s+/), word = more[more.length - 1], lesson = word?.startsWith('!') ? ((word.slice(1) || 'any') as Move | 'any') : undefined, flag = word === 'F', fruit = more[0]?.length === 5 && !more[0].startsWith('!') ? more[0] : '.....'
-    if (!/^[.#\-wthjJboOrlLMNH*~^s%&V<>\\/X=x]{5}$/.test(signs) || !/^[.oudACg]{5}$/.test(fruit)) throw new Error(`Cannot read the row "${line}"`)
-    return { signs: [...signs].map((s) => (s === '~' ? '-' : MARKS.includes(s) ? '.' : s)) as Sign[], fruit: [...fruit], marks: [...signs].flatMap((sign, path) => (MARKS.includes(sign) ? [{ row: 0, path, sign } as Mark] : [])), ...(lesson && { lesson }), ...(flag && { flag }) } as Row
+    const [first, ...more] = line.split(/\s+/), [signs, sky] = first.split('|'), word = more[more.length - 1], says = more.filter((w): w is 'night' | 'look' | 'day' => w === 'night' || w === 'look' || w === 'day'), lesson = word?.startsWith('!') ? ((word.slice(1) || 'any') as Move | 'any') : undefined, flag = word === 'F', [fruit, above = '.....'] = (more[0] && /^.{5}(\|.{5})?$/.test(more[0]) && !more[0].startsWith('!') ? more[0] : '.....').split('|')
+    if (!/^[.#\-wthjJboOrlLMNH*~^s%&V<>\\/X=xWGQg]{5}$/.test(signs) || !/^[.oudACg]{5}$/.test(fruit) || !/^([.#\-g]{5})?$/.test(sky ?? '') || !/^[.ouC]{5}$/.test(above)) throw new Error(`Cannot read the row "${line}"`)
+    return { signs: [...signs].map((s) => (s === '~' ? '-' : MARKS.includes(s) ? '.' : s)) as Sign[], fruit: [...fruit], marks: [...signs].flatMap((sign, path) => (MARKS.includes(sign) ? [{ row: 0, path, sign } as Mark] : [])), ...(lesson && { lesson }), ...(flag && { flag }), ...(says.length && { light: says }), ...(sky && { sky: [...sky] as Sign[] }), ...(sky === '' && { crest: true }), above: [...above] } as Row
   })
   rows.forEach((r, i) => r.marks!.forEach((m) => { m.row = i }))
   // Where the river gets narrow, a rock stands at the end of the path, so that everybody sees it.
@@ -114,7 +117,7 @@ function split(rows: Row[]): { x: number; z: number }[][] {
 /** What a level can have besides its notes. */
 export type Extra = { chase?: number; rapids?: Rapid[] } & Partial<Pick<Level, 'number' | 'place' | 'boss' | 'sections' | 'moves' | 'teaches' | 'practice'>> & { speed?: readonly [number, number]; foe?: Course['foe'] }
 export function buildCourse(id: string, notes: string, seed: number, { speed: pace, foe, chase = 1, rapids = [], ...extra }: Extra = {}): Level {
-  const rows = readCourse(notes), n = rows.length, vines: Vine[] = [], vine: Course['vine'] = [], dangers: Course['dangers'] = [], crowns: Vec3[] = [], trail: Vec3[] = [], good = follow(rows), cut: Course['cut'] = [], [slow, fast] = pace ?? [SPEED.from, SPEED.to]
+  const rows = readCourse(notes), n = rows.length, vines: Vine[] = [], vine: Course['vine'] = [], dangers: Course['dangers'] = [], crowns: Vec3[] = [], trail: Vec3[] = [], ocean = readOcean(rows), good = follow(rows.map((o, r) => ({ ...o, signs: ALL.map((p) => signFor(o, p, forced(ocean, r))!) }))), cut: Course['cut'] = [], [slow, fast] = pace ?? [SPEED.from, SPEED.to]
   const hazards: Level['hazards'] = [], blockers: Level['blockers'] = [], islands: NonNullable<Level['islands']> = []
   const marks = rows.flatMap((r) => r.marks ?? []), bridges: NonNullable<Level['bridges']> = [], pads = rows.flatMap((o, r) => (o.marks?.some((m) => m.sign === '^' || m.sign === 'V') ? [r] : [])), falls = pads.filter((r) => rows[r].marks!.some((m) => m.sign === 'V')), flown = (r: number) => pads.find((p) => r > p && r <= p + FLING.rows)
   const row = (r: number) => rows[Math.max(0, Math.min(n - 1, r))]
@@ -133,6 +136,7 @@ export function buildCourse(id: string, notes: string, seed: number, { speed: pa
       if (s === '-') { cut.push({ row: r, path: p, vine: id }); return null }
       return id
     }))
+    o.sky?.forEach((s, p) => { if (s === '#' || s === '-') return; ocean.sky[r][p] = vines.length; vines.push({ id: vines.length, anchor: at(xOf(p) + bendOf(zOf(r)), PATHS.top + CLOUDS.high, zOf(r)), length: PATHS.vine, way: 'sky', seen: true, flag: false, banana: false, bunch: 0, next: [] }) })
     const z = midOf(r), first = o.signs.findIndex((s) => s === '=' || s === 'x')
     if (first >= 0) bridges.push({ from: at(edge(z, 1) + LANDS, 0, z), to: at(edge(z, -1) - LANDS, 0, z), height: BRIDGE.high, width: BRIDGE.wide, flat: BRIDGE.flat })
     const speed = slow + ((fast - slow) * r) / n
@@ -142,7 +146,7 @@ export function buildCourse(id: string, notes: string, seed: number, { speed: pa
       if (sign === 'w') { blockers.push({ kind: 'cliff', pos: at(x, 0, z), size: at(2.2, o.marks?.some((m) => '\\/X'.includes(m.sign)) ? 4.3 : 6.2, 2), yaw: 0.3 * Math.sin(r + p) }); islands.push(oval(x, z, 3.2, 3.2)) }
       else if (sign === 'r') blockers.push({ kind: 'branch', pos: at(x, 0, z), size: at(PATHS.wide + 0.5, 3.4, 0.8), yaw: 0.12 * Math.sin(r * 2 + p) })
       else if ((sign === 'M' || sign === 'N' || sign === 'H') && o.signs[p - 1] === sign) continue // one for all of them
-      else if (sign !== '.' && !badVine(sign) && sign !== '#' && sign !== '=') {
+      else if (sign !== '.' && !badVine(sign) && sign !== '#' && sign !== '=' && sign !== 'g') {
         const base = { id: hazards.length, height: 2, sign: DANGER.sign - DANGER.leap, active: 2 * DANGER.leap, away: 1, offset: 0, radius: 1.2 }, side = sign === 'J' || sign === 'O' ? -1 : 1, bank = (way: 1 | -1) => at(edge(z, way) + way * BANK, 0, z), ball = sign === 'o' || sign === 'O'
         if (sign === 't') { hazards.push({ ...base, kind: 'truck', parks: Infinity, from: at(x, 1.05, z), to: at(x + (r % 2 ? 2 : -2), 1.05, z) }); blockers.push({ kind: 'crates', pos: at(x, 0, z), size: at(2.5, 1.3, 1.8), yaw: 0 }); islands.push(oval(x, z, 3.4, 2.8)) }
         else if (sign === 'H') { let last = p; while (o.signs[last + 1] === 'H') last++; const mid = xOf((p + last) / 2) + bendOf(z), wide = (last - p + 1) * PATHS.wide - 0.5; hazards.push({ ...base, kind: 'rock', rolls: wide, radius: ROLL.high / 2, from: at(mid, 0, z + ROLL.ahead), to: at(mid, 0, z), still: true }) }
@@ -164,13 +168,19 @@ export function buildCourse(id: string, notes: string, seed: number, { speed: pa
       }
     }
   })
+  // What lies on a wave or in the clouds: as high as he is there.
+  rows.forEach((o, r) => o.above?.forEach((f, p) => {
+    const h = ocean.highs.find((x) => r >= x.row && r <= x.last); if (f === '.') return; if (!h) throw new Error(`Row ${r}: nothing leads up there`)
+    const ride = { ...h, from: h.on === 'sky' ? midOf(h.row) - CLOUDS.before : zOf(h.row), to: midOf(h.last) + 1.6 }, put = (q: number, up: number) => at(xOf(p) + bendOf(q), heightAt(q) + liftAt(ride, q) + up, q)
+    if (f === 'C') crowns.push(put(midOf(r), 0.4)); else for (const k of [-1, 0, 1]) trail.push(put(midOf(r) + k * 1.9, f === 'u' ? leapAt(0.5 + k * 0.3) : 0))
+  }))
   const river = readRiver(marks, rapids, vine, hang)
   trail.sort((a, b) => a.z - b.z)
   // The first number in `next` is the good path, for everybody who only follows the way.
   for (let r = 0; r < n - 1; r++) for (const p of ALL) { const v = vine[r][p]; if (v !== null) vines[v].next = [good[r + 1], p, p - 1, p + 1].filter((q, i, all) => all.indexOf(q) === i).map((q) => vine[r + 1][q]).filter((q) => q !== null && q !== undefined) }
   const end = zOf(n), goal = at(bendOf(end + 5) + xOf(good[n - 1]), 0.4, end + 5), shore = (way: 1 | -1) => Array.from({ length: Math.ceil((end + 7) / 2.2) }, (_, i) => ({ x: edge(-7 + i * 2.2, way), z: -7 + i * 2.2 }))
   return {
-    id, number: 1, place: 'pond', ...extra, seed, vines, hazards, blockers, islands: [...islands, ...split(rows)], ...(bridges.length && { bridges }), trail, course: { rows, vine, dangers, flags: rows.flatMap((o, r) => (o.flag ? [{ row: r, pos: at(edge(zOf(r), 1) + 0.9, 0, zOf(r)) }] : [])), crowns, good, chase, pads, river, marks, cut, ...(pace && { speed: pace }), ...(foe && { foe }) },
+    id, number: 1, place: 'pond', ...extra, seed, vines, hazards, blockers, islands: [...islands, ...split(rows)], ...(bridges.length && { bridges }), trail, course: { rows, vine, dangers, flags: rows.flatMap((o, r) => (o.flag ? [{ row: r, pos: at(edge(zOf(r), 1) + 0.9, 0, zOf(r)) }] : [])), crowns, good, chase, pads, river, ocean, marks, cut, ...(pace && { speed: pace }), ...(foe && { foe }) },
     shore: [...shore(1), ...shore(-1).reverse()], queenPath: [at(4, 5.6, -10), at(4, 5.6, end + 40)], goal, bananaGoal: Math.round(trail.length * 0.5),
   }
 }
