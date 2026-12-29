@@ -1,0 +1,1 @@
+var e=new URL(`minus-BVVbPGgl.webp`,import.meta.url).href;export{e as t};

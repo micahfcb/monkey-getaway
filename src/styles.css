@@ -327,3 +327,16 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 .comfort-choice .pic{width:13vmin}
 .comfort-choice span{background:#763f32;color:white;border-radius:6vmin;padding:.8vmin 3vmin}
 .comfort-choice[aria-checked=true] span{background:#166045}
+
+.club-summary .round-best {
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  padding: .12em .85em .12em .35em;
+  background: linear-gradient(#20556e, #12354e);
+  border-radius: 2em;
+  box-shadow: inset 0 2px 2px #ffffff45, 0 .14em .14em #07172a75;
+  outline: 1px dashed #fff0baad;
+  outline-offset: -4px;
+}
+.club-summary .round-best img {width: 1.65em}

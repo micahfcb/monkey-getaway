@@ -1,8 +1,11 @@
+import savePatch from '../club/art/check.webp'
+import erasePatch from '../club/art/minus.webp'
 import { useEffect, useRef, useState } from 'react'
 import type { Progress } from '../game/progress.ts'
 import type { AudioApi } from '../sim/types.ts'
 import { Pic, loadSheet } from '../ui/pic.tsx'
-import { Island, Kart, Thread, Toy } from './Toys.tsx'
+import { places, prepare } from './cloth.ts'
+import { Kart, Toy } from './Toys.tsx'
 import { courses, loadBook, saveBook, tiles, titles, type Tile, type Track } from './rally.ts'
 import { Race } from './Race.tsx'
 import './playground.css'
@@ -35,19 +38,19 @@ function Editor({world,initial,back,save}: {world:number;initial:Track;back():vo
     })
   }
   function paint(track: Track) { setStack(old=>[...old.slice(-50),track]) }
-  if(ask) return <div className="pg-discard">
+  if(ask) return <div className="pg-discard"><div className="pg-board">
     <strong>Leave without saving?</strong>
     <button autoFocus className="pg-btn pg-go" onClick={()=>confirmBack(false)}>Keep building</button>
     <button className="pg-btn" onClick={back}>Discard changes</button>
-  </div>
-  return <div className="pg-menu pg-editor">
+  </div></div>
+  return <div className={`pg-menu pg-editor pg-world-${world}`}>
     <div className="pg-tools">
       <button aria-label="Cancel" className="pg-return" onClick={leave}><Pic name="b-back"/></button>
       <strong>{titles[world]}</strong>
       <button className="pg-btn" disabled={stack.length===1} onClick={()=>setStack(stack.slice(0,-1))}>Undo</button>
       <button className="pg-btn" onClick={()=>paint(courses[world])}>Reset</button>
       <button className="pg-btn" onClick={()=>paint(course.map(()=>'empty'))}>Clear</button>
-      <button className="pg-btn pg-go" disabled={course.every(t=>t==='empty')} onClick={()=>save(course)}>✓ Save</button>
+      <button className="pg-btn pg-go" disabled={course.every(t=>t==='empty')} onClick={()=>save(course)}><img className="pg-stitch" alt="" src={savePatch}/>Save</button>
     </div>
     <div className="pg-layout"
       onPointerDown={e=>{
@@ -76,10 +79,10 @@ function Editor({world,initial,back,save}: {world:number;initial:Track;back():vo
           return <div key={row}><b>{row+1}</b>
             {course.slice(row*3,row*3+3).map((tile,x)=>{
               const index = row*3+x
-              return <button key={index} className="pg-cell"
+              return <button key={index} className={`pg-cell${tile==='empty'?' pg-bare':''}`}
                 aria-label={`Row ${row+1} lane ${x+1}, ${tile==='empty'?'empty':labels[tile]}`}
                 data-index={index} onClick={e=>{if(!e.detail) stamp(index,brush)}}>
-                {tile === 'empty' ? '+' : <Toy tile={tile}/>}
+                <Toy tile={tile}/>
               </button>})}
           </div>
         })}
@@ -87,7 +90,7 @@ function Editor({world,initial,back,save}: {world:number;initial:Track;back():vo
     </div>
     <div className="pg-palette">{tiles.map(tile=><button key={tile} className="pg-btn"
       aria-pressed={tile===brush} onClick={()=>pick(tile)}>
-      {tile==='empty'?<b>×</b>:<Toy tile={tile}/>}{labels[tile]}
+      {tile==='empty'?<img className="pg-stitch" alt="" src={erasePatch}/>:<Toy tile={tile}/>}{labels[tile]}
     </button>)}</div>
   </div>
 }
@@ -100,7 +103,8 @@ export default function Playground({progress,close,ui}: Props) {
   const [count, play] = useState(0)
   const [game, setGame] = useState(0)
   const [temporary, warn] = useState(false)
-  useEffect(()=>{ for (const id of ['play','rush','foe','trip'] as const) void loadSheet(id) },[])
+  useEffect(()=>{ for (const id of ['play','rush','foe'] as const) void loadSheet(id) },[])
+  useEffect(()=>prepare(world),[world])
   const track = custom && book[world] || courses[world]
   function save(track:Track) {
     const copies = [...book]
@@ -113,7 +117,6 @@ export default function Playground({progress,close,ui}: Props) {
   return <div className={'pg'+(progress.settings.reducedMotion?' pg-still':'')} onClick={e=>{
     if ((e.target as Element).closest('button')) ui?.('tap')
   }}>
-    <Thread/>
     {count ? <Race key={game} count={count} world={world} track={track} ui={ui} settings={progress.settings}
       back={()=>play(0)} replay={()=>setGame(game+1)}/> :
       editing ? <Editor world={world} initial={track} save={save} back={()=>edit(false)}/> :
@@ -121,20 +124,20 @@ export default function Playground({progress,close,ui}: Props) {
         <div className="pg-tools">
           <button className="pg-return" aria-label="Back to club" onClick={close}><Pic name="b-back"/></button>
           <strong>Banana Rally</strong>
-          <button className="pg-btn" onClick={()=>edit(true)}>✎ Build a track</button>
+          <button className="pg-btn" onClick={()=>edit(true)}>Build a track</button>
         </div>
         <div className="pg-cards">
           {titles.map((title,index)=><button key={index} aria-pressed={world===index} onClick={()=>{choose(index);useMine(!!book[index])}}>
-            <div><Island world={index}/><Pic name={(['hoop-1','hoop-8','hoop-11'] as const)[index]}/></div>
+            <div><img src={places[index].card} alt="" draggable={false}/></div>
             <strong>{title}</strong>
-            {book[index] && <b>★</b>}
+            {book[index] && <b><Toy tile="star"/></b>}
           </button>)}
         </div>
         <div className="pg-start">
           <div className="pg-tips">
             {book[world] ? <>
               <button aria-pressed={!custom} className="pg-btn" onClick={()=>useMine(false)}>Original</button>
-              <button aria-pressed={custom} className="pg-btn" onClick={()=>useMine(true)}>★ Mine</button>
+              <button aria-pressed={custom} className="pg-btn" onClick={()=>useMine(true)}><Toy tile="star"/>Mine</button>
               {temporary && <small>Until you leave</small>}
             </> : <>
               <Toy tile="star"/>Turbo <Toy tile="cap"/>Jump <Toy tile="bee"/>Duck

@@ -1,3 +1,5 @@
+import clubhouse from './village/art/house.webp'
+import bestStar from './club/art/star.webp'
 import { record, resetRecords } from "./club/records.ts"
 import { village } from './village/home.ts'
 import { clearHero, dress, equipped } from './heroes/gear.ts'
@@ -314,7 +316,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
   return (
     <Sounds.Provider value={ui}>
       <div ref={stage} className="stage"><canvas ref={canvas} /><Hud ref={hud} hidden={view.at !== 'play' || opening} buttons={!!progress.settings.buttons} crew={crew} onMove={onMove} onPause={rest} onSkip={WAY[g.index].level.practice && view.at === 'play' ? () => go(skip) : undefined} calm={calm} spot={spot} /></div>
-      {(view.at === 'title' || view.at === 'trip') && !options && <button className="club-open" onClick={()=>{if (!g.going) { ui('open'); void loadSheet('trip'); void loadSheet('foe'); setClub(true) }}}><Pic name="b-map" />Clubhouse</button>}
+      {(view.at === 'title' || view.at === 'trip') && !options && <button className="club-open" onClick={()=>{if (!g.going) { ui('open'); void loadSheet('trip'); void loadSheet('foe'); setClub(true) }}}><img className="pic" src={clubhouse} alt=""/>Clubhouse</button>}
       {club && <Hub progress={progress} start={(mode,i)=>go(()=>{setClub(false);side.current=new SideGame(mode,now.current,i);return play(i)})} close={()=>setClub(false)} travel={i=>{setClub(false);go(()=>toTrip(i))}} />}
       {opening && view.at === "play" && WAY[g.index].chapter && (boss || WAY[g.index].number === 1) && <Story stop={WAY[g.index]} calm={settings.reducedMotion} />}
       {count > 0 && <Label key={count} className="count">{count}</Label>}
@@ -326,7 +328,7 @@ export function App({ makeScene, makeAudio }: AppProps) {
       {side.current && view.at==='play' && !opening && <output className="score-ribbon">{games[side.current.mode][0]} · {side.current.mode==='fruit'?'×'+Math.max(1,side.current.multiplier):side.current.round+1} · {score}</output>}
       {side.current && (view.at==='result'||view.at==='lost') && <div className="club-summary" data-screen="side">
         <strong>{view.at==='lost'?'Nice try!':side.current.final?'You did it!':'Keep going!'}</strong>
-        <span>{games[side.current.mode][0]} · {side.current.round+1}</span><span>★ {score} · Best {record(side.current.mode)}</span>
+        <span>{games[side.current.mode][0]} · {side.current.round+1}</span><span className="round-best"><img alt="" src={bestStar}/> {score} · Best {record(side.current.mode)}</span>
         <div><button aria-label="Map" onClick={map}><Pic name="b-map"/></button>
         <button aria-label="Again" onClick={()=>{if (view.at==='lost' && side.current?.mode==='endless') side.current=new SideGame('endless',now.current,g.index);again()}}><Pic name="b-again"/></button>
         {view.at==='result' && <button aria-label="Next" onClick={()=>go(next)}><Pic name="go-next"/></button>}</div></div>}

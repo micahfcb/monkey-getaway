@@ -1,74 +1,75 @@
-.club-open,.club button {touch-action:manipulation;transition:transform .14s}
-.club-open:active,.club button:active {transform:scale(.93)}
-.club-open:focus-visible,.club button:focus-visible {outline:4px solid white;outline-offset:4px}
-.club-open {position:absolute;z-index:6;bottom:max(env(safe-area-inset-bottom),4%);left:50%;translate:-50% 0;display:flex;align-items:center;gap:1.2vmin;background:#175969;color:white;border:solid .55vmin #fff1c7;border-radius:10vmin;padding:.55vmin 3vmin .55vmin 1vmin;box-shadow:0 .8vmin #113952;font-size:clamp(14px,3.6vmin,28px);min-height:44px}
-.club-open .pic{width:9vmin}
-.club {position:fixed;inset:0;border:.85vmin solid #ffd787;border-radius:6vmin;width:min(94vw,155vh);height:94vh;padding:3vmin 4vmin;color:#fff9dc;background:repeating-linear-gradient(45deg,#ffffff04 0 1px,transparent 1px 4px),radial-gradient(ellipse at top,#228d89,#114457);box-shadow:inset 0 0 0 .5vmin #713d34,0 1.1vmin #713d34;overflow:hidden}
-.club[open]{display:grid;grid-template-rows:13% 1fr 13%;gap:2vmin}
+/* The cloth itself, the stuffed buttons, and how they sink are in cloth.css. */
+button.club-open {position:absolute;z-index:6;bottom:max(env(safe-area-inset-bottom),4%);left:50%;translate:-50% 0;--h:max(48px,10.6vmin);color:white;font-size:clamp(15px,3.6vmin,28px);text-shadow:0 .4vmin #0d3a44}
+.club.sewn {--w:13vmin;--dye:#1f7a7e;position:fixed;inset:0;width:min(94vw,155vh);height:94vh;padding:4vmin 5vmin;color:#fff9dc;overflow:hidden}
+.club[open]{display:grid;grid-template-rows:max(48px,12vmin) minmax(0,1fr) max(48px,12vmin);gap:1.8vmin}
 .club::backdrop{background:#151631b0}
 .club header,.club footer {display:flex;align-items:center;justify-content:space-between;gap:2vmin}
-.club footer {justify-content:center;font-size:3.7vmin}
+.club footer {justify-content:center;font-size:3.7vmin;text-shadow:0 .4vmin #13404b}
 .club header strong{font-size:5.2vmin;text-shadow:0 .5vmin #13404b}
-.club header button,.club footer button{display:flex;justify-content:center;align-items:center;min-width:max(44px,10vmin);height:max(44px,10vmin);background:#ffdf8b;color:#6a3720;border-radius:6vmin;box-shadow:0 .7vmin #ae572b;font-size:7vmin;padding-bottom:1vmin}
-.club header .resume{font-size:3.4vmin;padding:0 2vmin 0 0;gap:1vmin}
-.club .resume .pic{width:10vmin}
-.club button:disabled {opacity:.55;cursor:default}
-.island-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:2vmin;align-content:center}
-.island-grid button{display:grid;justify-items:center;align-content:center;gap:.8vmin;text-align:center;font-size:3vmin;background:#082e453b;border-radius:4vmin;border:.4vmin dashed #fff3ca44}
-.island-grid button.here{background:#196657;border-color:#ffdf8b}
-.island-grid .pic{width:17vmin;filter:drop-shadow(0 .7vmin .3vmin #12284c77)}
-.dots{display:flex;gap:.7vmin}
-.dots i{width:1.4vmin;height:1.4vmin;border-radius:100%;background:#082939}
-.dots .earned{background:#ffdb6c;box-shadow:inset 0 .3vmin #fff1b3}
-.story{position:absolute;pointer-events:none;left:50%;translate:-50% 0;top:6%;background:#124756ed;color:#fff4cd;box-shadow:0 .9vmin #45284464;display:flex;align-items:center;gap:2vmin;padding:1vmin 3vmin 1vmin 1vmin;border-radius:12vmin;border:.5vmin solid #ffdc91;font-size:4vmin;white-space:nowrap}
-.story>.pic{width:15vmin}
+.club .sewn-pill{font-size:3.6vmin}
+.island-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2vmin}
+.island-grid button{--w:8vmin;--dye:#1b5f6e;display:grid;justify-items:center;align-content:center;gap:.6vmin;text-align:center;font-size:3vmin;text-shadow:0 .35vmin #0c3640}
+.island-grid button.here{--dye:#2c7a42}
+.island-grid button:disabled{--dye:#285763}
+.island-grid button>.pic{width:15.5vmin}
+.island-grid button:disabled>.pic{opacity:.82}
+.dots{display:flex;gap:.6vmin;align-items:center;height:2.6vmin}
+.dots .pic{width:2.5vmin}
+/* An empty buttonhole waits for its button. */
+.dots i{width:2vmin;height:2vmin;border-radius:50%;background:#0c3440;box-shadow:inset 0 .4vmin .3vmin #061d26,0 .15vmin #ffffff40}
+aside.story{position:absolute;pointer-events:none;left:50%;translate:-50% 0;top:6%;--h:18vmin;--dye:#1a5f6c;color:#fff4cd;font-size:4vmin}
 .story strong,.story span{display:block}
-.story strong{font-size:4.8vmin;color:#ffdc73}
+.story strong{font-size:4.8vmin;color:#ffdc73;text-shadow:0 .4vmin #0c3640}
 .story-trail{display:flex;gap:1vmin}
-.story-trail .pic{width:4vmin}
+.story-trail .pic{width:4.4vmin}
 .story:not(.still){animation:arriving .38s both}
 .story:not(.still) .story-trail .pic{animation:fruit-hop .9s ease-in-out infinite alternate}
 .story-trail .pic:nth-child(2){animation-delay:-.3s!important}
 .story-trail .pic:nth-child(3){animation-delay:-.6s!important}
 @keyframes arriving{from{transform:translateY(-110%)}to{transform:translateY(0)}}
 @keyframes fruit-hop{to{transform:translateY(-2vmin) rotate(30deg)}}
-.club footer .book-link{padding:0 3vmin;font-size:3.7vmin}
-.scrap,.stickers{display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(90deg,#fff3cd,#ffefd6 47%,#c49566 50%,#ffefce 53%,#fff3cd);border-radius:3vmin;color:#563325;box-shadow:0 .9vmin #965038;overflow:hidden}
-.scrap>*{display:grid;justify-items:center;align-content:center;gap:2vmin;font-size:4vmin}
-.scrap .pic,.scrap img{width:90%;max-width:40vmin;object-fit:contain;max-height:40vmin;transform:rotate(-4deg)}
+/* The pages of the book: raw linen, with a fold in the middle for the drawings. */
+.scrap.sewn,.stickers.sewn{--w:10vmin;--dye:#fbeccb;display:grid;color:#563325;padding:2.4vmin}
+.scrap.sewn{grid-template-columns:1fr 1fr;background-image:url("./art/weave.webp"),linear-gradient(90deg,transparent 40%,#8a522c70 49.7%,#fff8 50.3%,transparent 58%)}
+.scrap>*{display:grid;justify-items:center;align-content:center;gap:2vmin;font-size:4vmin;min-width:0}
+.scrap .pic,.scrap img{width:90%;max-width:38vmin;object-fit:contain;max-height:38vmin;transform:rotate(-4deg)}
 .scrap img{border:1vmin solid white;box-shadow:0 .6vmin 1vmin #45322666}
-.stickers{grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr);background:#ffedc8}
-.stickers button{display:grid;justify-items:center;align-content:center;font-size:3vmin}
-.stickers button .pic{width:19vmin}
-.stickers button:not(:disabled):active .pic{transform:rotate(12deg) scale(1.15)}
-.island-grid.arcade{grid-template-columns:repeat(2,1fr)}
-.arcade button{grid-template-columns:35% 1fr;grid-template-rows:1fr 1fr;align-items:center;font-size:3.7vmin}
-.arcade .pic{grid-row:1/3}
+.stickers{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+.stickers button{display:grid;justify-items:center;align-content:center;font-size:3vmin;border-radius:3vmin}
+.stickers button>.pic{width:17vmin}
+.stickers button:disabled>.pic{opacity:.72}
+.stickers button:enabled:active>.pic{transform:rotate(12deg) scale(1.15)}
+.won{display:flex;align-items:center;gap:.5vmin;min-height:4.6vmin}
+.won .pic{width:4.6vmin}
+.island-grid.arcade{grid-template-columns:repeat(2,minmax(0,1fr))}
+.arcade button{grid-template-columns:36% 1fr;grid-template-rows:1fr 1fr;align-items:center;font-size:3.7vmin;padding:1vmin 3vmin 1vmin 2vmin}
+.island-grid.arcade button>.pic{grid-row:1/3;width:18.5vmin;max-width:100%}
 .arcade strong{align-self:end}
 .arcade small{align-self:start}
-.arcade-pick,.club-summary,.club-summary>div{display:flex;gap:4vmin;align-items:center;justify-content:center;text-align:center}
-.arcade-pick button{font-size:9vmin;padding:2vmin 4vmin}
-.arcade-pick button:nth-child(2){font-size:4vmin}
-.arcade-pick .pic{width:38vmin}
-.score-ribbon{position:absolute;bottom:2vmin;left:50%;translate:-50% 0;color:white;background:#124756dd;border-radius:5vmin;padding:1vmin 3vmin;font-size:3.4vmin;pointer-events:none}
-.club-summary{position:absolute;inset:0;background:#132844c9;color:#fff2c4;flex-direction:column}
-.club-summary strong{font-size:10vmin}
-.club-summary .pic{width:18vmin}
+.arcade-pick,.club-summary>div{display:flex;gap:4vmin;align-items:center;justify-content:center;text-align:center}
+.arcade-pick .round{width:max(48px,17vmin)}
+.pick-place{display:grid;justify-items:center;gap:1vmin;font-size:4.4vmin;padding:1vmin 2vmin;border-radius:5vmin;text-shadow:0 .4vmin #13404b}
+.pick-place .pic{width:38vmin}
+output.score-ribbon{position:absolute;bottom:2vmin;left:50%;translate:-50% 0;--h:max(32px,8vmin);color:white;font-size:3.4vmin;text-shadow:0 .35vmin #0d3a44;pointer-events:none}
+.club-summary{position:absolute;inset:0;isolation:isolate;display:flex;flex-direction:column;gap:3vmin;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#132844b0,#0d1b30d9);color:#fff2c4}
+/* The markup is in App.tsx, so its cushion lies behind the words. The numbers are those of `.sewn`. */
+.club-summary::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;translate:-50% -50%;width:min(94vw,122vmin);height:82vmin;border:1px solid transparent;border-radius:6.28vmin;background:url("./art/weave.webp") 0 0/10vmin,radial-gradient(ellipse at 72% 0%,#ffffff2e,transparent 65%),#1f7a7e;border-image:url("./art/seam.webp") 113/13vmin/2.77vmin round}
+.club-summary strong{font-size:10vmin;text-shadow:0 .7vmin #13404b}
+.club-summary button{width:18vmin;border-radius:50%}
+.club-summary button .pic{width:100%}
 .full-room {position:fixed;inset:0;margin:0;border:none;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;color:var(--ink);background:#14304590}
 .full-room::backdrop {background:transparent}
-.room-back {position:absolute;left:50%;top:50%;translate:-50% -50%;padding:3vmin;background:var(--cream);border-radius:10vmin;text-align:center}
-.club.hub {margin:auto;display:grid;grid-template-rows:13% 1fr;gap:3vmin;padding:4vmin}
-.hub main {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:3vmin}
-.hub main button{position:relative;display:grid;justify-items:center;align-content:center;gap:1vmin;border:.5vmin solid #ffeabb;border-radius:5vmin;color:var(--cream);font-size:4vmin;text-shadow:0 .4vmin #35233188;box-shadow:0 .8vmin #123845, inset 0 -.9vmin #0002;background-image:repeating-linear-gradient(45deg,#ffffff08 0 1px,transparent 1px 4px)}
-.hub main button:before{content:"";position:absolute;inset:.75vmin;border:.35vmin dashed #fff4cc80;border-radius:4vmin}
-.hub main button .pic{width:20vmin;filter:drop-shadow(0 .8vmin .2vmin #172e4c55)}
-.hub main button:nth-child(odd) .pic{transform:rotate(-7deg)}
-.hub main button:active .pic{transform:rotate(10deg) scale(1.1)}
-.hub main button img.pic {height:20vmin;object-fit:contain}
-.club.hub main button:focus-visible{outline-offset:0}
+.room-back {position:absolute;left:50%;top:50%;translate:-50% -50%}
+.room-back .sewn-pill{--h:max(56px,15vmin);font-size:max(16px,4.4vmin)}
+.club.hub {margin:auto;display:grid;grid-template-rows:max(48px,12vmin) minmax(0,1fr);gap:2.4vmin}
+.hub main {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2.6vmin}
+.hub main button{--w:9.5vmin;display:grid;justify-items:center;align-content:center;gap:.4vmin;color:var(--cream);font-size:4.2vmin;text-shadow:0 .4vmin #2b1c2c99}
+.hub main .pic{width:22vmin;height:22vmin;object-fit:contain;transition:transform 160ms var(--spring)}
+.hub main button:nth-child(odd) .pic{transform:rotate(-5deg)}
+.hub main button:active .pic{transform:rotate(8deg) scale(1.08)}
 .calm .story,.calm .story-trail .pic{animation:none!important}
+.calm .hub main .pic{transition:none}
 @media(max-aspect-ratio: 3/2){
-  .club header .resume {font-size:2.9vmin}
-  .club header strong {font-size:4vmin}
-  .club footer .book-link{padding:0 1.7vmin;font-size:3vmin}
+  .club .sewn-pill {font-size:3vmin;--h:max(46px,10vmin)}
+  .club header strong {font-size:4.4vmin}
 }

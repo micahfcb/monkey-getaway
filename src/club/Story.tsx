@@ -5,6 +5,7 @@ import { hoopOf } from '../ui/parts.tsx'
 import { Pic } from '../ui/pic.tsx'
 import { speak } from '../ui/voice.ts'
 import { nameOf } from '../ui/words.ts'
+import './cloth.css'
 
 // Short enough to hear during the camera move. No extra tap before play.
 const story: Record<Chapter,string> = {
@@ -17,7 +18,7 @@ const story: Record<Chapter,string> = {
 export function Story({stop,calm}:{stop:Stop;calm:boolean}) {
   const line = stop.boss ? 'Free your friend!' : story[stop.chapter!]
   useEffect(()=>{speak(line)},[line])
-  return <aside className={'story'+(calm?' still':'')}>
+  return <aside className={'story sewn-pill'+(calm?' still':'')}>
     <Pic name={hoopOf(stop)} />
     <div><strong>{nameOf(stop).replace(/ 1$/,'')}</strong><span>{line}</span></div>
     <div className="story-trail">{[0,1,2].map(i=><Pic key={i} name="banana"/>)}</div>

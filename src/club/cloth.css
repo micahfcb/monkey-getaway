@@ -1,0 +1,34 @@
+/* Sewn cloth of any color and size, for the Clubhouse, the Heroes, and the Village. The pictures come from art/sew.py.
+   `--dye`: its color. `--w`: how large the corners are sewn. A pill has a height, `--h`, instead.
+   The frame brings its own shade, so no shadow or filter is drawn here: that keeps the weak tablets quick. */
+.sewn, .sewn-pill, .club-open, .score-ribbon {
+  border: 1px solid transparent; background-color: var(--dye); background-origin: border-box;
+  background-image: url("./art/weave.webp"), radial-gradient(ellipse at 72% 0%, #ffffff2e, transparent 65%), linear-gradient(transparent 55%, #1d123024);
+}
+.sewn {
+  --w: 9vmin; --dye: #1d6570;
+  border-radius: calc(var(--w) * .483); background-size: calc(var(--w) * .77), auto, auto;
+  border-image: url("./art/seam.webp") 113 / var(--w) / calc(var(--w) * .213) round;
+}
+.sewn-pill, .club-open, .score-ribbon {
+  --h: max(46px, 11.4vmin); --dye: #1b6470;
+  height: var(--h); border-radius: calc(var(--h) / 2); background-size: calc(var(--h) * .54), auto, auto;
+  display: flex; align-items: center; justify-content: center; gap: calc(var(--h) * .12); padding: 0 calc(var(--h) * .42); white-space: nowrap;
+  border-image: url("./art/pill.webp") 104 120 / calc(var(--h) * .65) calc(var(--h) * .753) / calc(var(--h) * .15) round;
+}
+/* A round picture at the left end covers the seam there. */
+.sewn-pill > .pic:first-child, .sewn-pill > img:first-child, .club-open > .pic:first-child { flex: none; width: calc(var(--h) * .84); margin-left: calc(var(--h) * -.30); }
+.gold { --dye: #ffcf5c; color: #57301b; text-shadow: 0 1px #fff0b8; }
+.cream { --dye: #f8e8c6; color: #57301b; text-shadow: 0 1px #fffaf0; }
+
+.round { position: relative; display: block; flex: none; width: max(48px, 12vmin); border-radius: 50%; }
+.round:disabled { opacity: .4; }
+/* It sinks at once and springs back, like every stuffed button of the game (`.press` in styles.css). */
+.sinks, .club-open, .club-summary button { touch-action: manipulation; transition: transform 160ms var(--spring); }
+.sinks:enabled:active, .club-open:active, .club-summary button:active { transform: scale(.93, .89); transition-duration: 50ms; }
+.sinks:disabled { cursor: default; }
+.sinks:focus-visible, .club-open:focus-visible, .club-summary button:focus-visible {
+  outline: max(3px, .6vmin) dashed var(--thread); outline-offset: 2px; box-shadow: 0 0 0 max(7px, 1.2vmin) #3a2230d9;
+}
+@media (hover: hover) and (pointer: fine) { .round:enabled:hover:not(:active) { transform: scale(1.035); } }
+.calm .sinks, .calm .club-open, .calm .club-summary button { transition: none; }

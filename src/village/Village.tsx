@@ -6,12 +6,20 @@ import { speak } from '../ui/voice.ts'
 import { Pic } from '../ui/pic.tsx'
 import { MONKEY_NAMES } from '../ui/words.ts'
 import { balance, gift, hidden, place, prices, shelf, titles, village, type Home, type Toy } from './home.ts'
+import { Round } from '../club/Cloth.tsx'
+import minus from '../club/art/minus.webp'
+import moon from '../club/art/moon.webp'
+import plus from '../club/art/plus.webp'
+import star from '../club/art/star.webp'
 import './village.css'
 
 const pictures = import.meta.glob<string>('./art/*.webp', { eager: true, import: 'default' })
 function ToyPic({ name, className }: { name: string; className?: string }) {
   return <img alt="" draggable={false} className={className} src={pictures['./art/' + name + '.webp']} />
 }
+
+/** Shows where a toy can go, or what can be packed away. */
+const Marker = ({ off }: { off: boolean }) => <img alt="" draggable={false} className="v-marker" src={off ? minus : plus} />
 
 function Doll({ who, home }: { who: MonkeyId; home: Home }) {
   const pet = home.pets[who], suit = home.dress[who]
@@ -120,20 +128,20 @@ export default function Village({ progress, close }: Props) {
   const show = reaction?.item ?? chosen
   return <section aria-label="My village" className={'village' + (evening ? ' v-dusk' : '') + (calm ? ' v-calm' : '')}>
     <div className="v-valley" />
-    <button className="v-back" onClick={close} aria-label="Back"><Pic name="b-back" /></button>
-    <div className="v-coins v-label" aria-label={funds+' bananas'}><Pic name="banana" />{funds}</div>
-    <div className="v-title v-label" role="status">
+    <Round className="v-back" pic="b-back" label="Back" sound={null} onTap={close} />
+    <div className="v-coins v-label sewn-pill cream" aria-label={funds+' bananas'}><Pic name="banana" />{funds}</div>
+    <div className="v-title v-label sewn-pill cream" role="status">
       {show && <ToyPic name={show} />}
       {reaction?.text ?? (chosen ? build ? 'Tap a spot' : 'Tap a monkey' : 'My village')}
     </div>
-    <button className="v-sun" aria-label={evening ? 'Day' : 'Sun'} onClick={sunlight}>
-      {evening && <span />}<i aria-hidden="true">✦</i>
+    <button className="v-sun sinks" aria-label={evening ? 'Day' : 'Sun'} onClick={sunlight}>
+      {evening && <img alt="" className="v-moon" src={moon} />}<img alt="" className="v-glint" src={star} />
     </button>
     <div className="v-plots">
       {home.build.map((toy, i) => {
         const active = reaction?.target === i
         const swap = build && chosen === toy
-        return <button key={i} className={'v-plot' + (build ? ' v-ready' : '') + (toy ? ' v-filled' : '')}
+        return <button key={i} className={'v-plot sinks' + (build ? ' v-ready' : '') + (toy ? ' v-filled' : '')}
           disabled={!build && !!chosen}
           aria-label={build ? (swap ? 'Remove ' : 'Place ') + titles[chosen] + ' ' + (i+1) : toy ? titles[toy] : 'Empty spot'}
           onClick={()=>visit(i)}>
@@ -142,7 +150,7 @@ export default function Village({ progress, close }: Props) {
             <ToyPic name={toy} />
             {active && reaction.play && <span className="v-visitor"><Doll who={reaction.play} home={home}/></span>}
           </span>}
-          {build && <span className="v-marker">{swap ? '−' : '+'}</span>}
+          {build && <Marker off={!!swap} />}
         </button>
       })}
     </div>
@@ -151,20 +159,20 @@ export default function Village({ progress, close }: Props) {
         const active = reaction?.target === id
         const ready = chosen && !build
         return <button key={id} aria-label={MONKEY_NAMES[id]} onClick={()=>visitFriend(id)}
-          className={'v-friend' + (ready ? ' v-ready' : '') + (active ? ' v-hop' : '') + (id === reaction?.play ? ' v-away' : '')}>
+          className={'v-friend sinks' + (ready ? ' v-ready' : '') + (active ? ' v-hop' : '') + (id === reaction?.play ? ' v-away' : '')}>
           <Doll who={id} home={home}/>
           {active && <Pic className="v-heart" name="heart" />}
-          {ready && <span className="v-marker">{home.dress[id]===chosen || home.pets[id]===chosen ? '−' : '+'}</span>}
+          {ready && <Marker off={home.dress[id]===chosen || home.pets[id]===chosen} />}
         </button>
       })}
     </div>
     <div className="v-trays">
-      {Object.entries(shelf).map(([key,group])=><div key={key} className={'v-tray v-'+key}>
+      {Object.entries(shelf).map(([key,group])=><div key={key} className={'v-tray sewn v-'+key}>
         {group.map(toy=>{
           const secret = hidden(home,toy), have = home.owned.includes(toy)
           const cost = prices[toy]
           return <button key={toy} aria-pressed={chosen === toy} data-owned={have} onClick={()=>pick(toy)}
-            className={'v-buy' + (!have && cost>funds ? ' v-short' : '')}
+            className={'v-buy sinks' + (!have && cost>funds ? ' v-short' : '')}
             aria-label={secret ? 'Find a surprise' : titles[toy] + (have ? '' : ', '+cost+' bananas')}>
             {secret ? <Pic name="cover-front"/> : <ToyPic name={toy} />}
             {learn && toy === starter && <Pic name="point" className="v-guide" />}
@@ -173,6 +181,6 @@ export default function Village({ progress, close }: Props) {
         })}
       </div>)}
     </div>
-    {sessionOnly && <div className="v-note" role="status">Saved for this visit</div>}
+    {sessionOnly && <div className="v-note sewn-pill" role="status">Saved for this visit</div>}
   </section>
 }

@@ -5,6 +5,8 @@ import { Pic, type PicName } from '../ui/pic.tsx'
 import { hoopOf } from '../ui/parts.tsx'
 import { nameOf } from '../ui/words.ts'
 import { speak } from '../ui/voice.ts'
+import { Pill, Round } from './Cloth.tsx'
+import stickers from './art/book.webp'
 
 // Only the four published gallery items. No private scans travel with a save.
 const sketches = [
@@ -15,10 +17,10 @@ const sketches = [
 ] as const
 function Sketch({id, title, art}:{id:string;title:string;art:PicName}) {
   const [failed,fail] = useState(false)
-  return <div className="scrap">
+  return <div className="scrap sewn">
     <div>{failed ? <Pic name="face-yaya"/> : <img alt={title} src={'../games/covers/monkey-getaway-drawing-'+id+'.webp'} onError={()=>fail(true)}/>}
       <span>{failed?'Sketch offline':title}</span></div>
-    <button onClick={()=>speak(title,0,true)}>
+    <button className="sinks" onClick={()=>speak(title,0,true)}>
       {art === 'hoop-4' ? <Truck/> : <Pic name={art}/>}
       <span>In the game</span>
     </button>
@@ -36,18 +38,18 @@ export function Book({progress,back}:{progress:Progress;back():void}){
   const sketch = sketches[page-total]
   const earned = WAY.slice(1).filter(s=>progress.done[s.level.id]).length
   return <>
-    <header><button aria-label="Back to islands" onClick={back}>‹</button><strong>{sketch?'From paper to play':'Sticker book'}</strong>
-      <button className="resume" onClick={()=>set(sketch?0:total)}><Pic name={sketch?'b-map':'face-yaya'}/>{sketch?'Stickers':'Sketches'}</button></header>
+    <header><Round pic="b-back" label="Back to islands" sound="back" onTap={back}/><strong>{sketch?'From paper to play':'Sticker book'}</strong>
+      <Pill onTap={()=>set(sketch?0:total)}>{sketch?<img src={stickers} alt=""/>:<Pic name="face-yaya"/>}{sketch?'Stickers':'Sketches'}</Pill></header>
     {sketch ? <Sketch key={sketch[0]} id={sketch[0]} title={sketch[1]} art={sketch[2]}/> :
-      <div className="stickers">{stops.map((stop,k)=>{
+      <div className="stickers sewn">{stops.map((stop,k)=>{
         const best = progress.done[stop.level.id]
-        return <button key={stop.name} disabled={!best} aria-label={best?nameOf(stop):'Not collected'} onClick={()=>speak(nameOf(stop),0,true)}>
+        return <button key={stop.name} className="sinks" disabled={!best} aria-label={best?nameOf(stop)+(best.queens?', no queens used':'')+(best.friends?', all friends caught':''):'Not collected'} onClick={()=>speak(nameOf(stop),0,true)}>
           <Pic name={best?hoopOf(stop):'cover'}/>
-          <span>{page*10+k+1} {best?.queens?'★':''}{best?.friends?'★':''}</span>
+          <span className="won">{page*10+k+1}{best?.queens && <Pic name="goal-queens"/>}{best?.friends && <Pic name="goal-friends"/>}</span>
         </button>
       })}</div>}
-    <footer><button aria-label="Previous page" disabled={!page} onClick={()=>set(page-1)}>‹</button>
+    <footer><Round pic="b-left" label="Previous page" disabled={!page} onTap={()=>set(page-1)}/>
       <span>{sketch? (page-total+1)+' / '+sketches.length : earned+' of '+(WAY.length-1)}</span>
-      <button aria-label="Next page" disabled={page>=total+sketches.length-1} onClick={()=>set(page+1)}>›</button></footer>
+      <Round pic="b-right" label="Next page" disabled={page>=total+sketches.length-1} onTap={()=>set(page+1)}/></footer>
   </>
 }

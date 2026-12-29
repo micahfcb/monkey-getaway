@@ -5,15 +5,16 @@ import { Pic } from '../ui/pic.tsx'
 import { speak } from '../ui/voice.ts'
 import { MONKEY_NAMES } from '../ui/words.ts'
 import { chooseHero, equipped, finished, heroes, type HeroId } from './gear.ts'
+import { Round } from '../club/Cloth.tsx'
+import check from '../club/art/check.webp'
+import lock from '../club/art/lock.webp'
+import minus from '../club/art/minus.webp'
 import './heroes.css'
 
 const photos = import.meta.glob<string>('./art/*.webp', { eager: true, import: 'default' })
 const photo = (id: HeroId) => photos['./art/' + id + '.webp']
-const Goal = ({locked}: {locked: boolean}) =>
-  <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-    {locked ? <><path d="M9 15V11a7 7 0 0 1 14 0V15"/><rect x="6" y="14" width="20" height="13" rx="3" fill="currentColor"/></> :
-      <path d="m5 17 7 7L27 8"/>}
-  </svg>
+/** Small sewn signs, from the same workshop as the buttons. */
+const Sign = ({src}: {src: string}) => <img className="hero-sign" src={src} alt="" draggable={false}/>
 
 export default function Heroes({ progress, close }: { progress: Progress; close(): void }) {
   const sound = useContext(Sounds)
@@ -38,9 +39,9 @@ export default function Heroes({ progress, close }: { progress: Progress; close(
   }
   return <section className="heroes" data-calm={progress.settings.reducedMotion} aria-label="Heroes">
     <div className="hero-stage">
-      <button className="hero-back" onClick={close} aria-label="Back"><Pic name="b-back"/></button>
+      <Round className="hero-back" pic="b-back" label="Back" sound={null} onTap={close}/>
       <strong>{seen.name}</strong>
-      <button aria-label={'Hear power. ' + seen.power} className="hero-photo" onClick={() => tryOn(seen)}>
+      <button aria-label={'Hear power. ' + seen.power} className="hero-photo sinks" onClick={() => tryOn(seen)}>
         <img src={photo(selected)} alt="" key={selected} draggable={false}/>
       </button>
       <div className="hero-power" aria-live="polite">
@@ -52,7 +53,7 @@ export default function Heroes({ progress, close }: { progress: Progress; close(
         <span>{seen.power}</span>
       </div>
     </div>
-    <div className="hero-chest">
+    <div className="hero-chest sewn">
       <header><strong>Heroes</strong>
         <span><Pic name={`face-${progress.monkey}`}/>{MONKEY_NAMES[progress.monkey]}</span>
       </header>
@@ -60,17 +61,17 @@ export default function Heroes({ progress, close }: { progress: Progress; close(
         {heroes.map(h => {
           const locked = h.after > count
           return <button aria-label={h.name + (locked ? ', locked' : h.id === wear ? ', wearing' : '')}
-            key={h.id} aria-pressed={h.id === selected} onClick={() => tryOn(h)}>
+            key={h.id} className="sewn sinks" aria-pressed={h.id === selected} onClick={() => tryOn(h)}>
             <img alt="" draggable={false} src={photo(h.id)}/>
-            {(locked || h.id === wear) && <i data-locked={locked}><Goal locked={locked}/></i>}
+            {(locked || h.id === wear) && <Sign src={locked ? lock : check}/>}
           </button>
         })}
       </div>
       <footer>
         {left > 0 ? <div className="hero-locked">
-          <Goal locked/>Finish {left} more {left === 1 ? 'level' : 'levels'}
-        </div> : <button className="hero-wear" aria-pressed={on} onClick={wearIt}>
-          <Goal locked={false}/>{on ? 'Take off' : 'Wear it'}
+          <Sign src={lock}/>Finish {left} more {left === 1 ? 'level' : 'levels'}
+        </div> : <button className={'hero-wear sewn-pill sinks' + (on ? '' : ' gold')} aria-pressed={on} onClick={wearIt}>
+          <Sign src={on ? minus : check}/>{on ? 'Take off' : 'Wear it'}
         </button>}
         <small>Course powers · Bosses play as usual</small>
       </footer>

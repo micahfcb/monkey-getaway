@@ -1,18 +1,22 @@
 import { Arcade } from './Arcade.tsx'
 import type { Mode } from './modes.ts'
 import { Book } from './Book.tsx'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { nextStop, openStops, type Progress } from '../game/progress.ts'
 import { WAY } from '../sim/rush/way.ts'
 import { nameOf } from '../ui/words.ts'
-import { hoopOf } from '../ui/parts.tsx'
+import { hoopOf, Sounds } from '../ui/parts.tsx'
 import { Pic } from '../ui/pic.tsx'
+import { Pill, Round } from './Cloth.tsx'
+import sticker from './art/book.webp'
+import toys from './art/playroom.webp'
 import './club.css'
 
 type Props = { initial:"islands"|"arcade"|"book"; start(mode:Mode,index:number):void; progress: Progress; close(): void; travel(i: number): void }
 export function Club({ progress, close, travel, start, initial }: Props) {
   const [arcade,play] = useState(initial==='arcade')
   const [book,read] = useState(initial==='book')
+  const ui = useContext(Sounds)
   const sheet = useRef<HTMLDialogElement>(null)
   const front = Math.min(nextStop(progress), WAY.length - 1)
   const islands = WAY.map((stop, i) => ({stop, i})).filter(({i,stop}) => i === 0 || stop.number === 1)
@@ -22,12 +26,12 @@ export function Club({ progress, close, travel, start, initial }: Props) {
     el.showModal()
     return () => el.close()
   }, [])
-  return <dialog className="club" ref={sheet} aria-label="Clubhouse" onCancel={e=>{e.preventDefault();close()}}>
+  return <dialog className="club sewn" ref={sheet} aria-label="Clubhouse" onCancel={e=>{e.preventDefault();close()}}>
     {arcade ? <Arcade progress={progress} back={()=>play(false)} start={start}/> : book ? <Book progress={progress} back={()=>read(false)} /> : <>
     <header>
-      <button onClick={close} aria-label="Back">‹</button>
+      <Round pic="b-back" label="Back" sound={null} onTap={close}/>
       <strong>My islands</strong>
-      <button className="resume" onClick={()=>travel(front)}><Pic name="go-play" />{nameOf(WAY[front])}</button>
+      <Pill onTap={()=>travel(front)}><Pic name="go-play" />{nameOf(WAY[front])}</Pill>
     </header>
     <div className="island-grid">
       {islands.slice(page*8,page*8+8).map(({i,stop},slot)=>{
@@ -35,20 +39,20 @@ export function Club({ progress, close, travel, start, initial }: Props) {
         const locked = i >= openStops(progress)
         const won = WAY.slice(i,end).filter(x=>progress.done[x.level.id]).length
         const title = nameOf(stop).replace(/ 1$/,'')
-        return <button key={i} disabled={locked} className={i<=front && front<end?'here':''}
-          aria-label={locked?'Locked':title} onClick={()=>travel(i)}>
+        return <button key={i} disabled={locked} className={'sewn sinks'+(i<=front && front<end?' here':'')}
+          aria-label={locked?'Locked':title} onClick={()=>{ui('tap');travel(i)}}>
           <Pic name={locked?'cover':hoopOf(stop)} />
-          <span>{locked?'?':title}</span>
-          <span className="dots">{WAY.slice(i,end).map((x,n)=><i key={n} className={n<won?'earned':''}/>)}</span>
+          {!locked && <span>{title}</span>}
+          <span className="dots">{WAY.slice(i,end).map((x,n)=>n<won?<Pic key={n} name="pip-on"/>:<i key={n}/>)}</span>
         </button>
       })}
     </div>
     <footer>
-      <button aria-label="Earlier islands" disabled={!page} onClick={()=>turn(page-1)}>‹</button>
+      <Round pic="b-left" label="Earlier islands" disabled={!page} onTap={()=>turn(page-1)}/>
       <span>{page+1} / {Math.ceil(islands.length/8)}</span>
-      <button aria-label="More islands" disabled={(page+1)*8>=islands.length} onClick={()=>turn(page+1)}>›</button>
-      <button className="book-link" onClick={()=>read(true)}>★ Book</button>
-      <button className="book-link" onClick={()=>play(true)}>Playroom</button>
+      <Round pic="b-right" label="More islands" disabled={(page+1)*8>=islands.length} onTap={()=>turn(page+1)}/>
+      <Pill sound="open" onTap={()=>read(true)}><img src={sticker} alt=""/>Book</Pill>
+      <Pill sound="open" onTap={()=>play(true)}><img src={toys} alt=""/>Playroom</Pill>
     </footer></>}
   </dialog>
 }

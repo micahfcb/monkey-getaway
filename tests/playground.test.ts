@@ -83,3 +83,15 @@ test('short swipes work on each side without turning a tap into movement',()=>{
   assert.equal(swipe(-13,1,true),'left')
   assert.equal(swipe(2,1,true),undefined)
 })
+
+import { cut, place, half, KART } from '../src/playground/road.ts'
+test('each toy stays centered on its quilt patch as the road approaches',()=>{
+  assert.equal(place(0).y, KART)
+  for(let row=1;row<=9;row++){
+    for(const ahead of [1.7,1,.4,0,-.2]){
+      const { y }=place(ahead)
+      assert.ok(Math.abs(cut(y,row-ahead)-(row%2?.25:.75))<1e-10)
+      assert.ok(half(y)>half(y-.01))
+    }
+  }
+})

@@ -2,27 +2,23 @@
   position:absolute; inset:0; overflow:hidden; isolation:isolate; background:#87c9ca;
   color:#513222; font:700 clamp(14px,4.25vmin,38px)/1.12 Andika,sans-serif;
   --edge: max(1vmin,var(--safe-l),var(--safe-r));
-  --cloth: repeating-linear-gradient(45deg,#ffffff09 0 1px,transparent 1px 3px);
-  --seam: clamp(1px,.3vmin,3px) dashed #fff4d2ad;
   --shade: drop-shadow(-.48vmin .8vmin .45vmin #1a22403d);
 }
-.village button { position:relative; display:grid; place-items:center; border-radius:44%; touch-action:manipulation; transition:scale 130ms var(--spring); }
-.village button:disabled { cursor:default }
-.village button:enabled:active { scale:.93 .88 }
-.village button:focus-visible { outline:.65vmin solid #fff4cc; box-shadow:0 0 0 1vmin #273952 }
+.village button { position:relative; display:grid; place-items:center; border-radius:44% }
+.village .round { border-radius:50% }
 .village img { display:block; width:100%; pointer-events:none }
 .v-valley { position:absolute; inset:0; background:url('./art/valley.webp') center / 100% 100%; transition:filter .5s }
 .v-dusk .v-valley { filter:hue-rotate(29deg) brightness(.8) saturate(.98) }
 .v-dusk .v-valley::after { content:''; position:absolute; inset:0; background:linear-gradient(#39309db3,#ff9a5d30); mix-blend-mode:multiply }
-.village .v-back { position:absolute; left:var(--edge); top:max(.1vh,var(--safe-t)); width:max(48px,14vmin) }
-.v-label, .v-tray { background:var(--cloth),linear-gradient(#fff5d5,#f6d8a9); border:var(--seam); border-color:#bb804c; box-shadow:0 0 0 .55vmin #f5d8ab,0 .95vmin 0 #b78359,-.4vmin 1.3vmin 1.1vmin #4526445c; border-radius:7vmin }
-.v-label { position:absolute; top:max(2vh,var(--safe-t)); display:flex; align-items:center; justify-content:center; min-height:9.5vmin; white-space:nowrap; padding:0 2.5vmin; gap:.4vmin }
-.v-label img,.v-coins .pic { width:9vmin }
-.v-title { left:40%; translate:-50%; padding:0 3vmin }
-.v-coins { right:var(--edge); padding-left:.8vmin; font-variant-numeric:tabular-nums }
+.village .v-back { position:absolute; left:var(--edge); top:max(.1vh,var(--safe-t)); width:max(48px,14vmin); z-index:1 }
+.village .v-label { --h:max(44px,10.6vmin); position:absolute; top:max(2vh,var(--safe-t)); gap:.6vmin }
+.village .v-label img,.v-coins .pic { width:9vmin; margin-left:calc(var(--h) * -.24) }
+.v-title { left:40%; translate:-50% }
+.v-coins { right:var(--edge); font-variant-numeric:tabular-nums }
 .village .v-sun { position:absolute; top:7.7%; left:64.4%; translate:-50% -50%; width:max(44px,14vmin); aspect-ratio:1; background:radial-gradient(#ffda450e,#ffdc6800) }
-.v-sun i { position:absolute; top:11%; right:4%; font-size:5vmin; color:#fff9e6; font-style:normal; text-shadow:0 .3vmin .8vmin #ffb32a; animation:v-glint 2.4s infinite }
-.v-sun span { width:70%; height:70%; border-radius:50%; background:#ffeaac; box-shadow:0 0 2vmin .8vmin #ffd884a3; border:var(--seam); border-color:#efa157 }
+/* The sun is painted on the valley. In the evening a sleepy moon lies over its face, and the star tells that it can be tapped. */
+.village .v-moon { width:92%; background:radial-gradient(closest-side,#ffe7a0c0 72%,#ffe7a000) }
+.village .v-glint { position:absolute; top:4%; right:-2%; width:36%; animation:v-glint 2.4s infinite }
 .v-plots,.v-lane,.v-trays { position:absolute; left:var(--edge); right:var(--edge); display:flex; justify-content:center; align-items:flex-end }
 .v-plots { bottom:50%; margin-inline:7%; justify-content:space-between }
 .village .v-plot { width:min(19.3%,32vmin); aspect-ratio:1 }
@@ -36,8 +32,8 @@
 .v-prop.v-lights { width:90% }
 .v-dusk .v-prop.v-lights { filter:drop-shadow(0 0 2vmin #fff39c) }
 .v-ready { background:radial-gradient(ellipse at 50% 65%,#fef4b466,transparent 65%) }
-.v-marker { position:absolute; top:75%; left:50%; translate:-50% -50%; background:var(--cloth),#157f6c; border:var(--seam); border-radius:50%; width:clamp(32px,10vmin,90px); aspect-ratio:1; display:grid; place-items:center; color:#fff9d6; box-shadow:0 0 0 .5vmin #157963,0 1vmin #265658; font:700 7vmin/1 system-ui }
-.v-prop + .v-marker,.v-friend .v-marker { left:86%; top:25% }
+.village .v-marker { position:absolute; top:75%; left:50%; translate:-50% -50%; width:clamp(36px,12vmin,104px) }
+.village .v-prop + .v-marker,.village .v-friend .v-marker { left:86%; top:25% }
 .v-lane { bottom:26%; gap:3vw }
 .village .v-friend { width:min(15vw,24vmin); aspect-ratio:1 }
 .v-friend::before { inset:75% 0 0 }
@@ -60,19 +56,20 @@
 .v-slide .v-visitor { top:42%; left:56%; animation:v-slide 1.4s }
 .v-pool .v-visitor { top:19%; clip-path:ellipse(54% 47% at 50% 26%); animation:v-swim .92s 2 }
 .v-trays { bottom:max(2vmin,var(--safe-b)); align-items:stretch; gap:min(1.7vw,3vh) }
-.v-tray { display:flex; align-items:center; padding:.45vmin; border-radius:3.5vmin; background:var(--cloth),linear-gradient(#217e74,#145554); border:var(--seam); box-shadow:0 0 0 .6vmin #247269,0 1.2vmin #183841,-.6vmin 1.8vmin 1.5vmin #29254e61 }
-.v-pets { background:var(--cloth),linear-gradient(#366ba2,#2c4974); box-shadow:0 0 0 .6vmin #345988,0 1.2vmin #193052 }
-.v-dress { background:var(--cloth),linear-gradient(#945a98,#683e75); box-shadow:0 0 0 .6vmin #834d8b,0 1.2vmin #432945 }
-.village .v-buy { width:min(calc((94vw - 2 * var(--edge) - 6vmin)/11),17vmin); height:min(20vmin,12.2vw); min-width:42px; border-radius:2.7vmin; align-items:start; padding-top:.5vmin }
+.v-tray.sewn { --w:8vmin; --dye:#1f7469; display:flex; align-items:center; padding:1.1vmin 1.8vmin }
+.v-tray.v-pets { --dye:#335f98 }
+.v-tray.v-dress { --dye:#85508c }
+.village .v-buy { width:min(calc((94vw - 2 * var(--edge) - 11vmin)/11),16.4vmin); height:min(19.4vmin,12.2vw); min-width:min(44px,7vw); border-radius:2.7vmin; align-items:start; padding-top:.5vmin }
 .v-buy img,.v-buy>.pic { width:91%; max-width:min(13.7vmin,8vw); filter:var(--shade) }
 .v-buy[data-owned=true] img { max-width:16vmin }
 .v-buy[data-owned=true] { align-items:center; padding:0 }
-.v-buy[aria-pressed=true] { background:var(--cloth),linear-gradient(#ffdf68,#f2a84a); box-shadow:0 0 0 .35vmin #ffefc2,0 .74vmin #be7126 }
-.v-price { position:absolute; bottom:.1vmin; display:flex; justify-content:center; gap:.2vmin; align-items:center; background:#ffefba; border-radius:4vmin; color:#553322; font-size:clamp(12px,min(3.6vmin,2.2vw),34px); padding:.2vmin .67vmin .15vmin .18vmin }
+.v-buy[aria-pressed=true] { background:url("../club/art/weave.webp") 0 0/6vmin,linear-gradient(#ffdf68,#f6b850) }
+.v-buy[aria-pressed=true]:not(:focus-visible) { outline:max(2px,.35vmin) dashed #fffbe6; outline-offset:-.85vmin; box-shadow:0 0 0 .4vmin #e3bd80,0 .7vmin .5vmin #22183266 }
+.v-price { position:absolute; bottom:.1vmin; display:flex; justify-content:center; gap:.2vmin; align-items:center; background:url("../club/art/weave.webp") 0 0/5vmin,#ffefba; box-shadow:0 0 0 max(1px,.22vmin) #d9ac68,-.1vmin .5vmin .4vmin #22183259; border-radius:4vmin; color:#553322; font-size:clamp(12px,min(3.6vmin,2.2vw),34px); padding:.2vmin .67vmin .15vmin .18vmin }
 .v-price .pic { width:min(5.1vmin,3.3vw) }
 .v-short img { filter:saturate(.35) brightness(.83) }
-.v-short .v-price { background:#283348; color:white }
-.v-note { position:absolute; top:13%; left:40%; translate:-50%; border-radius:3vmin; padding:.6vmin 2vmin; background:#143850; color:white; font-size:3vmin }
+.v-short .v-price { background-color:#33405a; color:white; box-shadow:0 0 0 max(1px,.22vmin) #8a93a8,-.1vmin .5vmin .4vmin #22183259 }
+.v-note.sewn-pill { --h:max(34px,8vmin); position:absolute; top:15%; left:40%; translate:-50%; color:white; font-size:max(13px,3vmin) }
 @keyframes v-glint { 0%,100% { transform:scale(.65) } 45% { transform:scale(1.15) } }
 @keyframes v-rise { from { transform:translateY(20%) scale(.3) } 24%,72% { transform:translateY(-12%) } to { transform:translateY(-35%); opacity:0 } }
 @keyframes v-pop { 30% { transform:scale(1.1,.88) } 65% { transform:scale(.94,1.09) } }
